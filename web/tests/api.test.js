@@ -68,3 +68,27 @@ it('获取天气使用同源接口并携带 CSRF 与账号绑定', async () => {
   expect(options.headers['X-Wanzi-CSRF']).toBe('csrf-private');
   expect(options.headers['X-Wanzi-User']).toBe('alice');
 });
+
+it('图片上传使用同源原始 Blob 并携带 CSRF 和账号绑定，下载不暴露公开地址', async () => {
+  const id = 'photo-1234567890abcdef';
+  const fetch = vi.fn(async (url, options) => {
+    if (options.method === 'PUT') return new Response(JSON.stringify({ id, width: 120, height: 80 }), { status: 200 });
+    return new Response(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' }), { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const api = new Api(); api.csrfToken = 'csrf-private'; api.userId = 'alice';
+  const blob = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+  expect(await api.uploadMedia(id, blob)).toEqual({ id, width: 120, height: 80 });
+  expect(fetch.mock.calls[0][0]).toBe(`/wanzi-api/v1/media/${id}`);
+  expect(fetch.mock.calls[0][1].method).toBe('PUT');
+  expect(fetch.mock.calls[0][1].body).toBe(blob);
+  expect(fetch.mock.calls[0][1].headers['Content-Type']).toBe('image/jpeg');
+  expect(fetch.mock.calls[0][1].headers['X-Wanzi-CSRF']).toBe('csrf-private');
+  expect(fetch.mock.calls[0][1].headers['X-Wanzi-User']).toBe('alice');
+  expect(fetch.mock.calls[0][1].credentials).toBe('same-origin');
+  const downloaded = await api.mediaBlob(id, 'thumb');
+  expect(downloaded.type).toBe('image/jpeg');
+  expect(fetch.mock.calls[1][0]).toBe(`/wanzi-api/v1/media/${id}?variant=thumb`);
+  await expect(api.uploadMedia('../bad', blob)).rejects.toMatchObject({ code: 'INVALID_ATTACHMENT' });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

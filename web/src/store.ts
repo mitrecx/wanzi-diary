@@ -1,6 +1,7 @@
 import { DiaryError, normalize, same, today, validEntry, validRemote } from './domain';
 import type { Entry, EntryInput, Mutation, PullPage, Remote } from './domain';
 import type { Account, Item, Repository } from './repository';
+import type { MediaStore } from './media';
 
 export interface SyncApi { pull(cursor: number): Promise<PullPage>; push(mutation: Mutation): Promise<{ current: Remote }> }
 export const entriesOf = (state: Account): Entry[] => Object.values(state.items).flatMap(item => item.current ? [item.current] : []).sort((first, second) => second.date.localeCompare(first.date) || second.createdAt.localeCompare(first.createdAt));
@@ -42,15 +43,18 @@ export class DiaryStore {
     const state = await this.repository.read();
     return JSON.stringify({ format: 'wanzi-diary', version: 1, exportedAt: new Date().toISOString(), entries: entriesOf(state), webPending: Object.entries(state.items).filter(([, item]) => item.conflict || item.mutation || dirtyItem(item)) }, null, 2);
   }
-  async importBackup(text: string): Promise<{ imported: number; skipped: number }> {
-    let entries: Entry[];
+  validateBackup(text: string): Entry[] {
     try {
-      if (text.length > 10 * 1024 * 1024) throw new Error();
+      if (text.length > 50 * 1024 * 1024) throw new Error();
       const payload = JSON.parse(text);
       if (payload.format !== 'wanzi-diary' || payload.version !== 1 || !Array.isArray(payload.entries) || payload.entries.length > 20000) throw new Error();
-      entries = payload.entries.map(validEntry);
+      const entries: Entry[] = payload.entries.map(validEntry);
       if (new Set(entries.map(entry => entry.id)).size !== entries.length) throw new Error();
-    } catch { throw new DiaryError('INVALID_BACKUP', '请选择有效的一万字日记备份（小于 10 MB）。现有记录没有变化。'); }
+      return entries;
+    } catch { throw new DiaryError('INVALID_BACKUP', '请选择有效的一万字日记备份。现有记录没有变化。'); }
+  }
+  async importBackup(text: string): Promise<{ imported: number; skipped: number }> {
+    const entries = this.validateBackup(text);
     const result = await this.repository.update(state => {
       let imported = 0;
       entries.forEach(entry => {
@@ -86,9 +90,10 @@ export class SyncEngine {
   running = false;
   error = '';
   code = '';
+  notice = '';
   private promise: Promise<void> | null = null;
   private paused = false;
-  constructor(private store: DiaryStore, private api: SyncApi, private isEditing = () => false) {}
+  constructor(private store: DiaryStore, private api: SyncApi, private isEditing = () => false, private media: MediaStore | null = null) {}
   async pause() { this.paused = true; await this.promise; }
   resume() { this.paused = false; }
   sync(): Promise<void> {
@@ -97,6 +102,7 @@ export class SyncEngine {
     this.running = true;
     this.error = '';
     this.code = '';
+    this.notice = '';
     this.store.notify();
     const run = async () => {
       try { await this.run(); }
@@ -112,7 +118,7 @@ export class SyncEngine {
       if (!item || item.conflict || (!item.mutation && !dirtyItem(item))) return null;
       if (!item.mutation) {
         const entry = item.current;
-        item.mutation = { mutationId: crypto.randomUUID(), entryId: id, baseRevision: item.base?.revision || 0, deleted: !entry, entry: entry ? { type: entry.type, date: entry.date, title: entry.title, content: entry.content, mood: entry.mood, place: entry.place || '', weather: entry.weather || '', createdAt: entry.createdAt } : null, snapshot: structuredClone(entry) };
+        item.mutation = { mutationId: crypto.randomUUID(), entryId: id, baseRevision: item.base?.revision || 0, deleted: !entry, entry: entry ? { type: entry.type, date: entry.date, title: entry.title, content: entry.content, mood: entry.mood, place: entry.place || '', weather: entry.weather || '', attachments: entry.attachments || [], createdAt: entry.createdAt } : null, snapshot: structuredClone(entry) };
         if (!entry && !item.base) { item.mutation = null; return null; }
       }
       return structuredClone(item.mutation);
@@ -121,21 +127,31 @@ export class SyncEngine {
     let remote: Remote;
     let conflict = false;
     try {
+      if (this.media && operation.snapshot && operation.snapshot.attachments?.length) await this.media.ensureUploaded(operation.snapshot.attachments);
       const { snapshot, ...payload } = operation;
       void snapshot;
       remote = validRemote((await this.api.push(payload)).current);
     } catch (error) {
+      if (error instanceof DiaryError && error.code === 'MEDIA_MISSING') {
+        if (this.media && operation.snapshot?.attachments) await this.media.markPending(operation.snapshot.attachments.map(item => item.id));
+        throw new DiaryError('MEDIA_PENDING', '有图片尚未上传完整，已保留在本机并会稍后重试。');
+      }
       if (!(error instanceof DiaryError) || error.code !== 'CONFLICT' || !error.current) throw error;
       remote = validRemote(error.current);
       conflict = true;
     }
-    if (remote.id !== id || remote.revision <= operation.baseRevision) throw new DiaryError('SYNC_RESPONSE', '云端返回版本不正确，已暂停同步。');
+    if (remote.id !== id || (!conflict && remote.revision <= operation.baseRevision)) throw new DiaryError('SYNC_RESPONSE', '云端返回版本不正确，已暂停同步。');
     await this.store.repository.update(state => {
       const item = state.items[id];
       if (item.mutation?.mutationId !== operation.mutationId) return;
-      if (conflict && !same(item.current, remote.entry)) {
-        item.conflict = remote;
-        item.mutation = null;
+      if (conflict) {
+        if (!same(item.current, remote.entry)) {
+          item.current = remote.entry;
+          item.base = remote;
+          item.mutation = null;
+          item.version += 1;
+          this.notice = '小程序上有更新，已采用小程序内容。';
+        }
         return;
       }
       if (same(item.current, operation.snapshot)) item.current = remote.entry;
@@ -147,6 +163,20 @@ export class SyncEngine {
   private async run() {
     if (this.isEditing()) return;
     let state = await this.store.repository.read();
+    if (Object.values(state.items).some(item => item.conflict)) {
+      await this.store.repository.update(current => {
+        Object.values(current.items).forEach(item => {
+          if (!item.conflict) return;
+          item.current = item.conflict.entry;
+          item.base = item.conflict;
+          item.conflict = null;
+          item.mutation = null;
+          item.version += 1;
+        });
+      });
+      this.notice = '已采用小程序上的最新版本。';
+      state = await this.store.repository.read();
+    }
     for (const [id, item] of Object.entries(state.items)) if (item.mutation) await this.push(id);
     let more = true;
     while (more) {
@@ -163,8 +193,13 @@ export class SyncEngine {
           const item = current.items[remote.id] || blankItem();
           if (item.base && remote.revision < item.base.revision) throw new DiaryError('SERVER_ROLLBACK', '云端版本回退，请联系维护者。');
           if (item.base?.revision === remote.revision) return;
-          if (item.conflict || (dirtyItem(item) && !same(item.current, remote.entry))) item.conflict = remote;
-          else {
+          if (dirtyItem(item) && !same(item.current, remote.entry)) {
+            item.current = remote.entry;
+            item.base = remote;
+            item.mutation = null;
+            item.version += 1;
+            this.notice = '小程序上有更新，已采用小程序内容。';
+          } else {
             if (!same(item.current, remote.entry)) item.version += 1;
             item.current = remote.entry;
             item.base = remote;

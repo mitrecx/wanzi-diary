@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Api, apiBase } from './api';
+import { exportArchive, importArchive } from './backup';
 import { chars, dateParts, dateTitle, DiaryError, limits, monthGrid, moods, shiftDate, shiftMonth, today, words } from './domain';
-import type { Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
+import type { Attachment, Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
+import { MediaStore } from './media';
 import { IndexedRepository } from './repository';
 import type { Account, Item } from './repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
@@ -26,7 +28,7 @@ function parseRoute(pathname: string): { view: View; settingsTab: SettingsTab } 
   if (match) return { view: 'settings', settingsTab: (match[1] || 'storage') as SettingsTab };
   return { view: 'journal', settingsTab: 'storage' };
 }
-type WorkspaceContext = { userId: string; store: DiaryStore; offline: boolean };
+type WorkspaceContext = { userId: string; store: DiaryStore; media: MediaStore; offline: boolean };
 const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请重试。';
 const newMomentId = () => `moment-${crypto.randomUUID()}`;
 const moodLabel = (value: string) => (value ? moods.find(mood => mood.value === value)?.label || '' : '');
@@ -142,6 +144,47 @@ function Modal({ title, close, children, wide = false }: { title: string; close:
   </dialog>;
 }
 
+function useMediaUrl(media: MediaStore, attachment: Attachment, variant: 'main' | 'thumb') {
+  const [url, setUrl] = useState(() => media.urlFor([attachment], variant)[0] || '');
+  useEffect(() => {
+    let active = true;
+    const update = () => { if (active) setUrl(media.urlFor([attachment], variant)[0] || ''); };
+    update();
+    media.ensureDisplay([attachment], variant).then(update).catch(() => {});
+    return () => { active = false; };
+  }, [media, attachment.id, variant]);
+  return url;
+}
+
+function PhotoTile({ media, attachment, variant = 'thumb', className = '', onPreview, children }: { media: MediaStore; attachment: Attachment; variant?: 'main' | 'thumb'; className?: string; onPreview?: () => void; children?: ReactNode }) {
+  const url = useMediaUrl(media, attachment, variant);
+  return <span className={`photo-tile ${className}`}>
+    <button type="button" className="photo-tile-button" aria-label="查看图片" onClick={event => { event.stopPropagation(); onPreview?.(); }} disabled={!onPreview}>{url ? <img src={url} alt="" /> : <span className="photo-placeholder" />}</button>
+    {children}
+  </span>;
+}
+
+function EntryImages({ media, attachments, onPreview }: { media: MediaStore; attachments: Attachment[]; onPreview: (index: number) => void }) {
+  if (!attachments.length) return null;
+  return <div className="entry-images">{attachments.map((attachment, index) => <PhotoTile key={attachment.id} media={media} attachment={attachment} onPreview={() => onPreview(index)} />)}</div>;
+}
+
+function PhotoViewer({ media, attachments, index, setIndex, close }: { media: MediaStore; attachments: Attachment[]; index: number; setIndex: (index: number) => void; close: () => void }) {
+  const current = attachments[index];
+  if (!current) return null;
+  return <Modal title={`查看图片 ${index + 1} / ${attachments.length}`} wide close={close}>
+    <div className="photo-viewer">
+      <EntryImageLarge media={media} attachment={current} />
+      {attachments.length > 1 && <div className="photo-viewer-actions"><button type="button" className="secondary" disabled={index <= 0} onClick={() => setIndex(index - 1)}>上一张</button><button type="button" className="secondary" disabled={index >= attachments.length - 1} onClick={() => setIndex(index + 1)}>下一张</button></div>}
+    </div>
+  </Modal>;
+}
+
+function EntryImageLarge({ media, attachment }: { media: MediaStore; attachment: Attachment }) {
+  const url = useMediaUrl(media, attachment, 'main');
+  return <div className="photo-viewer-frame">{url ? <img src={url} alt="日记图片" /> : <span className="photo-placeholder">正在读取图片…</span>}</div>;
+}
+
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceContext | null>(null);
   const [loading, setLoading] = useState(true);
@@ -150,10 +193,11 @@ export function App() {
     const repository = new IndexedRepository(scopeFor(session.userId));
     if (!offline) await repository.activate();
     const store = new DiaryStore(repository);
+    const media = new MediaStore(repository, api);
     await store.repository.read();
     try { localStorage.setItem('wanzi:last-account', session.userId); } catch {}
     api.userId = session.userId;
-    setWorkspace({ userId: session.userId, store, offline });
+    setWorkspace({ userId: session.userId, store, media, offline });
   }
   useEffect(() => {
     if (!workspace) return;
@@ -183,7 +227,7 @@ export function App() {
   }, []);
   if (loading) return <main className="boot" role="status"><BrandMark /><p>正在打开你的日记本…</p></main>;
   if (!workspace) return <Login notice={notice} onLogin={open} />;
-  return <Workspace key={workspace.userId} context={workspace} onExit={() => { history.replaceState(null, '', '/login'); setWorkspace(null); setNotice('已退出登录，云端记录仍为你保留。'); }} />;
+  return <Workspace key={workspace.userId} context={workspace} onExit={() => { workspace.media.dispose(); history.replaceState(null, '', '/login'); setWorkspace(null); setNotice('已退出登录，云端记录仍为你保留。'); }} />;
 }
 
 function Login({ notice, onLogin, expectedUser = '' }: { notice: string; onLogin: (session: Session) => Promise<void>; expectedUser?: string }) {
@@ -247,7 +291,7 @@ function Login({ notice, onLogin, expectedUser = '' }: { notice: string; onLogin
 }
 
 function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () => void }) {
-  const { store, userId } = context;
+  const { store, media, userId } = context;
   const [state, setState] = useState<Account | null>(null);
   const [view, setView] = useState<View>(() => parseRoute(location.pathname).view);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => parseRoute(location.pathname).settingsTab);
@@ -257,6 +301,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const [date, setDate] = useState(today());
   const [focus, setFocus] = useState(false);
   const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
+  const [photoView, setPhotoView] = useState<{ attachments: Attachment[]; index: number } | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState<ConfirmDialog | null>(null);
@@ -268,7 +313,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   editorTargetRef.current = editorTarget;
   const engine = useRef<SyncEngine | null>(null);
   const refreshVersion = useRef(0);
-  if (!engine.current) engine.current = new SyncEngine(store, api, () => editing.current || Boolean(editorTargetRef.current));
+  if (!engine.current) engine.current = new SyncEngine(store, api, () => editing.current || Boolean(editorTargetRef.current), media);
   const sync = engine.current;
   const [online, setOnline] = useState(navigator.onLine);
   async function refresh() {
@@ -278,7 +323,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   }
   async function synchronize() {
     if (editing.current || editorTargetRef.current) { setNotice('正在编辑，保存或关闭编辑后会继续同步。'); return; }
-    try { await api.session(userId); setAuthNeeded(false); setSyncIssue(''); await sync.sync(); }
+    try { await api.session(userId); setAuthNeeded(false); setSyncIssue(''); await sync.sync(); if (sync.notice) setNotice(sync.notice); }
     catch (failure) { setSyncIssue(messageOf(failure)); if (failure instanceof DiaryError && ['UNAUTHORIZED', 'ACCOUNT_CHANGED'].includes(failure.code)) setAuthNeeded(true); }
     if (['UNAUTHORIZED', 'ACCOUNT_CHANGED'].includes(sync.code)) setAuthNeeded(true);
     await refresh();
@@ -355,19 +400,19 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const day = entries.filter(entry => entry.date === date);
   const diary = day.find(entry => entry.type === 'diary');
   const moments = day.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
-  const conflicts = Object.entries(state.items).filter(([, item]) => item.conflict);
+  const openPhoto = (attachments: Attachment[], index: number) => setPhotoView({ attachments, index });
   async function afterSave() { editing.current = false; await refresh(); setNotice(navigator.onLine ? '已保存，正在同步。' : '已保存，联网后自动同步。'); void synchronize(); }
   async function finishEditing(message: string) { setEditorTarget(null); editing.current = false; await refresh(); setNotice(message); setTimeout(() => void synchronize(), 0); }
   async function logout() {
     const latest = await store.repository.read();
-    if (sync.running || pendingOf(latest) || Object.values(latest.items).some(item => item.conflict) || editing.current) {
-      setError('请先处理版本冲突、待同步记录或未保存的编辑，再退出。可先导出备份，避免丢失文字。'); navigateTo('settings', 'storage'); return;
+    if (sync.running || pendingOf(latest) || editing.current) {
+      setError('请先等待同步完成或保存未完成的编辑，再退出。可先导出备份，避免丢失内容。'); navigateTo('settings', 'storage'); return;
     }
     setConfirm({ title: '退出登录？', text: '将退出当前登录并清除此账号在本浏览器的副本。云端记录继续保留。', action: async () => {
       await sync.pause();
       try {
         const current = await store.repository.read();
-        if (pendingOf(current) || Object.values(current.items).some(item => item.conflict)) throw new DiaryError('LOGOUT_BUSY', '其他页面产生了待同步内容或版本冲突，请核对后再退出。');
+        if (pendingOf(current)) throw new DiaryError('LOGOUT_BUSY', '其他页面产生了待同步内容，请同步后再退出。');
         await api.logout(); await store.repository.clear();
       } catch (failure) { sync.resume(); throw failure; }
       try { localStorage.removeItem('wanzi:last-account'); } catch {}
@@ -378,7 +423,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     <aside className="sidebar" aria-label="主要导航">
       <button className="brand brand-button" aria-label="万字日记，回到今天" onClick={() => select(today())}><BrandMark /><span>万字日记<span className="brand-version">v{__APP_VERSION__}</span></span></button>
       <nav>{([{ id: 'journal', label: '今天', icon: 'book' }, { id: 'calendar', label: '日历', icon: 'calendar' }, { id: 'search', label: '搜索', icon: 'search' }] as const).map(item => <button key={item.id} className={`nav-item ${view === item.id ? 'selected' : ''}`} aria-label={item.label} aria-current={view === item.id ? 'page' : undefined} onClick={() => void go(() => navigateTo(item.id))}><Icon name={item.icon} /><span>{item.label}</span></button>)}</nav>
-      <div className="sidebar-bottom"><button className={`nav-item ${view === 'settings' ? 'selected' : ''}`} aria-label="我的" onClick={() => void go(() => navigateTo('settings', settingsTab))}><Icon name="settings" /><span>我的</span>{conflicts.length > 0 && <span className="badge">{conflicts.length}</span>}</button></div>
+      <div className="sidebar-bottom"><button className={`nav-item ${view === 'settings' ? 'selected' : ''}`} aria-label="我的" onClick={() => void go(() => navigateTo('settings', settingsTab))}><Icon name="settings" /><span>我的</span></button></div>
     </aside>
     <main className={`main-pane ${view !== 'journal' ? 'full-pane' : ''}`}>
       {view === 'journal' ? <header className="workspace-header day-header">
@@ -398,7 +443,8 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
         {diary ? <article className="paper-card diary-card" role="button" tabIndex={0} aria-label="打开这天的日记" onClick={() => void go(() => setEditorTarget({ type: 'diary' }))} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void go(() => setEditorTarget({ type: 'diary' })); } }}>
           <div className="entry-head"><span>{words(diary.content).toLocaleString()} 字</span></div>
           {(diary.place || diary.weather) && <div className="diary-place-weather">{[diary.place, diary.weather].filter(Boolean).join(' · ')}</div>}
-          <p className="entry-body">{diary.content}</p>
+          {diary.content && <p className="entry-body">{diary.content}</p>}
+          <EntryImages media={media} attachments={diary.attachments} onPreview={index => openPhoto(diary.attachments, index)} />
           <div className="entry-foot">{moodLabel(diary.mood) && <span className="mood-tag">{moodLabel(diary.mood)}</span>}<span className="foot-action">编辑 ↗</span></div>
         </article> : <div className="paper-card empty-diary">
           <div className="entry-kind eyebrow">给自己留一页</div>
@@ -411,17 +457,16 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
           {moments.length ? <div className="moment-list">{moments.map(entry => <article className="moment-entry" key={entry.id}>
             <div className="moment-time"><span>{new Date(entry.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>{moodLabel(entry.mood) && <span>{moodLabel(entry.mood)}</span>}</div>
             <p className="entry-body">{entry.content}</p>
-            <div className="entry-foot moment-footer"><span className="moment-actions"><button className="entry-action" onClick={() => void go(() => setEditorTarget({ type: 'moment', id: entry.id, key: entry.id }))}>编辑</button><button className="entry-action danger" onClick={() => setConfirm({ title: '删除这个 Moment？', text: '删除会同步到其他设备，不影响当天日记和其他片段。', action: async () => { await store.remove(entry.id, state.items[entry.id].version); await afterSave(); } })}>删除</button>{state.items[entry.id].conflict && <button className="entry-action" onClick={() => navigateTo('settings', 'storage')}>核对版本</button>}</span></div>
+            <div className="entry-foot moment-footer"><span className="moment-actions"><button className="entry-action" onClick={() => void go(() => setEditorTarget({ type: 'moment', id: entry.id, key: entry.id }))}>编辑</button><button className="entry-action danger" onClick={() => setConfirm({ title: '删除这个 Moment？', text: '删除会同步到其他设备，不影响当天日记和其他片段。', action: async () => { await store.remove(entry.id, state.items[entry.id].version); await afterSave(); } })}>删除</button></span></div>
           </article>)}</div> : <div className="empty-moments">不用等到一天结束。<div>有感而发的时候，就记一刻。</div></div>}
         </section>
       </div>}
-      {view === 'calendar' && <Calendar entries={entries} />}
+      {view === 'calendar' && <Calendar entries={entries} media={media} onPreview={openPhoto} />}
       {view === 'search' && <Search state={state} select={async (entry) => { await synchronize(); select(entry.date); setEditorTarget(entry.type === 'moment' ? { type: 'moment', id: entry.id, key: entry.id } : { type: 'diary' }); }} />}
       {view === 'settings' && <div className="settings-content">
         <div className="settings-tabs" role="tablist" aria-label="我的设置分类">
           {([{ id: 'storage', label: '数据存储' }, { id: 'mcp', label: 'MCP 连接' }, { id: 'logout', label: '退出登录' }] as const).map((item, index) => <button key={item.id} id={`settings-tab-${item.id}`} type="button" role="tab" aria-selected={settingsTab === item.id} aria-controls={`settings-panel-${item.id}`} tabIndex={settingsTab === item.id ? 0 : -1} className={settingsTab === item.id ? 'active' : ''} onClick={() => changeSettingsTab(item.id)} onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const tabs: SettingsTab[] = ['storage', 'mcp', 'logout']; const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]; changeSettingsTab(next); requestAnimationFrame(() => document.getElementById(`settings-tab-${next}`)?.focus()); } }}>
             {item.label}
-            {item.id === 'storage' && conflicts.length > 0 && <span className="tab-badge">{conflicts.length}</span>}
           </button>)}
         </div>
         {settingsTab === 'storage' && <div className="settings-panel" id="settings-panel-storage" role="tabpanel" aria-labelledby="settings-tab-storage">
@@ -430,15 +475,14 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
             <label className="setting-toggle"><input type="checkbox" checked={autoLocation} disabled={locationWorking} onChange={event => toggleAutoLocation(event.target.checked)} /><span><strong>自动记录位置与天气</strong><small>开启后，写今天的日记时会自动获取地点和天气，可在日记里手动修改。默认关闭。</small></span></label>
             {locationError && <p className="error" role="alert">{locationError}</p>}
           </section>
-          {conflicts.length > 0 && <section className="settings-section"><h3>先核对，再保留</h3><p>两台设备都有修改。两份文字都在这里，你来决定。</p>{conflicts.map(([id, item]) => <Conflict key={id} id={id} item={item} resolve={choice => run(async () => { await store.resolve(id, choice, item.conflict!.revision); await afterSave(); })} />)}</section>}
           <section className="settings-section"><h3>本地备份</h3><div className="button-row"><button className="secondary" onClick={() => void run(async () => {
-            const text = await store.exportBackup(); const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-            const anchor = document.createElement('a'); anchor.href = url; anchor.download = `一万字日记备份-${today()}.json`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice('已生成明文备份，请妥善保管。');
-          })}>导出文件</button><label className="secondary file-button">导入文件<input type="file" accept=".json,application/json" aria-label="选择日记备份文件" onChange={event => {
+            const archive = await exportArchive(store, media); const url = URL.createObjectURL(archive);
+            const anchor = document.createElement('a'); anchor.href = url; anchor.download = `一万字日记备份-${today()}.zip`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice('已生成含图片的明文备份，请妥善保管。');
+          })}>导出文件</button><label className="secondary file-button">导入文件<input type="file" accept=".zip,.json,application/zip,application/json" aria-label="选择日记备份文件" onChange={event => {
             const file = event.target.files?.[0]; event.target.value = '';
             if (!file) return;
-            if (file.size > 10 * 1024 * 1024) { setError('请选择小于 10 MB 的备份文件。'); return; }
-            setConfirm({ title: '恢复到当前微信账号？', text: '仅添加本机缺少的正式记录，并上传到当前账号的云端空间。请只导入你自己的备份。', action: async () => { let text: string; try { text = await file.text(); } catch { throw new DiaryError('BACKUP_READ', '文件无法读取，请重新选择文件，并确认它仍在本机可用。'); } const result = await store.importBackup(text); setNotice(`恢复 ${result.imported} 条，跳过 ${result.skipped} 条。`); void synchronize(); } });
+            if (file.size > 300 * 1024 * 1024) { setError('请选择小于 300 MB 的备份文件。'); return; }
+            setConfirm({ title: '恢复到当前微信账号？', text: '仅添加本机缺少的正式记录和图片，并上传到当前账号的云端空间。请只导入你自己的备份。', action: async () => { try { const result = await importArchive(file, store, media); setNotice(`恢复 ${result.imported} 条，跳过 ${result.skipped} 条。`); void synchronize(); } catch (failure) { if (failure instanceof DiaryError) throw failure; throw new DiaryError('BACKUP_READ', '文件无法读取，请重新选择文件，并确认它仍在本机可用。'); } } });
           }} /></label></div></section>
         </div>}
         {settingsTab === 'mcp' && <div className="settings-panel" id="settings-panel-mcp" role="tabpanel" aria-labelledby="settings-tab-mcp">
@@ -450,19 +494,21 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       </div>}
     </main>
     {notice && <div className="toast" role="status">{notice}</div>}
-    {editorTarget && (editorTarget.type === 'diary' ? <Modal title={diary ? '编辑日记' : isToday ? '写今天的日记' : '写这天的日记'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 日记</p><Editor key={`diary:${date}`} store={store} id={`diary:${date}`} type="diary" date={date} autoLocation={autoLocation} item={state.items[`diary:${date}`]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('日记已保存。')} remove={diary ? () => setConfirm({ title: '删除这篇日记？', text: '删除会同步到其他设备。当天的 Moments 会继续保留。', action: async () => { await store.remove(diary.id, state.items[diary.id].version); await afterSave(); setEditorTarget(null); } }) : undefined} /></Modal> : <Modal title={editorTarget.id ? '编辑这一刻' : '记下这一刻'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 独立的日记片段</p><Editor key={editorTarget.key} store={store} id={editorTarget.id || editorTarget.key} type="moment" date={date} autoLocation={false} item={state.items[editorTarget.id]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('Moment 已保存。')} /></Modal>)}
+    {editorTarget && (editorTarget.type === 'diary' ? <Modal title={diary ? '编辑日记' : isToday ? '写今天的日记' : '写这天的日记'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 日记</p><Editor key={`diary:${date}`} store={store} media={media} id={`diary:${date}`} type="diary" date={date} autoLocation={autoLocation} item={state.items[`diary:${date}`]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} onPreviewPhoto={openPhoto} saved={() => finishEditing('日记已保存。')} remove={diary ? () => setConfirm({ title: '删除这篇日记？', text: '删除会同步到其他设备。当天的 Moments 会继续保留。', action: async () => { await store.remove(diary.id, state.items[diary.id].version); await afterSave(); setEditorTarget(null); } }) : undefined} /></Modal> : <Modal title={editorTarget.id ? '编辑这一刻' : '记下这一刻'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 独立的日记片段</p><Editor key={editorTarget.key} store={store} media={media} id={editorTarget.id || editorTarget.key} type="moment" date={date} autoLocation={false} item={state.items[editorTarget.id]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} onPreviewPhoto={openPhoto} saved={() => finishEditing('Moment 已保存。')} /></Modal>)}
+    {photoView && <PhotoViewer media={media} attachments={photoView.attachments} index={photoView.index} setIndex={index => setPhotoView({ ...photoView, index })} close={() => setPhotoView(null)} />}
     {confirm && <Modal title={confirm.title} close={() => setConfirm(null)}><p className="confirm-text">{confirm.text}</p><div className="button-row modal-footer"><button className="secondary" onClick={() => { const cancel = confirm.onCancel; setConfirm(null); cancel?.(); }}>{confirm.cancelLabel || '取消'}</button><button className="primary" onClick={() => { const action = confirm.action; setConfirm(null); void run(action); }}>{confirm.confirmLabel || '确认'}</button></div></Modal>}
     {authNeeded && <Modal title="重新验证微信账号" wide close={() => setAuthNeeded(false)}><p className="modal-caption">请使用原微信账号。不同账号的本机记录始终分开保存。</p><Login notice="" expectedUser={userId} onLogin={async session => { if (session.userId !== userId) { setError('登录账号与此空间不同，原账号文字仍保留。请使用原微信账号重新扫码。'); return; } setAuthNeeded(false); setError(''); void synchronize(); }} /></Modal>}
   </div>;
 }
 
-function Editor({ store, id, type, date, item, autoLocation = false, setEditing, saved, remove, registerSave }: { store: DiaryStore; id: string; type: Kind; date: string; item?: Item; autoLocation?: boolean; setEditing: (value: boolean) => void; saved: () => Promise<void>; remove?: () => void; registerSave?: (save: (() => Promise<boolean>) | null) => void }) {
+function Editor({ store, media, id, type, date, item, autoLocation = false, setEditing, saved, remove, registerSave, onPreviewPhoto }: { store: DiaryStore; media: MediaStore; id: string; type: Kind; date: string; item?: Item; autoLocation?: boolean; setEditing: (value: boolean) => void; saved: () => Promise<void>; remove?: () => void; registerSave?: (save: (() => Promise<boolean>) | null) => void; onPreviewPhoto?: (attachments: Attachment[], index: number) => void }) {
   const entryId = useRef(id).current;
-  const [input, setInput] = useState<EntryInput>(() => item?.current ? { ...item.current, title: '' } : { type, date, title: '', content: '', mood: '', place: '', weather: '' });
+  const [input, setInput] = useState<EntryInput>(() => item?.current ? { ...item.current, title: '', attachments: [...(item.current.attachments || [])] } : { type, date, title: '', content: '', mood: '', place: '', weather: '', attachments: [] });
   const [version, setVersion] = useState(item?.version ?? 0);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [photoWorking, setPhotoWorking] = useState(false);
   const versionRef = useRef(version);
   const composing = useRef(false);
   const inputRef = useRef(input);
@@ -470,6 +516,7 @@ function Editor({ store, id, type, date, item, autoLocation = false, setEditing,
   const labelId = useId();
   const isTodayDiary = type === 'diary' && date === today();
   const showLocationFields = type === 'diary' && Boolean(input.place || input.weather || item?.current?.place || item?.current?.weather);
+  const attachments = input.attachments || [];
   useEffect(() => { setEditing(dirty); return () => setEditing(false); }, [dirty]);
   useEffect(() => {
     if (!autoLocation || !isTodayDiary || item?.current?.place || item?.current?.weather || !navigator.geolocation) return;
@@ -491,12 +538,27 @@ function Editor({ store, id, type, date, item, autoLocation = false, setEditing,
   }, []);
   useEffect(() => {
     if (!dirty && !saving) {
-      const next = item?.current ? { ...item.current, title: '' } : { type, date, title: '', content: '', mood: '' as const, place: '', weather: '' as const };
+      const next = item?.current ? { ...item.current, title: '', attachments: [...(item.current.attachments || [])] } : { type, date, title: '', content: '', mood: '' as const, place: '', weather: '' as const, attachments: [] };
       setInput(next); setVersion(item?.version || 0); versionRef.current = item?.version || 0;
     }
   }, [item?.version, item?.current?.updatedAt]);
   function change(next: EntryInput) {
     setInput(next); setDirty(true); setEditing(true); setError('');
+  }
+  async function addPhotos(files: File[]) {
+    if (!files.length || photoWorking || saving) return;
+    const remaining = 9 - (inputRef.current.attachments?.length || 0);
+    if (files.length > remaining) { setError(`每篇记录最多添加 9 张图片，还可以添加 ${Math.max(0, remaining)} 张。`); return; }
+    setPhotoWorking(true); setError('');
+    try {
+      const added = await media.addFiles(files, remaining);
+      change({ ...inputRef.current, attachments: [...(inputRef.current.attachments || []), ...added] });
+    } catch (failure) { setError(messageOf(failure)); }
+    finally { setPhotoWorking(false); }
+  }
+  function removePhoto(index: number) {
+    if (saving || photoWorking) return;
+    change({ ...input, attachments: attachments.filter((_, position) => position !== index) });
   }
   async function save(event?: FormEvent): Promise<boolean> {
     event?.preventDefault();
@@ -515,9 +577,9 @@ function Editor({ store, id, type, date, item, autoLocation = false, setEditing,
   useEffect(() => { registerSave?.(save); return () => registerSave?.(null); });
   const stale = dirty && version !== (item?.version || 0);
   const over = chars(input.content) > limits[type];
+  const empty = !input.content.trim() && !attachments.length;
   return <form className={`editor editor-${type}`} onSubmit={event => { void save(event); }} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing && !composing.current) { event.preventDefault(); void save(); } }}>
-    {item?.conflict && <p className="error" role="alert">另一台设备也有修改，请到「我的」核对版本后继续保存。</p>}
-    {stale && <div className="stale-draft"><p>正式记录已在其他页面更新。当前输入仍保留，核对后再保存。</p><details><summary>查看现在的正式记录</summary><p className="preserve-text">{item?.current?.content || '此记录已删除'}</p></details><button className="secondary" type="button" onClick={() => { const currentVersion = item?.version || 0; versionRef.current = currentVersion; setVersion(currentVersion); change({ ...input, content: [input.content, item?.current?.content].filter(Boolean).filter((value, index, values) => values.indexOf(value) === index).join('\n\n') }); }}>将两份文字合并到输入框</button></div>}
+    {stale && <div className="stale-draft"><p>正式记录已在其他页面更新。当前输入仍保留，核对后再保存。</p><details><summary>查看现在的正式记录</summary><p className="preserve-text">{item?.current?.content || '此记录已删除'}</p></details><button className="secondary" type="button" onClick={() => { const currentVersion = item?.version || 0; versionRef.current = currentVersion; setVersion(currentVersion); change({ ...input, content: [input.content, item?.current?.content].filter(Boolean).filter((value, index, values) => values.indexOf(value) === index).join('\n\n'), attachments: [...(item?.current?.attachments || [])] }); }}>采用最新版本</button></div>}
     {showLocationFields && <div className="place-weather-row">
       <input aria-label="地点（选填）" placeholder="地点（选填）" value={input.place} maxLength={80} disabled={saving} onChange={event => change({ ...input, place: event.target.value })} autoComplete="off" />
       <input aria-label="天气（选填）" placeholder="天气（选填）" value={input.weather} maxLength={60} disabled={saving} onChange={event => change({ ...input, weather: event.target.value })} autoComplete="off" />
@@ -525,12 +587,26 @@ function Editor({ store, id, type, date, item, autoLocation = false, setEditing,
     <div className="mood-row"><span className="mood-caption">此刻心情</span><div className="mood-options">{moods.filter(mood => mood.value !== '').map(mood => <button key={mood.value} type="button" className={`mood-option ${input.mood === mood.value ? 'chosen' : ''}`} disabled={saving} aria-pressed={input.mood === mood.value} onClick={() => change({ ...input, mood: input.mood === mood.value ? '' : mood.value })}><span>{mood.symbol}</span> {mood.label}</button>)}</div></div>
     <label htmlFor={labelId} className="sr-only">{type === 'diary' ? '日记正文' : 'Moment 正文'}</label>
     <textarea id={labelId} className="writing-area" value={input.content} disabled={saving} placeholder={type === 'diary' ? '今天有什么想写给自己？\n\n不必写得完整，从一句话开始。' : '此时此刻，有什么想留下？'} onChange={event => change({ ...input, content: event.target.value })} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} spellCheck={false} />
+    <div className="editor-photos">
+      {attachments.map((attachment, index) => <PhotoTile key={attachment.id} media={media} attachment={attachment} onPreview={onPreviewPhoto ? () => onPreviewPhoto(attachments, index) : undefined}>
+        <button type="button" className="photo-remove" aria-label="移除图片" disabled={saving || photoWorking} onClick={event => { event.stopPropagation(); removePhoto(index); }}>×</button>
+      </PhotoTile>)}
+      <label className={`photo-add ${photoWorking || saving || attachments.length >= 9 ? 'disabled' : ''}`} aria-label="添加图片">
+        <span className="photo-add-plus">＋</span><span>图片</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={photoWorking || saving || attachments.length >= 9} onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ''; void addPhotos(files); }} />
+      </label>
+      <label className={`photo-add ${photoWorking || saving || attachments.length >= 9 ? 'disabled' : ''}`} aria-label="拍照">
+        <span className="photo-add-plus">◎</span><span>拍照</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" disabled={photoWorking || saving || attachments.length >= 9} onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ''; void addPhotos(files); }} />
+      </label>
+    </div>
+    <div className="editor-photo-meta" aria-live="polite">{photoWorking ? '正在处理图片…' : attachments.length ? `已添加 ${attachments.length} / 9 张图片` : '可添加图片或拍照，最多 9 张'}</div>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="editor-meta"><span aria-live="polite">{dirty ? '有未保存的修改' : item?.current ? '已正式保存' : '尚未保存'}</span><span className={over ? 'danger' : ''}>{chars(input.content).toLocaleString()} / {limits[type].toLocaleString()} 字</span></div>
-    <div className="editor-footer"><div>{remove && <button type="button" className="text-button danger" disabled={saving} onClick={remove}>删除日记</button>}</div><div className="save-actions"><span className="shortcut">⌘ / Ctrl + Enter</span><button type="submit" className="primary" disabled={saving || over || Boolean(item?.conflict) || stale}>{saving ? '保存中…' : type === 'diary' ? item?.current ? '保存修改' : '保存日记' : '保存 Moment'}</button></div></div>
+    <div className="editor-footer"><div>{remove && <button type="button" className="text-button danger" disabled={saving} onClick={remove}>删除日记</button>}</div><div className="save-actions"><span className="shortcut">⌘ / Ctrl + Enter</span><button type="submit" className="primary" disabled={saving || photoWorking || over || empty || stale}>{saving ? '保存中…' : type === 'diary' ? item?.current ? '保存修改' : '保存日记' : '保存 Moment'}</button></div></div>
   </form>;
 }
-function Calendar({ entries }: { entries: Entry[] }) {
+function Calendar({ entries, media, onPreview }: { entries: Entry[]; media: MediaStore; onPreview: (attachments: Attachment[], index: number) => void }) {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [selected, setSelected] = useState(today());
   const dayEntries = entries.filter(entry => entry.date === selected);
@@ -550,13 +626,15 @@ function Calendar({ entries }: { entries: Entry[] }) {
       {diary ? <article className="paper-card diary-card calendar-detail-card">
         <div className="entry-head"><span>{words(diary.content).toLocaleString()} 字</span></div>
         {(diary.place || diary.weather) && <div className="diary-place-weather">{[diary.place, diary.weather].filter(Boolean).join(' · ')}</div>}
-        <p className="entry-body">{diary.content}</p>
+        {diary.content && <p className="entry-body">{diary.content}</p>}
+        <EntryImages media={media} attachments={diary.attachments} onPreview={index => onPreview(diary.attachments, index)} />
         {moodLabel(diary.mood) && <div className="entry-foot"><span className="mood-tag">{moodLabel(diary.mood)}</span></div>}
       </article> : <p className="muted calendar-empty">这一天没有日记</p>}
       <div className="section-heading calendar-moments-heading"><h2 className="section-title">Moments <span className="section-meta">{moments.length} 则</span></h2></div>
       {moments.length ? <div className="moment-list">{moments.map(entry => <article className="moment-entry" key={entry.id}>
         <div className="moment-time"><span>{new Date(entry.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>{moodLabel(entry.mood) && <span>{moodLabel(entry.mood)}</span>}</div>
-        <p className="entry-body">{entry.content}</p>
+        {entry.content && <p className="entry-body">{entry.content}</p>}
+        <EntryImages media={media} attachments={entry.attachments} onPreview={index => onPreview(entry.attachments, index)} />
       </article>)}</div> : <p className="muted calendar-empty">这一天没有 Moments</p>}
     </section>
   </section>;
@@ -597,10 +675,4 @@ function Search({ state, select }: { state: Account; select: (entry: Entry) => P
     }
   }
   return <section className="search-content"><form onSubmit={search} className="search-form"><label className="search-input"><Icon name="search" /><input type="search" aria-label="搜索日记和 Moments" placeholder="搜索正文中的文字" value={query} maxLength={100} onChange={event => setQuery(event.target.value)} /></label><button className="primary" disabled={working || !query.trim()}>{working ? '搜索中…' : '搜索'}</button><label className="search-filter">记录类型<select aria-label="搜索记录类型" value={filter} onChange={event => { setFilter(event.target.value as Kind | 'all'); setResults(null); }}><option value="all">全部记录</option><option value="diary">日记</option><option value="moment">Moments</option></select></label></form>{notice && <p className="notice" role="status">{notice}</p>}{results ? <><p className="search-count" role="status">找到 {results.length} 条记录</p><div className="search-results">{results.map(entry => <button key={entry.id} className="search-result" onClick={() => void select(entry)}><small>{entry.date} · {entry.type === 'diary' ? '日记' : 'Moment'}</small><h3><Highlight text={entry.type === 'diary' ? (entry.title || entry.content.split('\n')[0].slice(0, 30) || '日记') : (entry.title || '那一刻的想法')} query={searched} /></h3><p><Highlight text={entry.content} query={searched} /></p></button>)}</div>{!results.length && <div className="empty-state"><h2>还没找到这句话</h2><p>试试更短的关键词，或换一种记录类型。</p></div>}</> : null}</section>;
-}
-
-function Conflict({ id, item, resolve }: { id: string; item: Item; resolve: (choice: 'local' | 'cloud') => Promise<void> }) {
-  const [working, setWorking] = useState(false);
-  const choose = async (choice: 'local' | 'cloud') => { setWorking(true); try { await resolve(choice); } finally { setWorking(false); } };
-  return <article className="conflict"><h4>{item.current?.date || item.conflict?.entry?.date || id} · {id.startsWith('diary:') ? '日记' : 'Moment'}</h4><div className="conflict-versions"><section><strong>此浏览器版本</strong><h5>{item.current?.title}</h5><p>{item.current?.content || '此浏览器已删除记录'}</p></section><section><strong>另一台设备的版本</strong><h5>{item.conflict?.entry?.title}</h5><p>{item.conflict?.entry?.content || '另一台设备已删除记录'}</p></section></div><div className="button-row"><button disabled={working} className="secondary" onClick={() => void choose('local')}>使用本机版本</button><button disabled={working} className="secondary" onClick={() => void choose('cloud')}>使用云端版本</button></div></article>;
 }

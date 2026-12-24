@@ -1,7 +1,8 @@
 export type Kind = 'diary' | 'moment';
 export type Mood = '' | 'calm' | 'happy' | 'moved' | 'low' | 'tired';
-export interface EntryInput { type: Kind; date: string; title: string; content: string; mood: Mood; place: string; weather: string }
-export interface Entry extends EntryInput { id: string; revision: number; createdAt: string; updatedAt: string }
+export interface Attachment { id: string; width: number; height: number }
+export interface EntryInput { type: Kind; date: string; title: string; content: string; mood: Mood; place: string; weather: string; attachments?: Attachment[] }
+export interface Entry extends Omit<EntryInput, 'attachments'> { attachments: Attachment[]; id: string; revision: number; createdAt: string; updatedAt: string }
 export interface Remote { id: string; revision: number; sequence: number; deleted: boolean; entry: Entry | null }
 export interface Mutation { mutationId: string; entryId: string; baseRevision: number; deleted: boolean; entry: (EntryInput & { createdAt: string }) | null }
 export interface Session { userId: string; csrfToken: string; expiresAt: string }
@@ -11,6 +12,8 @@ export interface McpConnections { configured: boolean; url: string; connections:
 export interface McpCreated { connection: McpConnection; token: string; url: string }
 export interface PullPage { entries: Remote[]; cursor: number; hasMore: boolean }
 export const limits = { diary: 10000, moment: 1000 };
+export const mediaIdPattern = /^[a-zA-Z0-9_-]{16,80}$/;
+export const attachmentLimit = 9;
 export const moods: { value: Mood; label: string; symbol: string }[] = [
   { value: '', label: '不标记', symbol: '○' }, { value: 'calm', label: '平静', symbol: '◡' },
   { value: 'happy', label: '开心', symbol: '☀' }, { value: 'moved', label: '感动', symbol: '♡' },
@@ -63,12 +66,24 @@ export function monthGrid(month: string): (string | null)[] {
   const length = Math.ceil((offset + count) / 7) * 7;
   return Array.from({ length }, (_, index) => index < offset || index >= offset + count ? null : `${month}-${String(index - offset + 1).padStart(2, '0')}`);
 }
-export function normalize(input: EntryInput, allowEmpty = false): EntryInput {
+export function normalizeAttachments(value: unknown): Attachment[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > attachmentLimit) throw new DiaryError('INVALID_ATTACHMENT', '每篇记录最多添加 9 张图片。');
+  const seen = new Set<string>();
+  return value.map(item => {
+    if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !mediaIdPattern.test(item.id) || seen.has(item.id) || !Number.isSafeInteger(item.width) || !Number.isSafeInteger(item.height) || item.width < 1 || item.height < 1 || item.width > 10000 || item.height > 10000) throw new DiaryError('INVALID_ATTACHMENT', '图片信息不正确，请重新添加。');
+    seen.add(item.id);
+    return { id: item.id, width: item.width, height: item.height };
+  });
+}
+
+export function normalize(input: EntryInput, allowEmpty = false): EntryInput & { attachments: Attachment[] } {
   if (!input || !Object.hasOwn(limits, input.type)) throw new DiaryError('INVALID_TYPE', '请选择日记或片段。');
   if (!validDate(input.date)) throw new DiaryError('INVALID_DATE', '请选择有效日期。');
-  if (typeof input.content !== 'string') throw new DiaryError('EMPTY_CONTENT', '写一点内容再保存吧。');
+  if (typeof input.content !== 'string') throw new DiaryError('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
   const content = input.content.replace(/\r\n?/g, '\n');
-  if (!allowEmpty && !content.trim()) throw new DiaryError('EMPTY_CONTENT', '写一点内容再保存吧。');
+  const attachments = normalizeAttachments(input.attachments);
+  if (!allowEmpty && !content.trim() && !attachments.length) throw new DiaryError('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
   if (chars(content) > limits[input.type]) throw new DiaryError('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '片段最多一千字，请精简后保存。');
   const title = (input.title || '').trim();
   if (chars(title) > 40) throw new DiaryError('TITLE_TOO_LONG', '标题最多 40 字。');
@@ -79,7 +94,7 @@ export function normalize(input: EntryInput, allowEmpty = false): EntryInput {
   const place = rawPlace.trim();
   const weather = rawWeather.trim();
   if (chars(place) > 80 || chars(weather) > 60) throw new DiaryError('LOCATION_TOO_LONG', '地点最多 80 字，天气最多 60 字。');
-  return { type: input.type, date: input.date, content, title: input.type === 'diary' ? title : '', mood: input.mood, place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '' };
+  return { type: input.type, date: input.date, content, title: input.type === 'diary' ? title : '', mood: input.mood, place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '', attachments };
 }
 export function validEntry(value: Entry): Entry {
   const normalized = normalize(value);
@@ -93,5 +108,5 @@ export function validRemote(value: Remote): Remote {
 }
 export function same(first: EntryInput | null | undefined, second: EntryInput | null | undefined): boolean {
   if (!first || !second) return !first && !second;
-  return (['type', 'date', 'title', 'content', 'mood', 'place', 'weather'] as const).every(key => (first[key] || '') === (second[key] || ''));
+  return (['type', 'date', 'title', 'content', 'mood', 'place', 'weather'] as const).every(key => (first[key] || '') === (second[key] || '')) && JSON.stringify(first.attachments || []) === JSON.stringify(second.attachments || []);
 }
