@@ -1,0 +1,13 @@
+<import src="../../templates/entries.wxml" />
+<view class="page home-page">
+  <view class="day-heading">
+    <picker mode="date" value="{{selectedDate}}" end="{{today}}" bindchange="onPickDate" class="date-picker" aria-label="选择记录日期">
+      <view class="date-lockup"><text class="day-number serif">{{parts.dayText}}</text><view class="date-caption"><text>{{parts.year}}年{{parts.month}}月</text><text class="weekday">{{parts.weekday}}</text></view><text class="date-chevron">⌄</text></view>
+    </picker>
+    <view class="day-switch"><button class="round-button previous-day" bindtap="onPreviousDay" aria-label="前一天">‹</button><button class="round-button next-day" bindtap="onNextDay" disabled="{{isToday}}" aria-label="后一天">›</button></view>
+  </view>
+  <view class="day-subheading"><text>{{isToday ? '今天的文字，只写给自己。' : selectedLabel + '的文字，只写给自己。'}}</text><button wx:if="{{!isToday}}" class="text-button" bindtap="onToday">回到今天</button><text wx:else class="private-badge">{{cloudMode ? '云端同步' : '本机私存'}}</text></view>
+  <view wx:if="{{error}}" class="error-box" bindtap="refresh">{{error}} 点击重试</view>
+  <template wx:else is="dayEntries" data="{{diary, moments, isToday}}" />
+  <view class="private-footnote" bindtap="onProfile">{{cloudMode ? '本机与云端各留一份' : '仅本机保存，可自行开启同步'}} · 记得定期备份</view>
+</view>

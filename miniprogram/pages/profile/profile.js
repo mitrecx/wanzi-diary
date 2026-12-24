@@ -1,0 +1,77 @@
+const { formatDate } = require('../../lib/calendar');
+const { protectPage } = require('../../lib/presentation');
+
+Page({
+  data: { stats: { diaryCount: 0, momentCount: 0, dayCount: 0, wordCount: 0, streakDays: 0 }, wordLabel: '0', capacity: null, working: false, error: '', version: '0.3.0', cloudMode: false, syncLabel: '仅本地保存', showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
+  onShow() { protectPage(); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
+  refresh() {
+    try {
+      const store = getApp().getStore();
+      const stats = store.getStats();
+      const sync = getApp().getSync && getApp().getSync().status();
+      const syncLabel = !sync || sync.mode === 'local' ? '仅本地保存' : sync.syncing ? '正在同步' : sync.error ? '同步待重试' : sync.conflicts ? `${sync.conflicts} 条记录需处理版本` : sync.pending ? `${sync.pending} 条记录待同步` : '已同步到云端';
+      this.setData({ stats, wordLabel: stats.wordCount.toLocaleString(), capacity: store.getCapacity(), cloudMode: Boolean(sync && sync.mode === 'cloud'), syncLabel, error: '' });
+    } catch (error) { this.setData({ error: error.message }); }
+  },
+  onCalendar() { wx.switchTab({ url: '/pages/calendar/calendar' }); },
+  onPrivacy() { wx.navigateTo({ url: '/pages/privacy/privacy' }); },
+  onStorage() { wx.navigateTo({ url: '/pages/storage/storage' }); },
+  onExport() {
+    if (this.data.working) return;
+    wx.showModal({ title: '导出本机记录', content: '备份文件包含本机当前全部日记和片段的明文。生成后，请保存到自己的文件传输助手或妥善保管的位置。', confirmText: '生成备份', confirmColor: '#214F43', success: result => {
+      if (!result.confirm) return;
+      this.setData({ working: true, error: '' });
+      try {
+        const text = getApp().getStore().exportBackup();
+        const stamp = new Date();
+        const filename = `一万字日记备份-${formatDate(stamp)}-${stamp.getTime()}.json`;
+        const filePath = `${wx.env.USER_DATA_PATH}/${filename}`;
+        wx.getFileSystemManager().writeFileSync(filePath, text, 'utf8');
+        if (!wx.shareFileMessage) throw new Error('请在微信手机端使用导出备份。');
+        wx.shareFileMessage({ filePath, fileName: filename, fail: error => {
+          if (!String(error.errMsg || '').includes('cancel')) this.setData({ error: '未能打开备份文件，请在微信手机端重试导出。' });
+        }, complete: () => this.setData({ working: false }) });
+      } catch (error) { this.setData({ error: error.message || '备份文件生成失败，请检查本机空间后重试。', working: false }); }
+    } });
+  },
+  onImport() {
+    if (this.data.working) return;
+    if (wx.getPrivacySetting) {
+      wx.getPrivacySetting({ success: setting => {
+        if (setting.needAuthorization) this.setData({ showPrivacy: true, privacyContractName: setting.privacyContractName || '《用户隐私保护指引》', error: '' });
+        else this.chooseBackupFile();
+      }, fail: () => this.setData({ error: '暂时无法确认文件读取授权，请稍后重试。' }) });
+    } else this.chooseBackupFile();
+  },
+  onPrivacyAgreed() {
+    if (!this.data.showPrivacy) return;
+    this.setData({ showPrivacy: false });
+    this.chooseBackupFile();
+  },
+  onCancelPrivacy() { this.setData({ showPrivacy: false }); },
+  onPrivacyTouch() {},
+  onPrivacyContract() {
+    if (wx.openPrivacyContract) wx.openPrivacyContract({ fail: () => this.setData({ error: '暂时无法打开隐私指引，请稍后再试。' }) });
+  },
+  chooseBackupFile() {
+    if (this.data.working) return;
+    if (!wx.chooseMessageFile) { this.setData({ error: '请在微信手机端选择备份文件。' }); return; }
+    wx.chooseMessageFile({ count: 1, type: 'file', extension: ['json'], success: result => {
+      const file = result.tempFiles && result.tempFiles[0];
+      if (!file || file.size > 10 * 1024 * 1024) { this.setData({ error: '请选择小于 10 MB 的一万字日记 JSON 备份文件。' }); return; }
+      let text;
+      try { text = wx.getFileSystemManager().readFileSync(file.path, 'utf8'); }
+      catch (error) { this.setData({ error: '文件没有读取成功，请重新选择。' }); return; }
+      wx.showModal({ title: '恢复备份中的记录？', content: '只恢复本机缺少的日记和片段，已有记录不会被覆盖。若已开启云端同步，恢复后的记录也会同步到云端。请仅使用自己的备份。', confirmText: '恢复记录', confirmColor: '#214F43', success: answer => {
+        if (!answer.confirm) return;
+        this.setData({ working: true, error: '' });
+        try {
+          const summary = getApp().getStore().importBackup(text);
+          this.refresh();
+          wx.showModal({ title: '恢复完成', content: `恢复了 ${summary.imported} 条记录，跳过 ${summary.skipped} 条已有记录。`, showCancel: false, confirmColor: '#214F43' });
+        } catch (error) { this.setData({ error: error.message }); }
+        this.setData({ working: false });
+      } });
+    }, fail: error => { if (!String(error.errMsg || '').includes('cancel')) this.setData({ error: '未能选择文件，请在微信手机端重试。' }); } });
+  }
+});

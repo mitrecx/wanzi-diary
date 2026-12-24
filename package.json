@@ -1,0 +1,31 @@
+{
+  "name": "wanzi-diary",
+  "version": "0.3.0",
+  "private": true,
+  "description": "一万字日记：微信小程序、Web 写作端与私有同步服务",
+  "workspaces": ["web"],
+  "scripts": {
+    "setup:local": "node scripts/setup-local.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "test:simulator": "node scripts/test-simulator.cjs",
+    "test:draft": "node scripts/test-native-draft.cjs",
+    "test:layouts": "node scripts/test-layouts.cjs",
+    "test:server": "bash scripts/test-server.sh",
+    "dev:web": "npm run dev --workspace web",
+    "build:web": "npm run build --workspace web",
+    "test:web": "npm run test --workspace web",
+    "preview:web": "npm run preview --workspace web",
+    "package:web": "npm run build:web && bash scripts/package-web.sh",
+    "test:cloud-live": "node scripts/test-cloud-live.cjs",
+    "package:server": "bash scripts/package-server.sh",
+    "test:backup": "bash scripts/verify-cloud-backup.sh",
+    "check": "node scripts/check-project.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "miniprogram-automator": "0.13.0",
+    "miniprogram-compiler": "0.2.3"
+  }
+}

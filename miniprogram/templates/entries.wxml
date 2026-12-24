@@ -1,0 +1,21 @@
+<template name="dayEntries">
+  <view wx:if="{{diary}}" class="paper diary-card" bindtap="onOpenEntry" data-id="{{diary.id}}" role="button" aria-label="打开这天的日记">
+    <view class="entry-head"><text class="entry-kind">这一日日记</text><text>{{diary.wordLabel}} 字</text></view>
+    <view class="entry-title serif">{{diary.title || '写给自己的一页'}}</view>
+    <text class="entry-body">{{diary.content}}</text>
+    <view class="entry-foot"><text wx:if="{{diary.moodLabel}}" class="mood-tag">{{diary.moodLabel}}</text><text wx:else>一天一篇，慢慢写</text><text>继续读 / 编辑 ↗</text></view>
+  </view>
+  <view wx:else class="paper empty-diary">
+    <view class="entry-kind eyebrow">给自己留一页</view>
+    <view class="empty-diary-title serif">{{isToday ? '今天，过得怎么样？' : '那一天，还记得吗？'}}</view>
+    <view class="empty-diary-copy">{{isToday ? '一件小事，一点心情，都值得写下来。' : '补上这一天的日记，写长写短都可以。'}}</view>
+    <button class="primary-button write-diary" bindtap="onWriteDiary">{{isToday ? '写今天的日记' : '写这天的日记'}} <text>＋</text></button>
+  </view>
+  <view class="section-heading"><view class="section-title">此刻片段<text class="section-meta">{{moments.length}} 则</text></view><button class="text-button write-moment" bindtap="onWriteMoment">＋ 记一刻</button></view>
+  <view wx:if="{{!moments.length}}" class="empty-moments">不用等到一天结束。<view>有感而发的时候，就记一刻。</view></view>
+  <view wx:for="{{moments}}" wx:key="id" class="moment-entry" bindtap="onOpenEntry" data-id="{{item.id}}" role="button" aria-label="打开片段">
+    <view class="moment-time"><text>{{item.time}}</text><text wx:if="{{item.moodLabel}}">{{item.moodLabel}}</text></view>
+    <text class="entry-body">{{item.content}}</text>
+    <view class="entry-foot"><text>{{item.wordLabel}} 字</text><text>编辑 ↗</text></view>
+  </view>
+</template>

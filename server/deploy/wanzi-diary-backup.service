@@ -1,0 +1,12 @@
+[Unit]
+Description=一万字日记 PostgreSQL 备份
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wanzi-diary-backup
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true

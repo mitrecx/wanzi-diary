@@ -1,0 +1,33 @@
+[Unit]
+Description=一万字日记同步接口
+After=network.target postgresql.service
+Wants=postgresql.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=wanzi-diary
+Group=wanzi-diary
+WorkingDirectory=/opt/wanzi-diary/current
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/wanzi-diary/server.env
+ExecStartPre=/opt/wanzi-diary/venv/bin/python -m server.migrate
+ExecStart=/opt/wanzi-diary/venv/bin/python -m uvicorn server.main:app --host 127.0.0.1 --port 8640 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=60
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictSUIDSGID=true
+UMask=0077
+MemoryMax=256M
+CPUQuota=100%
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

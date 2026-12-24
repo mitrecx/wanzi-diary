@@ -1,0 +1,22 @@
+{
+  "description": "一万字日记 MVP",
+  "miniprogramRoot": "miniprogram/",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "projectname": "一万字日记",
+  "libVersion": "3.18.1",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "urlCheck": true,
+    "packNpmManually": false
+  },
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  }
+}

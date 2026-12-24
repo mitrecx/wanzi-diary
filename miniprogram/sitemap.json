@@ -1,0 +1,4 @@
+{
+  "desc": "私人记录页面不对微信搜索开放",
+  "rules": [{ "action": "disallow", "page": "*" }]
+}

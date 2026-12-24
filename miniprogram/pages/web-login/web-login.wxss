@@ -1,0 +1,9 @@
+.web-login-page { padding: 76rpx 44rpx; box-sizing: border-box; }
+.login-mark { width: 112rpx; height: 112rpx; line-height: 112rpx; text-align: center; color: #fff; background: #214f43; border-radius: 24rpx; font-family: serif; font-size: 36rpx; margin: 0 auto 48rpx; }
+.login-title { font-size: 42rpx; font-family: serif; text-align: center; line-height: 1.5; margin-bottom: 32rpx; }
+.login-description { color: #5d685e; font-size: 28rpx; line-height: 1.9; margin-bottom: 32rpx; }
+.login-origin { background: #fffcf6; padding: 24rpx; border-radius: 16rpx; overflow-wrap: anywhere; word-break: break-all; color: #214f43; margin-bottom: 32rpx; font-size: 28rpx; }
+.login-confirm, .login-cancel { width: 100%; margin-top: 24rpx; font-size: 30rpx; }
+.login-confirm { background: #214f43; color: #fff; }
+.login-cancel { background: transparent; color: #214f43; }
+.login-error { color: #943f32; font-size: 28rpx; line-height: 1.8; margin-bottom: 32rpx; }

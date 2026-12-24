@@ -1,0 +1,23 @@
+.storage-page .page-title { margin-top: 12px; }
+.storage-modes { display: flex; flex-direction: column; gap: 14px; margin: 26px 0 20px; }
+.mode-option { width: 100%; padding: 19px 20px; text-align: left; font-weight: 400; }
+.mode-selected { border-color: #829778; background: #F1F2E9; }
+.mode-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mode-name { font-size: 17px; color: #233E35; font-weight: 600; }
+.mode-radio { color: #55754D; font-size: 20px; }
+.mode-description { color: #7D847B; font-size: 12px; line-height: 1.9; margin-top: 9px; white-space: normal; }
+.sync-panel { padding: 18px 20px; margin: 18px 0; }
+.sync-heading { font-size: 14px; margin-bottom: 6px; }
+.sync-now { margin-top: 14px; width: 100%; }
+.storage-error { margin: 16px 0; }
+.conflict-section { margin-top: 28px; }
+.conflict-intro { margin: 9px 0 15px; }
+.conflict-card { padding: 18px; margin-bottom: 16px; }
+.conflict-date { font-size: 14px; font-weight: 600; }
+.conflict-version-label { color: #7D847B; font-size: 11px; margin: 16px 0 7px; }
+.conflict-content { max-height: 200px; height: 140px; background: #F6F1E7; padding: 12px; border-radius: 8px; font-size: 13px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.conflict-actions { display: flex; gap: 10px; margin-top: 18px; }
+.conflict-actions button { flex: 1; width: 0; min-width: 0; padding: 12px 6px; font-size: 13px; white-space: nowrap; }
+.storage-footnote { margin-top: 22px; }
+.privacy-link { width: 100%; text-align: left; background: transparent; color: #214F43; font-size: 12px; padding: 14px 0; }
+@media (max-width: 340px) { .mode-option { padding: 15px; } .mode-name { font-size: 15px; } .conflict-card { padding: 14px; } }

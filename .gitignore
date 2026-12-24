@@ -1,0 +1,17 @@
+node_modules/
+.tools/
+project.private.config.json
+project.config.json
+miniprogram/config.js
+.DS_Store
+artifacts/*
+!artifacts/.gitkeep
+*.log
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+web/dist/
+*.tsbuildinfo

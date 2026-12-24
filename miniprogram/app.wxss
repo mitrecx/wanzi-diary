@@ -1,0 +1,40 @@
+page { background: #F6F1E7; color: #233E35; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 15px; line-height: 1.65; }
+view, button, input, textarea, scroll-view { box-sizing: border-box; }
+button { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.5; border-radius: 12px; }
+button::after { border: 0; }
+button[disabled] { opacity: .42; }
+.page { max-width: 680px; margin: 0 auto; padding: 24rpx 40rpx 40px; }
+.serif { font-family: "Songti SC", "STSong", "SimSun", serif; }
+.muted { color: #7D847B; }
+.eyebrow { font-size: 11px; letter-spacing: 2px; color: #7D847B; }
+.page-title { font-size: 28px; font-weight: 600; line-height: 1.35; letter-spacing: 1px; }
+.page-intro { color: #7D847B; font-size: 13px; margin-top: 7px; }
+.paper { background: #FFFCF6; border: 1px solid #E5E4DA; border-radius: 16px; }
+.primary-button { background: #214F43; color: #FFFDF7; min-height: 48px; padding: 12px 20px; }
+.secondary-button { color: #214F43; background: #E9ECE2; min-height: 46px; padding: 11px 18px; }
+.text-button { width: auto; min-width: 44px; flex-shrink: 0; padding: 9px 0 9px 12px; min-height: 44px; background: transparent; color: #214F43; border-radius: 8px; font-size: 14px; white-space: nowrap; }
+.round-button { height: 44px; width: 44px; flex: 0 0 44px; padding: 4px; line-height: 34px; background: transparent; color: #214F43; font-size: 26px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 26px 0 12px; }
+.section-title { font-size: 17px; font-weight: 600; }
+.section-meta { margin-left: 8px; color: #7D847B; font-size: 12px; font-weight: 400; }
+.error-box { color: #9A4637; background: #FAEDE6; padding: 12px 14px; border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }
+.notice { color: #7D847B; font-size: 12px; line-height: 1.8; }
+.entry-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #7D847B; font-size: 11px; }
+.entry-kind { color: #214F43; letter-spacing: 2px; font-weight: 600; }
+.diary-card { position: relative; padding: 20px 22px 20px 25px; overflow: hidden; }
+.diary-card::before { content: ""; position: absolute; top: 20px; bottom: 20px; left: 10px; width: 2px; border-radius: 2px; background: #C79A4D; }
+.entry-title { font-size: 21px; font-weight: 600; line-height: 1.45; margin-top: 14px; overflow-wrap: anywhere; }
+.entry-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 15px; color: #42544A; margin-top: 10px; }
+.entry-foot { margin-top: 17px; color: #7D847B; font-size: 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mood-tag { font-size: 11px; border-radius: 20px; color: #61714D; background: #EEF0E4; padding: 2px 9px; }
+.empty-diary { padding: 24px; }
+.empty-diary-title { font-size: 20px; margin: 12px 0 6px; font-weight: 600; }
+.empty-diary-copy { color: #7D847B; font-size: 13px; margin-bottom: 18px; }
+.empty-diary .primary-button { width: 100%; }
+.empty-moments { color: #7D847B; padding: 16px 0 20px 16px; border-left: 1px solid #D7DCD0; font-size: 13px; line-height: 1.9; }
+.moment-entry { position: relative; padding: 0 0 23px 20px; margin-left: 4px; border-left: 1px solid #D7DCD0; }
+.moment-entry::before { content: ""; position: absolute; left: -4px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: #8A9F88; border: 1px solid #F6F1E7; }
+.moment-time { font-size: 11px; color: #7D847B; display: flex; justify-content: space-between; align-items: center; }
+.moment-entry .entry-body { margin-top: 7px; -webkit-line-clamp: 6; }
+.private-footnote { margin-top: 28px; padding: 14px 0; text-align: center; color: #7D847B; font-size: 11px; }
+@media (min-width: 600px) { .page { padding-left: 32px; padding-right: 32px; } }

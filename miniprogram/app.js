@@ -1,0 +1,42 @@
+const { createDiaryStore } = require('./lib/diary-store');
+const { createSyncService } = require('./lib/sync-service');
+const { createServerApi } = require('./lib/server-api');
+const config = require('./config');
+
+App({
+  globalData: { selectedDate: '', version: '0.3.0' },
+  onLaunch() {
+    const storage = {
+      get(key) {
+        const value = wx.getStorageSync(key);
+        return value === '' ? undefined : value;
+      },
+      set(key, value) { wx.setStorageSync(key, value); },
+      remove(key) { wx.removeStorageSync(key); },
+      keys() { return wx.getStorageInfoSync().keys; },
+      info() { return wx.getStorageInfoSync(); }
+    };
+    this.store = createDiaryStore(storage);
+    this.serverApi = createServerApi({ platform: wx, storage, baseUrl: config.apiBaseUrl });
+    this.syncService = createSyncService({ storage, store: this.store, api: this.serverApi, isEditing: () => getCurrentPages().some(page => page.route === 'pages/editor/editor') });
+    this.store.subscribe(() => this.requestSync());
+    this.syncService.subscribe(status => {
+      if (!status.syncing) {
+        const pages = getCurrentPages();
+        const current = pages[pages.length - 1];
+        if (current && !current.route.includes('/editor/') && current.refresh) current.refresh();
+        if (status.mode === 'cloud' && status.pending && !status.error && !status.conflicts) this.requestSync();
+      }
+    });
+    if (wx.onNetworkStatusChange) wx.onNetworkStatusChange(event => { if (event.isConnected) this.requestSync(); });
+  },
+  onShow() { this.requestSync(); },
+  requestSync() {
+    if (!this.syncService || this.syncService.status().mode !== 'cloud') return;
+    clearTimeout(this._syncTimer);
+    this._syncTimer = setTimeout(() => this.syncService.sync(), 1000);
+  },
+  getStore() { return this.store; },
+  getServerApi() { return this.serverApi; },
+  getSync() { return this.syncService; }
+});

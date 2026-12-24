@@ -1,0 +1,23 @@
+.calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 23px; }
+.calendar-heading .page-title { font-size: 25px; }
+.calendar-paper { padding: 12px 10px 14px; }
+.month-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.month-title { font-size: 19px; font-weight: 600; padding: 8px 3px; }
+.month-title text { font-size: 13px; margin-left: 3px; color: #7D847B; }
+.calendar-week { display: flex; color: #94988E; font-size: 11px; padding-bottom: 8px; }
+.calendar-week text { width: 14.285714%; text-align: center; }
+.calendar-grid { display: flex; flex-wrap: wrap; }
+.calendar-day { width: 14.285714%; border-radius: 10px; padding: 5px 0 0; height: 48px; background: transparent; color: #233E35; font-size: 15px; font-weight: 400; line-height: 23px; }
+.outside-month { color: #C1C4B9; }
+.calendar-day.today { font-weight: 700; }
+.calendar-day.selected { background: #214F43; color: #FFFDF7; }
+.day-marks { height: 9px; display: flex; justify-content: center; align-items: center; gap: 3px; }
+.diary-mark, .moment-mark { display: inline-block; width: 5px; height: 5px; border-radius: 50%; }
+.diary-mark { background: #C79A4D; }
+.moment-mark { background: #89A385; }
+.selected .moment-mark { background: #E2E7D9; }
+.calendar-legend { display: flex; justify-content: space-between; align-items: center; color: #7D847B; font-size: 10px; margin-top: 14px; padding: 11px 7px 0; border-top: 1px solid #E5E4DA; }
+.calendar-legend view { display: flex; align-items: center; gap: 5px; }
+.calendar-legend .moment-mark { margin-left: 8px; }
+.selected-date-caption { display: flex; justify-content: space-between; color: #7D847B; font-size: 12px; margin: 26px 1px 13px; }
+@media (max-width: 340px) { .calendar-paper { padding-left: 5px; padding-right: 5px; } .calendar-day { height: 44px; } .calendar-heading .page-title { font-size: 22px; } }

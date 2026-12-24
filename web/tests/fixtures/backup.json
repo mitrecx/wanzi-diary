@@ -1,0 +1,18 @@
+{
+  "format": "wanzi-diary",
+  "version": 1,
+  "exportedAt": "2026-12-24T00:00:00.000Z",
+  "entries": [
+    {
+      "id": "moment-web-file-fixture",
+      "type": "moment",
+      "date": "2026-12-21",
+      "title": "",
+      "content": "【Web 文件恢复验收】通过真实文件选择恢复的片段🙂。",
+      "mood": "calm",
+      "revision": 1,
+      "createdAt": "2026-12-21T08:00:00.000Z",
+      "updatedAt": "2026-12-21T08:00:00.000Z"
+    }
+  ]
+}

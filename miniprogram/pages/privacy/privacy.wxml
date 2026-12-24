@@ -1,0 +1,11 @@
+<view class="page privacy-page">
+  <view class="eyebrow">一万字日记 · 隐私与保存</view>
+  <view class="page-title serif">你的记录，<view>留给你自己。</view></view>
+  <view class="privacy-section"><view class="privacy-title">默认只在本机保存</view><text>日记、Moments 和草稿默认保存在当前微信用户的小程序本机空间。不主动开启云端同步，就不上传正文。应用没有公开动态、好友或浏览其他用户记录的功能。</text></view>
+  <view class="privacy-section"><view class="privacy-title">云端同步由你开启</view><text>在「我的 → 存储与同步」开启后，正式记录会同步到本应用的自有服务器，本机同时保留副本。我们通过微信登录识别账号，服务器限制每个人只读写自己的记录；项目管理员具备读取正文的权限，本功能不提供端到端加密。草稿仍只存在本机，不参与同步。关闭后停止后续同步，保留已有本机和云端副本。</text></view>
+  <view class="privacy-section"><view class="privacy-title">换手机之前，确认同步并备份</view><text>同一微信账号在新设备开启同步后可取回云端记录。仅本地保存的记录、草稿和未完成同步的修改仍可能因卸载微信或清理数据丢失。同步会传播修改和删除，请在「我的 → 导出备份」定期保存本机记录的独立 JSON 备份。</text></view>
+  <view class="privacy-section"><view class="privacy-title">备份文件包含你的文字</view><text>备份为明文 JSON 文件，任何拿到文件的人都可能读取内容。请妥善保管，只导入自己的备份。文件在本机读取与校验，只恢复缺少的记录；开启云端同步时，恢复后的记录也会上传。导出只会在你主动操作后打开微信文件发送界面，由你选择保存到哪里。</text></view>
+  <view class="privacy-section"><view class="privacy-title">我们不向你索取这些资料</view><text>写日记不需要提供微信昵称、头像、手机号、位置或通讯录。不接入广告和第三方统计 SDK，也不会把记录用于社交推荐。</text></view>
+  <view class="privacy-section"><view class="privacy-title">删除与设备保护</view><text>删除会移除本机对应记录；云端模式下，删除会在同步时清除云端正文，并保留必要的删除标记，避免旧设备重新上传。小程序内无法撤销，此前导出的备份和服务器历史备份不会立即随之删除。请保护好自己的微信账号、设备解锁方式和备份文件。</text></view>
+  <view class="private-footnote">一篇日记，或只是一个片段，<view>都可以成为这一天的注脚。</view></view>
+</view>

@@ -1,0 +1,48 @@
+import { DiaryError } from './domain';
+import type { Entry, Kind, LoginRequest, Mutation, PullPage, Remote, Session } from './domain';
+
+export const apiBase = (import.meta.env.VITE_API_BASE || '/wanzi-api/v1').replace(/\/+$/, '');
+if (!apiBase.startsWith('/') || apiBase.startsWith('//') || apiBase.includes('..') || /[?#]/.test(apiBase)) throw new Error('API 必须使用同源路径。');
+
+export class Api {
+  csrfToken = '';
+  userId = '';
+  async request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+    let response: Response;
+    try {
+      response = await fetch(apiBase + path, {
+        method, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        headers: { 'Content-Type': 'application/json', ...(this.csrfToken ? { 'X-Wanzi-CSRF': this.csrfToken } : {}), ...(this.userId ? { 'X-Wanzi-User': this.userId } : {}) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20000),
+      });
+    } catch {
+      throw new DiaryError('NETWORK', '暂时无法连接云端，文字会保存在此浏览器，联网后重试。');
+    }
+    const payload = response.status === 204 ? null : await response.json().catch(() => null);
+    if (!response.ok) {
+      const error = new DiaryError(payload?.error?.code || 'SERVER_ERROR', payload?.error?.message || '云端暂时不可用，请稍后重试。');
+      error.current = payload?.current;
+      throw error;
+    }
+    return payload as T;
+  }
+  async session(expectedUser = ''): Promise<Session> {
+    const session = await this.request<Session>('/web/session');
+    if (!session || !/^[a-f0-9-]{36}$/.test(session.userId) || !session.csrfToken || !(Date.parse(session.expiresAt) > Date.now())) throw new DiaryError('INVALID_SESSION', '无法确认登录，请重新扫码。');
+    if (expectedUser && expectedUser !== session.userId) throw new DiaryError('ACCOUNT_CHANGED', '当前微信账号与此页面不同。原账号的文字仍保存在本机，请重新登录原账号。');
+    this.csrfToken = session.csrfToken;
+    this.userId = session.userId;
+    return session;
+  }
+  start(remember: boolean) { return this.request<LoginRequest>('/web/login', 'POST', { remember }); }
+  loginState(id: string) { return this.request<{ state: string }>(`/web/login/${id}`); }
+  async claim(id: string, expectedUser = '') {
+    await this.request<Session>(`/web/login/${id}/claim`, 'POST');
+    return this.session(expectedUser);
+  }
+  qrUrl(id: string) { return `${apiBase}/web/login/${encodeURIComponent(id)}/qr`; }
+  pull(cursor: number) { return this.request<PullPage>(`/sync/pull?after=${cursor}&limit=50`); }
+  push(mutation: Mutation) { return this.request<{ current: Remote }>('/sync/push', 'POST', mutation); }
+  search(query: string, type: Kind | 'all') { return this.request<{ entries: Entry[]; hasMore: boolean }>('/search', 'POST', { query, type }); }
+  logout() { return this.request<void>('/auth/session', 'DELETE'); }
+}
