@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, Strict
 from server.database import Database
 from server.errors import ApiError
 from server.mcp_service import create_mcp_service, install_mcp_routes
+from server.weather import install_weather_routes
 from server.web import install_web_routes, web_identity
 
 
@@ -61,6 +62,8 @@ class EntryInput(BaseModel):
     title: StrictStr = Field(default="", max_length=40)
     content: StrictStr
     mood: Literal["", "calm", "happy", "moved", "low", "tired"] = ""
+    place: StrictStr | None = Field(default=None, max_length=80)
+    weather: StrictStr | None = Field(default=None, max_length=60)
     createdAt: StrictStr
 
     @field_validator("date")
@@ -82,6 +85,14 @@ class EntryInput(BaseModel):
     def validate_content(self):
         self.content = self.content.replace("\r\n", "\n").replace("\r", "\n")
         self.title = self.title.strip() if self.type == "diary" else ""
+        if self.type == "moment":
+            self.place = ""
+            self.weather = ""
+        else:
+            if self.place is not None:
+                self.place = self.place.strip()
+            if self.weather is not None:
+                self.weather = self.weather.strip()
         if not self.content.strip() or len(self.content) > (10000 if self.type == "diary" else 1000):
             raise ValueError("正文为空或超过字数限制")
         return self
@@ -117,6 +128,7 @@ def serialize_entry(row):
     entry = None if row["deleted"] else {
         "id": row["entry_id"], "type": row["kind"], "date": row["entry_date"].isoformat(),
         "title": row["title"], "content": row["content"], "mood": row["mood"],
+        "place": row["place"], "weather": row["weather"],
         "revision": row["revision"], "createdAt": iso(row["created_at"]), "updatedAt": iso(row["updated_at"]),
     }
     return {"id": row["entry_id"], "revision": row["revision"], "sequence": row["change_seq"], "deleted": row["deleted"], "entry": entry}
@@ -142,7 +154,7 @@ class LoginLimiter:
                 self.clients.popitem(last=False)
 
 
-def create_app(settings, database=None, exchange_code=None, qrcode_provider=None):
+def create_app(settings, database=None, exchange_code=None, qrcode_provider=None, weather_provider=None):
     owns_database = database is None
     database = database or Database(settings.database_url)
     mcp_server, mcp_application = create_mcp_service(settings, database)
@@ -163,7 +175,7 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
             if owns_database:
                 database.close()
 
-    app = FastAPI(title="一万字日记同步服务", version="0.4.1", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=131072)
+    app = FastAPI(title="一万字日记同步服务", version="0.5.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=131072)
     limiter = LoginLimiter()
     bearer = HTTPBearer(auto_error=False)
 
@@ -290,13 +302,16 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
             sequence = user["change_seq"] + 1
             revision = payload.baseRevision + 1
             created = existing["created_at"] if existing else datetime.fromisoformat(entry.createdAt.replace("Z", "+00:00"))
-            values = (owner, payload.entryId, existing["kind"] if payload.deleted else entry.type, existing["entry_date"] if payload.deleted else date.fromisoformat(entry.date), "" if payload.deleted else entry.title, "" if payload.deleted else entry.content, "" if payload.deleted else entry.mood, revision, sequence, payload.deleted, created)
-            current = connection.execute("INSERT INTO entries(owner_id,entry_id,kind,entry_date,title,content,mood,revision,change_seq,deleted,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (owner_id,entry_id) DO UPDATE SET title=excluded.title,content=excluded.content,mood=excluded.mood,revision=excluded.revision,change_seq=excluded.change_seq,deleted=excluded.deleted,updated_at=now() RETURNING *", values).fetchone()
+            place = "" if payload.deleted else (entry.place if entry.place is not None else (existing["place"] if existing else ""))
+            weather = "" if payload.deleted else (entry.weather if entry.weather is not None else (existing["weather"] if existing else ""))
+            values = (owner, payload.entryId, existing["kind"] if payload.deleted else entry.type, existing["entry_date"] if payload.deleted else date.fromisoformat(entry.date), "" if payload.deleted else entry.title, "" if payload.deleted else entry.content, "" if payload.deleted else entry.mood, "" if payload.deleted else place, "" if payload.deleted else weather, revision, sequence, payload.deleted, created)
+            current = connection.execute("INSERT INTO entries(owner_id,entry_id,kind,entry_date,title,content,mood,place,weather,revision,change_seq,deleted,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (owner_id,entry_id) DO UPDATE SET title=excluded.title,content=excluded.content,mood=excluded.mood,place=excluded.place,weather=excluded.weather,revision=excluded.revision,change_seq=excluded.change_seq,deleted=excluded.deleted,updated_at=now() RETURNING *", values).fetchone()
             connection.execute("UPDATE users SET change_seq=%s WHERE id=%s", (sequence, owner))
             connection.execute("INSERT INTO mutations(owner_id,mutation_id,entry_id,request_digest,result_revision) VALUES (%s,%s,%s,%s,%s)", (owner, payload.mutationId, payload.entryId, digest, revision))
             return {"current": serialize_entry(current)}
 
     install_web_routes(app, settings, database, identity, limiter, qrcode_provider)
+    install_weather_routes(app, identity, LoginLimiter(), weather_provider)
     install_mcp_routes(app, settings, database, identity)
     app.mount("/mcp", mcp_application)
     return app

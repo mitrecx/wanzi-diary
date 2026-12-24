@@ -112,7 +112,7 @@ export class SyncEngine {
       if (!item || item.conflict || (!item.mutation && !dirtyItem(item))) return null;
       if (!item.mutation) {
         const entry = item.current;
-        item.mutation = { mutationId: crypto.randomUUID(), entryId: id, baseRevision: item.base?.revision || 0, deleted: !entry, entry: entry ? { type: entry.type, date: entry.date, title: entry.title, content: entry.content, mood: entry.mood, createdAt: entry.createdAt } : null, snapshot: structuredClone(entry) };
+        item.mutation = { mutationId: crypto.randomUUID(), entryId: id, baseRevision: item.base?.revision || 0, deleted: !entry, entry: entry ? { type: entry.type, date: entry.date, title: entry.title, content: entry.content, mood: entry.mood, place: entry.place || '', weather: entry.weather || '', createdAt: entry.createdAt } : null, snapshot: structuredClone(entry) };
         if (!entry && !item.base) { item.mutation = null; return null; }
       }
       return structuredClone(item.mutation);

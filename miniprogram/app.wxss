@@ -25,6 +25,7 @@ button[disabled] { opacity: .42; }
 .diary-card { position: relative; padding: 20px 22px 20px 25px; overflow: hidden; }
 .diary-card::before { content: ""; position: absolute; top: 20px; bottom: 20px; left: 10px; width: 2px; border-radius: 2px; background: #C79A4D; }
 .entry-title { font-size: 21px; font-weight: 600; line-height: 1.45; margin-top: 14px; overflow-wrap: anywhere; }
+.place-weather { margin-top: 8px; color: #7D847B; font-size: 12px; line-height: 1.7; }
 .entry-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 16px; color: #42544A; margin-top: 10px; }
 .entry-foot { margin-top: 17px; color: #7D847B; font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .edit-action { margin-left: auto; }

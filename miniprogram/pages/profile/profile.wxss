@@ -23,6 +23,9 @@
 .capacity-row { display: flex; align-items: center; gap: 10px; margin-top: 11px; color: #8A937B; font-size: 9px; }
 .capacity-track { flex: 1; height: 3px; border-radius: 3px; background: #DDE3D2; overflow: hidden; }
 .capacity-track view { height: 100%; min-width: 2px; border-radius: 3px; background: #94AA83; }
+.location-settings { margin-bottom: 16px; }
+.location-row { cursor: default; }
+.location-row switch { flex-shrink: 0; margin-left: 8px; }
 .profile-actions { overflow: hidden; padding: 0 16px; }
 .action-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 0; width: 100%; background: transparent; text-align: left; border-radius: 0; border-bottom: 1px solid #E5E4DA; }
 .action-row:last-child { border-bottom: 0; }

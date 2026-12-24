@@ -1,6 +1,6 @@
 export type Kind = 'diary' | 'moment';
 export type Mood = '' | 'calm' | 'happy' | 'moved' | 'low' | 'tired';
-export interface EntryInput { type: Kind; date: string; title: string; content: string; mood: Mood }
+export interface EntryInput { type: Kind; date: string; title: string; content: string; mood: Mood; place: string; weather: string }
 export interface Entry extends EntryInput { id: string; revision: number; createdAt: string; updatedAt: string }
 export interface Remote { id: string; revision: number; sequence: number; deleted: boolean; entry: Entry | null }
 export interface Mutation { mutationId: string; entryId: string; baseRevision: number; deleted: boolean; entry: (EntryInput & { createdAt: string }) | null }
@@ -73,7 +73,13 @@ export function normalize(input: EntryInput, allowEmpty = false): EntryInput {
   const title = (input.title || '').trim();
   if (chars(title) > 40) throw new DiaryError('TITLE_TOO_LONG', '标题最多 40 字。');
   if (!moods.some(mood => mood.value === input.mood)) throw new DiaryError('INVALID_MOOD', '请选择一种已有的心情。');
-  return { type: input.type, date: input.date, content, title: input.type === 'diary' ? title : '', mood: input.mood };
+  const rawPlace = input.place === undefined ? '' : input.place;
+  const rawWeather = input.weather === undefined ? '' : input.weather;
+  if (typeof rawPlace !== 'string' || typeof rawWeather !== 'string') throw new DiaryError('INVALID_LOCATION', '地点或天气格式不正确。');
+  const place = rawPlace.trim();
+  const weather = rawWeather.trim();
+  if (chars(place) > 80 || chars(weather) > 60) throw new DiaryError('LOCATION_TOO_LONG', '地点最多 80 字，天气最多 60 字。');
+  return { type: input.type, date: input.date, content, title: input.type === 'diary' ? title : '', mood: input.mood, place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '' };
 }
 export function validEntry(value: Entry): Entry {
   const normalized = normalize(value);
@@ -87,5 +93,5 @@ export function validRemote(value: Remote): Remote {
 }
 export function same(first: EntryInput | null | undefined, second: EntryInput | null | undefined): boolean {
   if (!first || !second) return !first && !second;
-  return (['type', 'date', 'title', 'content', 'mood'] as const).every(key => first[key] === second[key]);
+  return (['type', 'date', 'title', 'content', 'mood', 'place', 'weather'] as const).every(key => (first[key] || '') === (second[key] || ''));
 }

@@ -87,6 +87,12 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
     return request(`/web/login/${id}/decision`, 'POST', { confirm });
   }
 
+  async function getWeather(lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new DiaryError('INVALID_LOCATION', '位置信息不正确。');
+    await authenticate();
+    return request(`/weather?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, 'GET');
+  }
+
   async function listMcpConnections() {
     await authenticate();
     return request('/mcp/connections', 'GET');
@@ -103,7 +109,7 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
     return request(`/mcp/connections/${id}`, 'DELETE');
   }
 
-  return { isConfigured: () => Boolean(address), authenticate, push, scanWebLogin, decideWebLogin, listMcpConnections, createMcpConnection, revokeMcpConnection, pull: cursor => request('/sync/pull', 'GET', { after: cursor, limit: 50 }) };
+  return { isConfigured: () => Boolean(address), authenticate, push, scanWebLogin, decideWebLogin, getWeather, listMcpConnections, createMcpConnection, revokeMcpConnection, pull: cursor => request('/sync/pull', 'GET', { after: cursor, limit: 50 }) };
 }
 
 module.exports = { createServerApi };

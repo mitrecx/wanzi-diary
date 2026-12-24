@@ -1,0 +1,2 @@
+ALTER TABLE entries ADD COLUMN place text NOT NULL DEFAULT '';
+ALTER TABLE entries ADD COLUMN weather text NOT NULL DEFAULT '';

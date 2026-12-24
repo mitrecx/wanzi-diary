@@ -1,10 +1,11 @@
 const { formatDate } = require('../../lib/calendar');
 const { protectPage } = require('../../lib/presentation');
+const { isLocationWeatherEnabled, setLocationWeatherEnabled } = require('../../lib/preferences');
 const version = require('../../version');
 
 Page({
-  data: { tab: 'storage', stats: { diaryCount: 0, momentCount: 0, dayCount: 0, wordCount: 0, streakDays: 0 }, wordLabel: '0', capacity: null, working: false, error: '', version, cloudMode: true, syncLabel: '正在准备连接云端', showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
-  onShow() { protectPage(); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
+  data: { tab: 'storage', locationWeatherEnabled: false, locationWeatherWorking: false, stats: { diaryCount: 0, momentCount: 0, dayCount: 0, wordCount: 0, streakDays: 0 }, wordLabel: '0', capacity: null, working: false, error: '', version, cloudMode: true, syncLabel: '正在准备连接云端', showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
+  onShow() { protectPage(); this.setData({ locationWeatherEnabled: isLocationWeatherEnabled() }); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
   refresh() {
     try {
       const store = getApp().getStore();
@@ -15,6 +16,24 @@ Page({
     } catch (error) { this.setData({ error: error.message }); }
   },
   onTab(event) { const tab = event.currentTarget.dataset.tab; if (['storage', 'mcp', 'more'].includes(tab)) this.setData({ tab }); },
+  onToggleLocationWeather(event) {
+    const enable = Boolean(event.detail.value);
+    if (!enable) {
+      setLocationWeatherEnabled(false);
+      this.setData({ locationWeatherEnabled: false, error: '' });
+      return;
+    }
+    if (!wx.getLocation) { this.setData({ locationWeatherEnabled: false, error: '当前环境不支持定位。' }); return; }
+    this.setData({ locationWeatherWorking: true, error: '' });
+    wx.getLocation({ type: 'wgs84', timeout: 8000, success: () => {
+      setLocationWeatherEnabled(true);
+      this.setData({ locationWeatherEnabled: true, locationWeatherWorking: false });
+      wx.showToast({ title: '已开启', icon: 'success' });
+    }, fail: () => {
+      setLocationWeatherEnabled(false);
+      this.setData({ locationWeatherEnabled: false, locationWeatherWorking: false, error: '未获得定位权限，无法开启。' });
+    } });
+  },
   onCalendar() { wx.switchTab({ url: '/pages/calendar/calendar' }); },
   onStorage() { wx.navigateTo({ url: '/pages/storage/storage' }); },
   onWebLogin() { wx.navigateTo({ url: '/pages/web-login/web-login' }); },
