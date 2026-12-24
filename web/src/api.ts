@@ -1,5 +1,5 @@
 import { DiaryError } from './domain';
-import type { Entry, Kind, LoginRequest, Mutation, PullPage, Remote, Session } from './domain';
+import type { Entry, Kind, LoginRequest, McpConnections, McpCreated, Mutation, PullPage, Remote, Session } from './domain';
 
 export const apiBase = (import.meta.env.VITE_API_BASE || '/wanzi-api/v1').replace(/\/+$/, '');
 if (!apiBase.startsWith('/') || apiBase.startsWith('//') || apiBase.includes('..') || /[?#]/.test(apiBase)) throw new Error('API 必须使用同源路径。');
@@ -43,5 +43,11 @@ export class Api {
   pull(cursor: number) { return this.request<PullPage>(`/sync/pull?after=${cursor}&limit=50`); }
   push(mutation: Mutation) { return this.request<{ current: Remote }>('/sync/push', 'POST', mutation); }
   search(query: string, type: Kind | 'all') { return this.request<{ entries: Entry[]; hasMore: boolean }>('/search', 'POST', { query, type }); }
+  listMcpConnections() { return this.request<McpConnections>('/mcp/connections'); }
+  createMcpConnection(name: string) { return this.request<McpCreated>('/mcp/connections', 'POST', { name }); }
+  revokeMcpConnection(id: string) {
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)) return Promise.reject(new DiaryError('INVALID_CONNECTION', '连接标识不正确，请刷新后重试。'));
+    return this.request<null>(`/mcp/connections/${encodeURIComponent(id)}`, 'DELETE');
+  }
   logout() { return this.request<void>('/auth/session', 'DELETE'); }
 }
