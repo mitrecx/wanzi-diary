@@ -17,6 +17,6 @@
   <view wx:for="{{moments}}" wx:key="id" class="moment-entry" bindtap="onOpenEntry" data-id="{{item.id}}" role="button" aria-label="打开片段">
     <view class="moment-time"><text>{{item.time}}</text><text wx:if="{{item.moodLabel}}">{{item.moodLabel}}</text></view>
     <text class="entry-body">{{item.content}}</text>
-    <view class="entry-foot"><text>{{item.wordLabel}} 字</text><text>编辑 ↗</text></view>
+    <view class="entry-foot"><text class="edit-action">编辑 ↗</text></view>
   </view>
 </template>

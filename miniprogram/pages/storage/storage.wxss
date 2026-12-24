@@ -19,5 +19,4 @@
 .conflict-actions { display: flex; gap: 10px; margin-top: 18px; }
 .conflict-actions button { flex: 1; width: 0; min-width: 0; padding: 12px 6px; font-size: 13px; white-space: nowrap; }
 .storage-footnote { margin-top: 22px; }
-.privacy-link { width: 100%; text-align: left; background: transparent; color: #214F43; font-size: 12px; padding: 14px 0; }
 @media (max-width: 340px) { .mode-option { padding: 15px; } .mode-name { font-size: 15px; } .conflict-card { padding: 14px; } }

@@ -92,6 +92,8 @@ async function run() {
         await installFixture(miniProgram);
         await miniProgram.switchTab('/pages/profile/profile');
         let page = await waitPage(miniProgram, 'pages/profile/profile');
+        await (await page.$('.profile-tab-mcp')).tap();
+        await waitForData(page, data => data.tab === 'mcp', 'MCP 连接 Tab');
         await (await page.$('.mcp-settings')).tap();
         page = await waitPage(miniProgram, 'pages/mcp/mcp');
         await waitForData(page, data => data.configured && !data.loading, 'MCP 服务信息');
@@ -132,6 +134,8 @@ async function run() {
         await miniProgram.evaluate(() => { getApp()._mcpFixture.mode = 'local'; });
         await miniProgram.navigateBack();
         page = await waitPage(miniProgram, 'pages/profile/profile');
+        await (await page.$('.profile-tab-mcp')).tap();
+        await waitForData(page, data => data.tab === 'mcp', 'MCP 连接 Tab');
         await (await page.$('.mcp-settings')).tap();
         page = await waitPage(miniProgram, 'pages/mcp/mcp');
         await waitForData(page, data => !data.loading && !data.cloudMode, '仅本地范围提示');
@@ -143,6 +147,8 @@ async function run() {
         });
         await miniProgram.navigateBack();
         page = await waitPage(miniProgram, 'pages/profile/profile');
+        await (await page.$('.profile-tab-mcp')).tap();
+        await waitForData(page, data => data.tab === 'mcp', 'MCP 连接 Tab');
         await (await page.$('.mcp-settings')).tap();
         page = await waitPage(miniProgram, 'pages/mcp/mcp');
         await waitForData(page, data => data.connections.length === 10 && !data.loading, '连接列表长名称');

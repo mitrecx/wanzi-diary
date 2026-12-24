@@ -1,8 +1,13 @@
-.brand-block { display: flex; align-items: center; gap: 18px; margin: 12px 0 29px; }
+.brand-block { display: flex; align-items: center; gap: 18px; margin: 12px 0 14px; }
 .brand-avatar { width: 86px; height: 86px; border-radius: 20px; flex-shrink: 0; }
 .brand-block .page-title { font-size: 25px; }
 .brand-block .page-intro { margin-top: 4px; }
 .version-tag { font-size: 9px; display: inline-block; margin-top: 8px; padding: 1px 6px; border: 1px solid #D7DDCC; color: #7D847B; border-radius: 4px; }
+.profile-tabs { position: sticky; top: 0; z-index: 10; display: flex; gap: 24px; background: #F6F1E7; border-bottom: 1px solid #E0E2D7; margin: 0 0 20px; }
+.profile-tab { position: relative; flex: none; min-height: 44px; padding: 10px 0 12px; background: transparent; color: #7D847B; font-size: 14px; font-weight: 500; line-height: 1.5; }
+.profile-tab.active { color: #214F43; font-weight: 600; }
+.profile-tab.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #214F43; }
+.tab-hint { margin: 0 0 16px; color: #7D847B; font-size: 13px; line-height: 1.9; }
 .record-summary { padding: 0 0 24px; border-bottom: 1px solid #E0E2D7; margin-bottom: 23px; }
 .summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 17px; }
 .summary-heading .serif { font-size: 17px; font-weight: 600; }

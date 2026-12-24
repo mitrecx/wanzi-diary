@@ -10,8 +10,22 @@ import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
 
 const api = new Api();
 type View = 'journal' | 'calendar' | 'search' | 'settings';
+type SettingsTab = 'storage' | 'mcp' | 'logout';
 type EditorTarget = { type: 'diary' } | { type: 'moment'; id: string; key: string };
 type ConfirmDialog = { title: string; text: string; action: () => Promise<void>; confirmLabel?: string; cancelLabel?: string; onCancel?: () => void };
+function routePath(view: View, tab: SettingsTab = 'storage') {
+  if (view === 'journal') return '/today';
+  if (view === 'calendar') return '/calendar';
+  if (view === 'search') return '/search';
+  return `/me/${tab}`;
+}
+function parseRoute(pathname: string): { view: View; settingsTab: SettingsTab } {
+  if (/^\/calendar\/?$/.test(pathname)) return { view: 'calendar', settingsTab: 'storage' };
+  if (/^\/search\/?$/.test(pathname)) return { view: 'search', settingsTab: 'storage' };
+  const match = /^\/me(?:\/(storage|mcp|logout))?\/?$/.exec(pathname);
+  if (match) return { view: 'settings', settingsTab: (match[1] || 'storage') as SettingsTab };
+  return { view: 'journal', settingsTab: 'storage' };
+}
 type WorkspaceContext = { userId: string; store: DiaryStore; offline: boolean };
 const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请重试。';
 const newMomentId = () => `moment-${crypto.randomUUID()}`;
@@ -98,22 +112,18 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
   const lastUsed = (value: string | null) => { if (!value) return ''; const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : ` · 最近使用 ${date.toLocaleString('zh-CN')}`; };
   const configText = pending ? JSON.stringify({ mcpServers: { 'wanzi-diary': { url: pending.url, headers: { Authorization: `Bearer ${pending.token}` } } } }, null, 2) : '';
   return <section className="settings-section mcp-section" aria-labelledby="mcp-heading">
-    <h3 id="mcp-heading">连接智能体 · MCP</h3>
-    <p>用专用只读连接，让习惯的智能体查询你存入云端的日记和 Moments；不能修改或删除。密钥只展示一次，请妥善保管，可随时撤销。</p>
+    <h3 id="mcp-heading">MCP 连接</h3>
     {loading && <p className="muted" role="status">正在读取连接信息…</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    {!loading && !error && !configured && <p className="muted">当前服务器尚未开通 MCP，请联系维护者配置服务地址。</p>}
+    {!loading && !error && !configured && <p className="muted">当前服务器尚未开通 MCP，请联系维护者。</p>}
     {!loading && configured && <>
-      <div className="mcp-endpoint"><span className="mcp-label">服务地址 · 远程 HTTP</span><code>{url}</code><button type="button" className="secondary" onClick={() => void copy(url, '服务地址已复制')}>复制服务地址</button></div>
-      {pending && <div className="mcp-ready"><strong>连接已创建，请复制保存</strong><p className="muted">密钥仅本次可复制，离开页面后不再提供。配置包含访问密钥，请妥善保管。</p><div className="button-row"><button type="button" className="primary" onClick={() => void copy(configText, '连接配置已复制')}>复制连接配置</button><button type="button" className="secondary" onClick={() => void copy(pending.token, '密钥已复制')}>仅复制密钥</button></div></div>}
+      <div className="mcp-endpoint"><span className="mcp-label">服务地址</span><code>{url}</code><button type="button" className="secondary" onClick={() => void copy(url, '服务地址已复制')}>复制地址</button></div>
+      {pending && <div className="mcp-ready"><strong>连接已创建，请复制保存</strong><p className="muted">密钥仅本次可复制，离开页面后不再提供。</p><div className="button-row"><button type="button" className="primary" onClick={() => void copy(configText, '连接配置已复制')}>复制连接配置</button><button type="button" className="secondary" onClick={() => void copy(pending.token, '密钥已复制')}>仅复制密钥</button></div></div>}
       <form className="mcp-create" onSubmit={event => { event.preventDefault(); requestCreate(); }}>
-        <label className="mcp-label" htmlFor={inputId}>添加一个连接</label>
-        <div className="mcp-create-row"><input id={inputId} value={name} maxLength={64} placeholder="起个名字，例如：我的电脑助手" onChange={event => { setName(event.target.value); setError(''); }} disabled={working} /><button type="submit" className="primary" disabled={working || loading || !name.trim()}>{working ? '创建中…' : '创建连接'}</button></div>
-        <p className="muted mcp-note">密钥永久有效，最多保留 10 个有效连接。</p>
+        <div className="mcp-create-row"><input id={inputId} aria-label="连接名称" value={name} maxLength={64} placeholder="起个名字，例如：我的电脑助手" onChange={event => { setName(event.target.value); setError(''); }} disabled={working} /><button type="submit" className="primary" disabled={working || loading || !name.trim()}>{working ? '创建中…' : '创建连接'}</button></div>
       </form>
       <div className="mcp-list-heading"><strong>有效连接</strong><span>{connections.length} / 10</span></div>
-      {connections.length ? connections.map(connection => <div className="mcp-connection" key={connection.id}><div><div className="mcp-connection-name">{connection.name}</div><div className="mcp-connection-meta">{expiry(connection.expiresAt)}{lastUsed(connection.lastUsedAt)}</div></div><button type="button" className="text-button danger" disabled={working} onClick={() => requestRevoke(connection)}>撤销</button></div>) : <p className="muted">还没有有效连接。创建后，把配置添加到你自己的智能体。</p>}
-      <p className="muted mcp-note">智能体需支持远程 MCP 与 Bearer 密钥或自定义请求头。不同客户端的配置格式可能不同，可分别复制地址和密钥。</p>
+      {connections.length ? connections.map(connection => <div className="mcp-connection" key={connection.id}><div><div className="mcp-connection-name">{connection.name}</div><div className="mcp-connection-meta">{expiry(connection.expiresAt)}{lastUsed(connection.lastUsedAt)}</div></div><button type="button" className="text-button danger" disabled={working} onClick={() => requestRevoke(connection)}>撤销</button></div>) : <p className="muted">暂无连接</p>}
     </>}
   </section>;
 }
@@ -146,6 +156,12 @@ export function App() {
     setWorkspace({ userId: session.userId, store, offline });
   }
   useEffect(() => {
+    if (!workspace) return;
+    const route = parseRoute(location.pathname);
+    const canonical = routePath(route.view, route.settingsTab);
+    if (location.pathname !== canonical) history.replaceState(null, '', canonical);
+  }, [workspace]);
+  useEffect(() => {
     let active = true;
     (async () => {
       try { const session = await api.session(); if (active) await open(session); }
@@ -167,7 +183,7 @@ export function App() {
   }, []);
   if (loading) return <main className="boot" role="status"><BrandMark /><p>正在打开你的日记本…</p></main>;
   if (!workspace) return <Login notice={notice} onLogin={open} />;
-  return <Workspace key={workspace.userId} context={workspace} onExit={() => { setWorkspace(null); setNotice('已退出此浏览器，云端记录仍为你保留。'); }} />;
+  return <Workspace key={workspace.userId} context={workspace} onExit={() => { history.replaceState(null, '', '/login'); setWorkspace(null); setNotice('已退出登录，云端记录仍为你保留。'); }} />;
 }
 
 function Login({ notice, onLogin, expectedUser = '' }: { notice: string; onLogin: (session: Session) => Promise<void>; expectedUser?: string }) {
@@ -233,7 +249,8 @@ function Login({ notice, onLogin, expectedUser = '' }: { notice: string; onLogin
 function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () => void }) {
   const { store, userId } = context;
   const [state, setState] = useState<Account | null>(null);
-  const [view, setView] = useState<View>('journal');
+  const [view, setView] = useState<View>(() => parseRoute(location.pathname).view);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => parseRoute(location.pathname).settingsTab);
   const [date, setDate] = useState(today());
   const [focus, setFocus] = useState(false);
   const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
@@ -276,13 +293,33 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     return () => { unsubscribe(); clearInterval(interval); window.removeEventListener('online', connected); window.removeEventListener('offline', connected); window.removeEventListener('focus', visible); document.removeEventListener('visibilitychange', visible); };
   }, [store]);
   useEffect(() => {
+    const onPopState = () => { const route = parseRoute(location.pathname); setView(route.view); setSettingsTab(route.settingsTab); setFocus(false); };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+  useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => { if (editing.current || (state && pendingOf(state))) { event.preventDefault(); event.returnValue = ''; } };
     window.addEventListener('beforeunload', guard); return () => window.removeEventListener('beforeunload', guard);
   }, [state]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   async function run(action: () => Promise<void>) { try { setError(''); await action(); } catch (failure) { setError(messageOf(failure)); } }
   async function go(action: () => void) { try { action(); return true; } catch (failure) { setError(messageOf(failure)); return false; } }
-  const select = (nextDate: string) => go(() => { setDate(nextDate); setView('journal'); setFocus(false); });
+  function writeRoute(nextView: View, nextTab: SettingsTab = settingsTab, replace = false) {
+    const path = routePath(nextView, nextTab);
+    if (location.pathname === path) return;
+    if (replace) history.replaceState(null, '', path); else history.pushState(null, '', path);
+  }
+  function navigateTo(nextView: View, nextTab: SettingsTab = settingsTab) {
+    if (nextView === 'settings') setSettingsTab(nextTab);
+    setView(nextView); setFocus(false);
+    writeRoute(nextView, nextView === 'settings' ? nextTab : settingsTab);
+  }
+  const select = (nextDate: string) => go(() => { setDate(nextDate); navigateTo('journal'); });
+  function changeSettingsTab(tab: SettingsTab) {
+    setSettingsTab(tab);
+    writeRoute('settings', tab);
+    document.querySelector<HTMLElement>('.main-pane')?.scrollTo({ top: 0 });
+  }
   function closeEditor() { setEditorTarget(null); editing.current = false; }
   function requestCloseEditor() {
     if (!editing.current) { closeEditor(); return; }
@@ -295,18 +332,16 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const isToday = date === todayDate;
   const day = entries.filter(entry => entry.date === date);
   const diary = day.find(entry => entry.type === 'diary');
-  const moments = day.filter(entry => entry.type === 'moment').sort((first, second) => first.createdAt.localeCompare(second.createdAt));
-  const pending = pendingOf(state);
+  const moments = day.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
   const conflicts = Object.entries(state.items).filter(([, item]) => item.conflict);
-  const syncLabel = conflicts.length ? `${conflicts.length} 条记录需核对` : sync.running ? '正在同步…' : sync.error || syncIssue ? '同步待重试' : pending ? `${pending} 条记录待同步` : !state.complete ? '尚未完成首次同步' : !online ? '离线 · 本机副本' : '已同步到云端';
   async function afterSave() { editing.current = false; await refresh(); setNotice(navigator.onLine ? '已保存到本机，正在同步。' : '已保存到本机，联网后补传。'); void synchronize(); }
   async function finishEditing(message: string) { setEditorTarget(null); editing.current = false; await refresh(); setNotice(message); setTimeout(() => void synchronize(), 0); }
   async function logout() {
     const latest = await store.repository.read();
     if (sync.running || pendingOf(latest) || Object.values(latest.items).some(item => item.conflict) || editing.current) {
-      setError('请先处理版本冲突、待同步记录或未保存的编辑，再退出。可先导出备份，避免丢失文字。'); setView('settings'); return;
+      setError('请先处理版本冲突、待同步记录或未保存的编辑，再退出。可先导出备份，避免丢失文字。'); navigateTo('settings', 'storage'); return;
     }
-    setConfirm({ title: '退出此浏览器？', text: '将撤销网页登录并清除此账号在本浏览器的副本。云端记录继续保留。', action: async () => {
+    setConfirm({ title: '退出登录？', text: '将退出当前登录并清除此账号在本浏览器的副本。云端记录继续保留。', action: async () => {
       await sync.pause();
       try {
         const current = await store.repository.read();
@@ -319,9 +354,9 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   }
   return <div className={`workspace ${focus ? 'is-focused' : ''}`}>
     <aside className="sidebar" aria-label="主要导航">
-      <button className="brand brand-button" aria-label="万字日记，回到今天" onClick={() => select(today())}><BrandMark /><span>万字日记</span></button>
-      <nav>{([{ id: 'journal', label: '今天', icon: 'book' }, { id: 'calendar', label: '日历', icon: 'calendar' }, { id: 'search', label: '搜索', icon: 'search' }] as const).map(item => <button key={item.id} className={`nav-item ${view === item.id ? 'selected' : ''}`} aria-label={item.label} aria-current={view === item.id ? 'page' : undefined} onClick={() => void go(() => { setView(item.id); setFocus(false); })}><Icon name={item.icon} /><span>{item.label}</span></button>)}</nav>
-      <div className="sidebar-bottom"><button className={`nav-item ${view === 'settings' ? 'selected' : ''}`} aria-label="我的" onClick={() => void go(() => { setView('settings'); setFocus(false); })}><Icon name="settings" /><span>我的</span>{conflicts.length > 0 && <span className="badge">{conflicts.length}</span>}</button></div>
+      <button className="brand brand-button" aria-label="万字日记，回到今天" onClick={() => select(today())}><BrandMark /><span>万字日记<span className="brand-version">v{__APP_VERSION__}</span></span></button>
+      <nav>{([{ id: 'journal', label: '今天', icon: 'book' }, { id: 'calendar', label: '日历', icon: 'calendar' }, { id: 'search', label: '搜索', icon: 'search' }] as const).map(item => <button key={item.id} className={`nav-item ${view === item.id ? 'selected' : ''}`} aria-label={item.label} aria-current={view === item.id ? 'page' : undefined} onClick={() => void go(() => navigateTo(item.id))}><Icon name={item.icon} /><span>{item.label}</span></button>)}</nav>
+      <div className="sidebar-bottom"><button className={`nav-item ${view === 'settings' ? 'selected' : ''}`} aria-label="我的" onClick={() => void go(() => navigateTo('settings', settingsTab))}><Icon name="settings" /><span>我的</span>{conflicts.length > 0 && <span className="badge">{conflicts.length}</span>}</button></div>
     </aside>
     <main className={`main-pane ${view !== 'journal' ? 'full-pane' : ''}`}>
       {view === 'journal' ? <header className="workspace-header day-header">
@@ -334,7 +369,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
             <div className="day-switch"><button className="round-button" aria-label="前一天" onClick={() => select(shiftDate(date, -1))}>‹</button><button className="round-button" aria-label="后一天" disabled={date >= todayDate} onClick={() => select(shiftDate(date, 1))}>›</button></div>
           </div>
         </div>
-      </header> : <header className="workspace-header"><div><p className="eyebrow">一万字日记 / 我的空间</p><h1>{view === 'calendar' ? '回到某一天' : view === 'search' ? '找回一句话' : '存储与账号'}</h1></div><div className="header-actions"><button className={`sync-status ${sync.error || syncIssue || conflicts.length ? 'status-warning' : ''}`} onClick={() => void synchronize()} disabled={sync.running} title="立即同步"><span className={`status-dot ${sync.running ? 'pulsing' : ''}`} />{syncLabel}</button></div></header>}
+      </header> : null}
       {(!online || authNeeded || sync.error || syncIssue || error) && <div className="status-banner" role="status">{authNeeded ? '登录需要重新验证。原账号的本机记录仍保留。' : error || syncIssue || sync.error || '当前离线。正式保存的内容会在联网后补传。'}{authNeeded && <button className="text-button" onClick={() => setAuthNeeded(true)}>重新扫码</button>}{(error || syncIssue || sync.error) && !authNeeded && <button className="text-button" onClick={() => { setError(''); void synchronize(); }}>重试</button>}</div>}
       {view === 'journal' && <div className="day-body">
         <div className="section-heading diary-heading"><h2 className="section-title">日记</h2></div>
@@ -354,24 +389,39 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
           {moments.length ? <div className="moment-list">{moments.map(entry => <article className="moment-entry" key={entry.id}>
             <div className="moment-time"><span>{new Date(entry.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>{moodLabel(entry.mood) && <span>{moodLabel(entry.mood)}</span>}</div>
             <p className="entry-body">{entry.content}</p>
-            <div className="entry-foot"><span>{words(entry.content).toLocaleString()} 字</span><span className="moment-actions"><button className="entry-action" onClick={() => void go(() => setEditorTarget({ type: 'moment', id: entry.id, key: entry.id }))}>编辑</button><button className="entry-action danger" onClick={() => setConfirm({ title: '删除这个 Moment？', text: '删除会同步到其他设备，不影响当天日记和其他片段。', action: async () => { await store.remove(entry.id, state.items[entry.id].version); await afterSave(); } })}>删除</button>{state.items[entry.id].conflict && <button className="entry-action" onClick={() => setView('settings')}>核对版本</button>}</span></div>
+            <div className="entry-foot moment-footer"><span className="moment-actions"><button className="entry-action" onClick={() => void go(() => setEditorTarget({ type: 'moment', id: entry.id, key: entry.id }))}>编辑</button><button className="entry-action danger" onClick={() => setConfirm({ title: '删除这个 Moment？', text: '删除会同步到其他设备，不影响当天日记和其他片段。', action: async () => { await store.remove(entry.id, state.items[entry.id].version); await afterSave(); } })}>删除</button>{state.items[entry.id].conflict && <button className="entry-action" onClick={() => navigateTo('settings', 'storage')}>核对版本</button>}</span></div>
           </article>)}</div> : <div className="empty-moments">不用等到一天结束。<div>有感而发的时候，就记一刻。</div></div>}
         </section>
       </div>}
-      {view === 'calendar' && <Calendar entries={entries} select={select} />}
+      {view === 'calendar' && <Calendar entries={entries} />}
       {view === 'search' && <Search state={state} select={async (entry) => { await synchronize(); select(entry.date); setEditorTarget(entry.type === 'moment' ? { type: 'moment', id: entry.id, key: entry.id } : { type: 'diary' }); }} />}
-      {view === 'settings' && <div className="settings-content"><section className="settings-intro"><BrandMark /><div><h2>我的空间</h2><p>微信已连接 · 个人记录仅自己可见</p></div></section><section className="settings-section"><h3>本机留一份，云端同步一份</h3><p>正式记录同步到自有服务器的 PostgreSQL 数据库；小程序中「仅本地保存」的记录，需要在手机主动开启同步后才能取回。</p><dl className="storage-facts"><div><dt>日记</dt><dd>{entries.filter(entry => entry.type === 'diary').length} 篇</dd></div><div><dt>Moments</dt><dd>{entries.filter(entry => entry.type === 'moment').length} 则</dd></div><div><dt>写下的字</dt><dd>{entries.reduce((total, entry) => total + words(entry.content), 0).toLocaleString()}</dd></div></dl><p className="muted">{syncLabel} · {state.lastSyncedAt ? `上次同步 ${new Date(state.lastSyncedAt).toLocaleString('zh-CN')}` : '尚无成功同步记录'}</p><button className="secondary" onClick={() => void synchronize()} disabled={sync.running}><Icon name="sync" />立即同步</button></section>
-        <McpPanel api={api} openConfirm={options => setConfirm(options)} notify={message => setNotice(message)} />
-        {conflicts.length > 0 && <section className="settings-section"><h3>先核对，再保留</h3><p>两台设备都有修改。两份文字都在这里，你来决定。</p>{conflicts.map(([id, item]) => <Conflict key={id} id={id} item={item} resolve={choice => run(async () => { await store.resolve(id, choice, item.conflict!.revision); await afterSave(); })} />)}</section>}
-        <section className="settings-section"><h3>备份，留在自己手里</h3><p>备份包含此账号当前的正式记录和待核对版本，文件是明文，请妥善保管。恢复只添加缺少的正式记录，会同步到当前账号；不覆盖已有记录。</p><div className="button-row"><button className="secondary" onClick={() => void run(async () => {
-          const text = await store.exportBackup(); const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-          const anchor = document.createElement('a'); anchor.href = url; anchor.download = `一万字日记备份-${today()}.json`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice('已生成明文备份，请妥善保管。');
-        })}>导出备份</button><label className="secondary file-button">恢复正式记录<input type="file" accept=".json,application/json" aria-label="选择日记备份文件" onChange={event => {
-          const file = event.target.files?.[0]; event.target.value = '';
-          if (!file) return;
-          if (file.size > 10 * 1024 * 1024) { setError('请选择小于 10 MB 的备份文件。'); return; }
-          setConfirm({ title: '恢复到当前微信账号？', text: '仅添加本机缺少的正式记录，并上传到当前账号的云端空间。请只导入你自己的备份。', action: async () => { let text: string; try { text = await file.text(); } catch { throw new DiaryError('BACKUP_READ', '文件无法读取，请重新选择文件，并确认它仍在本机可用。'); } const result = await store.importBackup(text); setNotice(`恢复 ${result.imported} 条，跳过 ${result.skipped} 条。`); void synchronize(); } });
-        }} /></label></div></section><section className="settings-section"><h3>关于隐私与退出</h3><p>没有公共动态或分享功能。当前云存储不提供端到端加密，服务器管理员具有读取正文的能力。同步会传播删除，无法代替独立备份。</p><p>清理浏览器、使用隐私模式或存储空间不足可能丢失本机副本；请定期导出。退出前会检查待同步文字。</p><button className="secondary danger" onClick={() => void run(logout)}>退出此浏览器</button></section><p className="version-label">一万字日记 Web · v{__APP_VERSION__}</p></div>}
+      {view === 'settings' && <div className="settings-content">
+        <div className="settings-tabs" role="tablist" aria-label="我的设置分类">
+          {([{ id: 'storage', label: '数据存储' }, { id: 'mcp', label: 'MCP 连接' }, { id: 'logout', label: '退出登录' }] as const).map((item, index) => <button key={item.id} id={`settings-tab-${item.id}`} type="button" role="tab" aria-selected={settingsTab === item.id} aria-controls={`settings-panel-${item.id}`} tabIndex={settingsTab === item.id ? 0 : -1} className={settingsTab === item.id ? 'active' : ''} onClick={() => changeSettingsTab(item.id)} onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const tabs: SettingsTab[] = ['storage', 'mcp', 'logout']; const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]; changeSettingsTab(next); requestAnimationFrame(() => document.getElementById(`settings-tab-${next}`)?.focus()); } }}>
+            {item.label}
+            {item.id === 'storage' && conflicts.length > 0 && <span className="tab-badge">{conflicts.length}</span>}
+          </button>)}
+        </div>
+        {settingsTab === 'storage' && <div className="settings-panel" id="settings-panel-storage" role="tabpanel" aria-labelledby="settings-tab-storage">
+          <section className="settings-section"><h3>云端存储</h3><dl className="storage-facts"><div><dt>日记</dt><dd>{entries.filter(entry => entry.type === 'diary').length} 篇</dd></div><div><dt>Moments</dt><dd>{entries.filter(entry => entry.type === 'moment').length} 则</dd></div><div><dt>写下的字</dt><dd>{entries.reduce((total, entry) => total + words(entry.content), 0).toLocaleString()}</dd></div></dl></section>
+          {conflicts.length > 0 && <section className="settings-section"><h3>先核对，再保留</h3><p>两台设备都有修改。两份文字都在这里，你来决定。</p>{conflicts.map(([id, item]) => <Conflict key={id} id={id} item={item} resolve={choice => run(async () => { await store.resolve(id, choice, item.conflict!.revision); await afterSave(); })} />)}</section>}
+          <section className="settings-section"><h3>本地备份</h3><div className="button-row"><button className="secondary" onClick={() => void run(async () => {
+            const text = await store.exportBackup(); const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+            const anchor = document.createElement('a'); anchor.href = url; anchor.download = `一万字日记备份-${today()}.json`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice('已生成明文备份，请妥善保管。');
+          })}>导出文件</button><label className="secondary file-button">导入文件<input type="file" accept=".json,application/json" aria-label="选择日记备份文件" onChange={event => {
+            const file = event.target.files?.[0]; event.target.value = '';
+            if (!file) return;
+            if (file.size > 10 * 1024 * 1024) { setError('请选择小于 10 MB 的备份文件。'); return; }
+            setConfirm({ title: '恢复到当前微信账号？', text: '仅添加本机缺少的正式记录，并上传到当前账号的云端空间。请只导入你自己的备份。', action: async () => { let text: string; try { text = await file.text(); } catch { throw new DiaryError('BACKUP_READ', '文件无法读取，请重新选择文件，并确认它仍在本机可用。'); } const result = await store.importBackup(text); setNotice(`恢复 ${result.imported} 条，跳过 ${result.skipped} 条。`); void synchronize(); } });
+          }} /></label></div></section>
+        </div>}
+        {settingsTab === 'mcp' && <div className="settings-panel" id="settings-panel-mcp" role="tabpanel" aria-labelledby="settings-tab-mcp">
+          <McpPanel api={api} openConfirm={options => setConfirm(options)} notify={message => setNotice(message)} />
+        </div>}
+        {settingsTab === 'logout' && <div className="settings-panel" id="settings-panel-logout" role="tabpanel" aria-labelledby="settings-tab-logout">
+          <section className="settings-section"><button className="secondary danger" onClick={() => void run(logout)}>退出登录</button></section>
+        </div>}
+      </div>}
     </main>
     {notice && <div className="toast" role="status">{notice}</div>}
     {editorTarget && (editorTarget.type === 'diary' ? <Modal title={diary ? '编辑日记' : isToday ? '写今天的日记' : '写这天的日记'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 日记</p><Editor key={`diary:${date}`} store={store} id={`diary:${date}`} type="diary" date={date} item={state.items[`diary:${date}`]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('日记已保存在本机。')} remove={diary ? () => setConfirm({ title: '删除这篇日记？', text: '删除会同步到其他设备。当天的 Moments 会继续保留。', action: async () => { await store.remove(diary.id, state.items[diary.id].version); await afterSave(); setEditorTarget(null); } }) : undefined} /></Modal> : <Modal title={editorTarget.id ? '编辑这一刻' : '记下这一刻'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 独立的日记片段</p><Editor key={editorTarget.key} store={store} id={editorTarget.id || editorTarget.key} type="moment" date={date} item={state.items[editorTarget.id]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('Moment 已保存在本机。')} /></Modal>)}
@@ -429,15 +479,37 @@ function Editor({ store, id, type, date, item, setEditing, saved, remove, regist
     <div className="editor-footer"><div>{remove && <button type="button" className="text-button danger" disabled={saving} onClick={remove}>删除日记</button>}</div><div className="save-actions"><span className="shortcut">⌘ / Ctrl + Enter</span><button type="submit" className="primary" disabled={saving || over || Boolean(item?.conflict) || stale}>{saving ? '保存中…' : type === 'diary' ? item?.current ? '保存修改' : '保存日记' : '保存 Moment'}</button></div></div>
   </form>;
 }
-function Calendar({ entries, select }: { entries: Entry[]; select: (date: string) => void }) {
+function Calendar({ entries }: { entries: Entry[] }) {
   const [month, setMonth] = useState(today().slice(0, 7));
-  return <section className="calendar-content"><div className="calendar-heading"><button className="icon-button" aria-label="上个月" disabled={month <= '1000-01'} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button><h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2><button className="icon-button" aria-label="下个月" disabled={month >= today().slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}>›</button><button className="text-button" onClick={() => setMonth(today().slice(0, 7))}>本月</button></div><div className="calendar-week">{'一二三四五六日'.split('').map(value => <span key={value}>{value}</span>)}</div><div className="calendar-grid">{monthGrid(month).map((date, index) => {
-    const diary = entries.some(entry => entry.date === date && entry.type === 'diary');
-    const moments = entries.filter(entry => entry.date === date && entry.type === 'moment').length;
-    return date ? <button key={date} className={`calendar-day ${date === today() ? 'today' : ''}`} aria-label={`${date}，${diary ? '有日记，' : ''}${moments} 个 Moments`} disabled={date > today()} onClick={() => select(date)}><span>{Number(date.slice(8))}</span><div className="day-markers">{diary && <i className="diary-dot" />}{moments > 0 && <i className="moment-dot" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
-  })}</div><p className="calendar-legend"><span><i className="diary-dot" /> 日记</span><span><i className="moment-dot" /> Moments</span><span>点选日期，回到那一天</span></p></section>;
+  const [selected, setSelected] = useState(today());
+  const dayEntries = entries.filter(entry => entry.date === selected);
+  const diary = dayEntries.find(entry => entry.type === 'diary');
+  const moments = dayEntries.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
+  return <section className="calendar-content">
+    <div className="calendar-heading"><button className="icon-button" aria-label="上个月" disabled={month <= '1000-01'} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button><h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2><button className="icon-button" aria-label="下个月" disabled={month >= today().slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}>›</button><button className="text-button" onClick={() => setMonth(today().slice(0, 7))}>本月</button></div>
+    <div className="calendar-week">{'一二三四五六日'.split('').map(value => <span key={value}>{value}</span>)}</div>
+    <div className="calendar-grid">{monthGrid(month).map((date, index) => {
+      const hasDiary = entries.some(entry => entry.date === date && entry.type === 'diary');
+      const count = entries.filter(entry => entry.date === date && entry.type === 'moment').length;
+      return date ? <button key={date} className={`calendar-day ${date === today() ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={`${date}，${hasDiary ? '有日记，' : ''}${count} 个 Moments`} aria-pressed={date === selected} disabled={date > today()} onClick={() => setSelected(date)}><span>{Number(date.slice(8))}</span><div className="day-markers">{hasDiary && <i className="diary-dot" />}{count > 0 && <i className="moment-dot" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
+    })}</div>
+    <p className="calendar-legend"><span><i className="diary-dot" /> 日记</span><span><i className="moment-dot" /> Moments</span><span>点选日期，查看当天记录</span></p>
+    <section className="calendar-day-detail" aria-live="polite" aria-label={`${selected} 的记录`}>
+      <div className="section-heading calendar-detail-heading"><h2 className="section-title">{dateTitle(selected)}</h2></div>
+      {diary ? <article className="paper-card diary-card calendar-detail-card">
+        <div className="entry-head"><span>{words(diary.content).toLocaleString()} 字</span></div>
+        {diary.title && <div className="entry-title">{diary.title}</div>}
+        <p className="entry-body">{diary.content}</p>
+        {moodLabel(diary.mood) && <div className="entry-foot"><span className="mood-tag">{moodLabel(diary.mood)}</span></div>}
+      </article> : <p className="muted calendar-empty">这一天没有日记</p>}
+      <div className="section-heading calendar-moments-heading"><h2 className="section-title">Moments <span className="section-meta">{moments.length} 则</span></h2></div>
+      {moments.length ? <div className="moment-list">{moments.map(entry => <article className="moment-entry" key={entry.id}>
+        <div className="moment-time"><span>{new Date(entry.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>{moodLabel(entry.mood) && <span>{moodLabel(entry.mood)}</span>}</div>
+        <p className="entry-body">{entry.content}</p>
+      </article>)}</div> : <p className="muted calendar-empty">这一天没有 Moments</p>}
+    </section>
+  </section>;
 }
-
 function Highlight({ text, query }: { text: string; query: string }) {
   const index = text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase());
   if (index < 0 || !query) return <>{text.slice(0, 180)}</>;
@@ -473,7 +545,7 @@ function Search({ state, select }: { state: Account; select: (entry: Entry) => P
       setWorking(false);
     }
   }
-  return <section className="search-content"><p className="muted">记得一句话，就从那句话找起。</p><form onSubmit={search} className="search-form"><label className="search-input"><Icon name="search" /><input type="search" aria-label="搜索日记和 Moments" placeholder="搜索标题或正文中的文字" value={query} maxLength={100} onChange={event => setQuery(event.target.value)} /></label><button className="primary" disabled={working || !query.trim()}>{working ? '搜索中…' : '搜索'}</button><label className="search-filter">记录类型<select aria-label="搜索记录类型" value={filter} onChange={event => { setFilter(event.target.value as Kind | 'all'); setResults(null); }}><option value="all">全部记录</option><option value="diary">日记</option><option value="moment">Moments</option></select></label></form>{notice && <p className="notice" role="status">{notice}</p>}{results ? <><p className="search-count" role="status">找到 {results.length} 条记录</p><div className="search-results">{results.map(entry => <button key={entry.id} className="search-result" onClick={() => void select(entry)}><small>{entry.date} · {entry.type === 'diary' ? '日记' : 'Moment'}</small><h3><Highlight text={entry.title || (entry.type === 'diary' ? '没有标题的一天' : '那一刻的想法')} query={searched} /></h3><p><Highlight text={entry.content} query={searched} /></p></button>)}</div>{!results.length && <div className="empty-state"><h2>还没找到这句话</h2><p>试试更短的关键词，或换一种记录类型。</p></div>}</> : <div className="empty-state"><Icon name="search" /><h2>有些话，写过就不会走远</h2><p>输入关键词后开始搜索，内容只在你的空间中查找。</p></div>}</section>;
+  return <section className="search-content"><form onSubmit={search} className="search-form"><label className="search-input"><Icon name="search" /><input type="search" aria-label="搜索日记和 Moments" placeholder="搜索标题或正文中的文字" value={query} maxLength={100} onChange={event => setQuery(event.target.value)} /></label><button className="primary" disabled={working || !query.trim()}>{working ? '搜索中…' : '搜索'}</button><label className="search-filter">记录类型<select aria-label="搜索记录类型" value={filter} onChange={event => { setFilter(event.target.value as Kind | 'all'); setResults(null); }}><option value="all">全部记录</option><option value="diary">日记</option><option value="moment">Moments</option></select></label></form>{notice && <p className="notice" role="status">{notice}</p>}{results ? <><p className="search-count" role="status">找到 {results.length} 条记录</p><div className="search-results">{results.map(entry => <button key={entry.id} className="search-result" onClick={() => void select(entry)}><small>{entry.date} · {entry.type === 'diary' ? '日记' : 'Moment'}</small><h3><Highlight text={entry.title || (entry.type === 'diary' ? '没有标题的一天' : '那一刻的想法')} query={searched} /></h3><p><Highlight text={entry.content} query={searched} /></p></button>)}</div>{!results.length && <div className="empty-state"><h2>还没找到这句话</h2><p>试试更短的关键词，或换一种记录类型。</p></div>}</> : null}</section>;
 }
 
 function Conflict({ id, item, resolve }: { id: string; item: Item; resolve: (choice: 'local' | 'cloud') => Promise<void> }) {

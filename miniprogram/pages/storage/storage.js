@@ -36,13 +36,6 @@ Page({
       catch (error) { this.setData({ error: error.message }); }
     } });
   },
-  async onSync() {
-    if (this.data.working || this.data.syncing) return;
-    this.setData({ working: true, error: '' });
-    try { await this._sync.sync(); this.refresh(); }
-    catch (error) { this.setData({ error: error.message }); }
-    finally { this.setData({ working: false }); }
-  },
   onResolve(event) {
     if (this.data.syncing || this.data.working) return;
     const { id, choice, revision } = event.currentTarget.dataset;
@@ -54,7 +47,6 @@ Page({
       finally { this.setData({ working: false }); }
     } });
   },
-  onPrivacy() { wx.navigateTo({ url: '/pages/privacy/privacy' }); },
   onHide() { if (this._unsubscribe) { this._unsubscribe(); this._unsubscribe = null; } },
   onUnload() { this.onHide(); }
 });

@@ -1,20 +1,16 @@
 <view class="page mcp-page">
-  <view class="eyebrow">MCP · 连接智能体</view>
-  <view class="page-title serif">把自己的文字，<view>带到你的智能体。</view></view>
-  <view class="page-intro">用你习惯的模型，聊聊记录下来的生活。</view>
-  <view class="mcp-boundary paper"><text>连接可只读查询你已存入云端的全部日记和 Moments，不能修改或删除。未保存的编辑和未同步的本地内容不会提供给智能体。</text></view>
+  <view class="eyebrow">MCP</view>
+  <view class="page-title serif">MCP 连接</view>
   <view wx:if="{{!cloudMode}}" class="mcp-local notice">当前仅本地保存，新修改不会出现在智能体中。有效连接仍可读取此前的云端副本。<button class="text-button storage-shortcut" bindtap="onStorage">前往存储设置 ›</button></view>
-  <view wx:if="{{error}}" class="error-box mcp-error">{{error}}</view>
   <view wx:if="{{loading}}" class="notice mcp-loading">正在读取连接信息…</view>
+  <view wx:if="{{error}}" class="error-box mcp-error">{{error}}</view>
   <block wx:if="{{configured}}">
-    <view class="mcp-endpoint paper"><view class="field-label">服务地址 · 远程 HTTP</view><text class="endpoint-url" selectable>{{url}}</text><button class="secondary-button copy-address" bindtap="onCopyAddress">复制服务地址</button></view>
-    <view wx:if="{{hasSecret}}" class="mcp-ready paper"><view class="ready-title">连接已创建，请复制保存</view><view class="notice">密钥仅本次可复制，离开页面后不再提供。配置包含访问密钥，请妥善保管。</view><button class="primary-button copy-config" bindtap="onCopyConfig">复制连接配置</button><button class="text-button copy-key" bindtap="onCopyKey">仅复制密钥</button></view>
-    <view class="mcp-create paper"><view class="section-title serif">添加一个连接</view><input class="connection-name" value="{{connectionName}}" bindinput="onNameInput" maxlength="64" placeholder="起个名字，例如：我的电脑助手" aria-label="连接名称" /><button class="primary-button create-connection" bindtap="onCreate" loading="{{working}}" disabled="{{working || loading || !canCreate}}">创建连接</button><view class="notice create-note">密钥永久有效，最多保留 10 个有效连接。</view></view>
+    <view class="mcp-endpoint paper"><view class="field-label">服务地址</view><text class="endpoint-url" selectable>{{url}}</text><button class="secondary-button copy-address" bindtap="onCopyAddress">复制地址</button></view>
+    <view wx:if="{{hasSecret}}" class="mcp-ready paper"><view class="ready-title">连接已创建，请复制保存</view><view class="notice">密钥仅本次可复制，离开页面后不再提供。</view><button class="primary-button copy-config" bindtap="onCopyConfig">复制连接配置</button><button class="text-button copy-key" bindtap="onCopyKey">仅复制密钥</button></view>
+    <view class="mcp-create"><input class="connection-name" value="{{connectionName}}" bindinput="onNameInput" maxlength="64" placeholder="起个名字，例如：我的电脑助手" aria-label="连接名称" /><button class="primary-button create-connection" bindtap="onCreate" loading="{{working}}" disabled="{{working || loading || !canCreate}}">创建连接</button></view>
     <view class="section-heading"><text class="section-title serif">有效连接</text><text class="notice">{{connections.length}} / 10</text></view>
-    <view wx:if="{{!connections.length}}" class="notice empty-connections">还没有有效连接。创建后，把配置添加到你自己的智能体。</view>
+    <view wx:if="{{!connections.length}}" class="notice empty-connections">暂无连接</view>
     <view wx:for="{{connections}}" wx:key="id" class="connection-row paper"><view class="connection-info"><view class="connection-title">{{item.name}}</view><view class="notice">{{item.expiresLabel}}</view></view><button class="text-button revoke-connection" data-id="{{item.id}}" bindtap="onRevoke" disabled="{{working}}">撤销</button></view>
-    <view class="notice mcp-client-note">智能体需支持远程 MCP 与 Bearer 密钥或自定义请求头。不同客户端的配置格式可能不同，可分别复制地址和密钥填写。</view>
   </block>
-  <view wx:elif="{{!loading && !error}}" class="notice mcp-unavailable">当前服务器尚未开通 MCP，请联系维护者配置服务地址。</view>
-  <view class="private-footnote">这里只提供数据连接。<view>模型与对话由你的智能体提供。</view></view>
+  <view wx:elif="{{!loading && !error}}" class="notice mcp-unavailable">当前服务器尚未开通 MCP，请联系维护者。</view>
 </view>

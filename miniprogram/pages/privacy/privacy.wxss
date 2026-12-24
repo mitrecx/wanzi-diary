@@ -1,5 +1,0 @@
-.privacy-page { padding-top: 28px; }
-.privacy-page .page-title { margin: 14px 0 30px; font-size: 31px; line-height: 1.55; }
-.privacy-section { padding: 22px 0; border-top: 1px solid #DFE2D5; }
-.privacy-title { font-size: 17px; font-weight: 600; margin-bottom: 11px; }
-.privacy-section > text { font-size: 13px; color: #64705F; line-height: 2; white-space: pre-wrap; }
