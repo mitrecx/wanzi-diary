@@ -22,6 +22,8 @@ find "$app_root/venv" -type d -exec chmod a+rx '{}' +
 find "$app_root/venv" -type f -exec chmod a+r '{}' +
 find "$app_root/venv/bin" -type f -exec chmod a+rx '{}' +
 if [ ! -f /etc/wanzi-diary/server.env ]; then python3 "$release_directory/server/deploy/provision.py"; fi
+install -d -m 755 /var/lib/wanzi-diary
+install -d -m 750 -o wanzi-diary -g wanzi-diary /var/lib/wanzi-diary/media
 test ! -e "$app_root/current.next"
 ln -s "$release_directory" "$app_root/current.next"
 mv -Tf "$app_root/current.next" "$app_root/current"

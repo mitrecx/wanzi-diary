@@ -22,7 +22,7 @@ from server.database import Database
 
 
 @pytest.fixture
-def environment():
+def environment(tmp_path):
     address = os.environ["WANZI_TEST_DATABASE_URL"]
     schema = "wanzi_test_" + uuid.uuid4().hex
     with psycopg.connect(address, autocommit=True) as connection:
@@ -36,7 +36,7 @@ def environment():
             return None
         return "openid-" + code
 
-    app = create_app(Settings(database_url=database.address, app_id="wx0000000000000000", app_secret="test-server-secret"), database=database, exchange_code=exchange)
+    app = create_app(Settings(database_url=database.address, app_id="wx0000000000000000", app_secret="test-server-secret", media_dir=str(tmp_path / "media")), database=database, exchange_code=exchange)
     with TestClient(app) as client:
         yield client, database
     database.close()

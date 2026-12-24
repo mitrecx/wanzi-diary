@@ -145,24 +145,22 @@ describe('真实协议的离线队列与版本核对', () => {
     expect(entriesOf(await repository.read())[0].content).toBe('在途期间的第二版');
     await engine.sync(); expect([...server.entries.values()][0].entry.content).toBe('在途期间的第二版');
   });
-  it('同日冲突保留双方文字，明确选择前不上传', async () => {
+  it('Web 遇到较新的云端版本直接采用云端内容，不覆盖小程序或其它端', async () => {
     const server = new Server(); const first = local(); const second = local();
     const firstEngine = new SyncEngine(first.store, server); const secondEngine = new SyncEngine(second.store, server);
     await save(first.store, '最初'); await firstEngine.sync(); await secondEngine.sync();
-    await save(first.store, '设备一新增'); await firstEngine.sync(); await save(second.store, '设备二新增'); await secondEngine.sync();
+    await save(first.store, '小程序新增'); await firstEngine.sync(); await save(second.store, '网页旧版'); await secondEngine.sync();
     const id = 'diary:2026-12-23'; const state = await second.repository.read();
-    expect(state.items[id].current.content).toBe('设备二新增'); expect(state.items[id].conflict.entry.content).toBe('设备一新增');
-    await secondEngine.sync(); expect(server.entries.get(id).entry.content).toBe('设备一新增');
-    await second.store.resolve(id, 'cloud', state.items[id].conflict.revision); await secondEngine.sync();
-    expect((await second.repository.read()).items[id].current.content).toBe('设备一新增');
+    expect(state.items[id].current.content).toBe('小程序新增'); expect(state.items[id].conflict).toBeNull();
+    expect(secondEngine.notice).toMatch(/小程序/); expect(server.entries.get(id).entry.content).toBe('小程序新增');
   });
-  it('选择本机版本后若远端再次变化，会重新冲突，不能覆盖未核对内容', async () => {
-    const server = new Server(); const first = local(); const second = local(); const id = 'diary:2026-12-23';
-    const firstEngine = new SyncEngine(first.store, server); const secondEngine = new SyncEngine(second.store, server);
-    await save(first.store, '初版'); await firstEngine.sync(); await secondEngine.sync();
-    await save(first.store, '云端第二版'); await firstEngine.sync(); await save(second.store, '本机待选'); await secondEngine.sync();
-    await second.store.resolve(id, 'local', (await second.repository.read()).items[id].conflict.revision); await save(first.store, '云端第三版'); await firstEngine.sync(); await secondEngine.sync();
-    expect((await second.repository.read()).items[id].conflict.entry.content).toBe('云端第三版');
+  it('升级前遗留的冲突状态在同步时自动采用云端最新版本', async () => {
+    const { store, repository } = local(); const server = new Server(); const id = 'diary:2026-12-23';
+    await save(store, '本机内容');
+    const remote = (await server.push({ mutationId: identity(), entryId: id, baseRevision: 0, deleted: false, entry: { ...input('云端第一版'), attachments: [], createdAt: new Date().toISOString() } })).current;
+    await repository.update(state => { state.items[id].conflict = remote; });
+    await new SyncEngine(store, server).sync();
+    const state = await repository.read(); expect(state.items[id].current.content).toBe('云端第一版'); expect(state.items[id].conflict).toBeNull();
   });
   it('编辑期间不应用拉取数据；非法分页与写入失败不推进游标', async () => {
     const { store, repository } = local(); let editing = true; let calls = 0;
@@ -170,7 +168,7 @@ describe('真实协议的离线队列与版本核对', () => {
     const engine = new SyncEngine(store, api, () => editing); await engine.sync(); expect(calls).toBe(0);
     editing = false; await engine.sync(); expect(engine.code).toBe('SYNC_RESPONSE'); expect((await repository.read()).cursor).toBe(0);
   });
-  it('核对界面展示后冲突版本更新，旧选择被拒绝并保留双方文字', async () => {
+  it('旧版冲突选择接口仍拒绝不匹配的远端版本', async () => {
     const { store, repository } = local(); const server = new Server(); const id = 'diary:2026-12-23';
     await save(store, '本机内容');
     const remote = (await server.push({ mutationId: identity(), entryId: id, baseRevision: 0, deleted: false, entry: { ...input('云端第一版'), createdAt: new Date().toISOString() } })).current;

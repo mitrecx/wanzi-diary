@@ -8,13 +8,15 @@ const MOOD_OPTIONS = [
   { id: 'tired', label: '疲惫', symbol: '☾' }
 ];
 
-function presentEntry(entry) {
+function presentEntry(entry, media = null) {
   if (!entry) return null;
   const mood = MOOD_OPTIONS.find(option => option.id === entry.mood);
   const timestamp = new Date(entry.createdAt);
   const time = `${String(timestamp.getHours()).padStart(2, '0')}:${String(timestamp.getMinutes()).padStart(2, '0')}`;
   const words = countWords(entry.content);
-  return { ...entry, time, wordCount: words, wordLabel: words.toLocaleString(), moodLabel: mood ? mood.label : '', dateLabel: dateParts(entry.date).label };
+  const attachments = Array.isArray(entry.attachments) ? entry.attachments : [];
+  const photos = attachments.map(item => ({ ...item, src: media ? media.localPath(item.id, 'thumb') || media.localPath(item.id, 'main') : '' }));
+  return { ...entry, attachments, photos, photoCount: attachments.length, time, wordCount: words, wordLabel: words.toLocaleString(), moodLabel: mood ? mood.label : '', dateLabel: dateParts(entry.date).label };
 }
 
 function openEditor(type, date, id) {

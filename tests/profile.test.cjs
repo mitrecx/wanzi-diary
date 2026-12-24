@@ -6,6 +6,8 @@ const { test } = require('node:test');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
+const { createMediaFixture, tempImage, JPEG } = require('./helpers/media.cjs');
+const { exportArchive, importArchive } = require('../miniprogram/lib/backup');
 
 test('默认云端尚未完成连接时，我的页面不显示已保存成功', () => {
   const store = createDiaryStore(createMemoryStorage());
@@ -15,24 +17,49 @@ test('默认云端尚未完成连接时，我的页面不显示已保存成功',
   assert.match(page.data.syncLabel, /准备|连接/);
 });
 
-test('导出写出可恢复的真实文件，恢复后记录正文完整', context => {
+test('导出写出可恢复的压缩包，恢复后记录正文完整', async context => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-backup-test-'));
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  const source = createDiaryStore(createMemoryStorage());
+  const storage = createMemoryStorage();
+  const source = createDiaryStore(storage);
   source.saveEntry({ type: 'diary', date: '2026-12-22', content: '这份备份里有中文和 emoji 🙂\n第二行。' });
+  const fixture = createMediaFixture(directory, storage);
   let exportedPath;
-  const profile = loadPage('pages/profile/profile.js', { getStore: () => source, globalData: {} }, {
+  const profile = loadPage('pages/profile/profile.js', { getStore: () => source, getMedia: () => fixture.media, globalData: {} }, {
     env: { USER_DATA_PATH: directory },
-    getFileSystemManager: () => fs,
+    getFileSystemManager: () => fixture.fileSystem,
     shareFileMessage(options) { exportedPath = options.filePath; options.complete(); }
   });
   profile.onShow();
   profile.onExport();
-  assert.ok(exportedPath.endsWith('.json'));
-  const restored = createDiaryStore(createMemoryStorage());
-  restored.importBackup(fs.readFileSync(exportedPath, 'utf8'));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.ok(exportedPath.endsWith('.zip'));
+  const restoredStorage = createMemoryStorage();
+  const restored = createDiaryStore(restoredStorage);
+  const restoredMedia = createMediaFixture(directory, restoredStorage);
+  importArchive(fs.readFileSync(exportedPath), restored, restoredMedia.media);
   assert.equal(restored.listDay('2026-12-22').diary.content, '这份备份里有中文和 emoji 🙂\n第二行。');
   assert.equal(profile.data.working, false);
+});
+
+test('含图片备份和恢复保留图片字节与附件引用', async context => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-photo-backup-test-'));
+  context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const storage = createMemoryStorage();
+  const fixture = createMediaFixture(directory, storage);
+  const source = createDiaryStore(storage);
+  const attachment = await fixture.media.addFromTemp({ tempFilePath: tempImage(directory), width: 120, height: 80 }, 9);
+  source.saveEntry({ type: 'moment', date: '2026-12-22', content: '', attachments: [attachment] });
+  const exported = await exportArchive(source, fixture.media);
+  const targetStorage = createMemoryStorage();
+  const targetMedia = createMediaFixture(directory, targetStorage);
+  const target = createDiaryStore(targetStorage);
+  const summary = importArchive(exported, target, targetMedia.media);
+  assert.equal(summary.imported, 1);
+  const restored = target.listDay('2026-12-22').moments[0];
+  assert.equal(restored.content, '');
+  assert.deepEqual(restored.attachments, [attachment]);
+  assert.deepEqual(Buffer.from(targetMedia.media.readBytes(attachment.id)), JPEG);
 });
 
 test('恢复入口读取用户选中的备份文件并更新页面统计', context => {
@@ -43,7 +70,8 @@ test('恢复入口读取用户选中的备份文件并更新页面统计', conte
   const filename = path.join(directory, 'backup.json');
   fs.writeFileSync(filename, source.exportBackup());
   const target = createDiaryStore(createMemoryStorage());
-  const profile = loadPage('pages/profile/profile.js', { getStore: () => target, globalData: {} }, {
+  const media = createMediaFixture(directory, createMemoryStorage());
+  const profile = loadPage('pages/profile/profile.js', { getStore: () => target, getMedia: () => media.media, globalData: {} }, {
     getFileSystemManager: () => fs,
     chooseMessageFile(options) { options.success({ tempFiles: [{ path: filename, name: 'backup.json', size: fs.statSync(filename).size }] }); }
   });
@@ -61,7 +89,8 @@ test('读取备份文件前先取得用户隐私同意，取消时不读取或�
   const filename = path.join(directory, 'backup.json');
   fs.writeFileSync(filename, source.exportBackup());
   const target = createDiaryStore(createMemoryStorage());
-  const profile = loadPage('pages/profile/profile.js', { getStore: () => target, globalData: {} }, {
+  const media = createMediaFixture(directory, createMemoryStorage());
+  const profile = loadPage('pages/profile/profile.js', { getStore: () => target, getMedia: () => media.media, globalData: {} }, {
     getPrivacySetting(options) { options.success({ needAuthorization: true, privacyContractName: '《一万字日记隐私保护指引》' }); },
     getFileSystemManager: () => fs,
     chooseMessageFile(options) { options.success({ tempFiles: [{ path: filename, name: 'backup.json', size: fs.statSync(filename).size }] }); }

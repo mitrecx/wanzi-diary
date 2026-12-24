@@ -105,15 +105,17 @@ async function run() {
 
     await (await page.$$('.moment-entry'))[1].tap();
     page = await waitPage(miniProgram, 'pages/editor/editor');
+    const deletingId = await page.data('id');
+    assert.ok([firstId, secondId].includes(deletingId));
     await miniProgram.mockWxMethod('showModal', { confirm: false, cancel: true });
     await (await page.$('.delete-button')).tap();
-    assert.ok(await miniProgram.evaluate(id => Boolean(getApp().getStore().getEntry(id)), secondId));
+    assert.ok(await miniProgram.evaluate(id => Boolean(getApp().getStore().getEntry(id)), deletingId));
     await miniProgram.mockWxMethod('showModal', { confirm: true, cancel: false });
     await (await page.$('.delete-button')).tap();
     page = await waitPage(miniProgram, 'pages/home/home');
     await miniProgram.restoreWxMethod('showModal');
     assert.equal((await page.data('moments')).length, 2);
-    assert.ok(!(await page.data('moments')).some(entry => entry.id === secondId));
+    assert.ok(!(await page.data('moments')).some(entry => entry.id === deletingId));
     assert.ok(await page.data('diary'));
     passed('取消删除保留记录；确认删除单条 Moment 不影响其他记录');
 
@@ -159,13 +161,13 @@ async function run() {
     passed('明确选择本地后，取消改回云端不会登录或切换模式');
     await miniProgram.navigateBack();
     page = await waitPage(miniProgram, 'pages/profile/profile');
-    await (await page.$('.profile-tab-mcp')).tap();
+    await (await page.$$('.profile-tab'))[1].tap();
     await waitForData(page, data => data.tab === 'mcp', '切换到 MCP 连接 Tab');
     await page.waitFor('.mcp-settings');
-    await (await page.$('.profile-tab-more')).tap();
+    await (await page.$$('.profile-tab'))[2].tap();
     await waitForData(page, data => data.tab === 'more', '切换到其他 Tab');
     await page.waitFor('.web-login');
-    await (await page.$('.profile-tab-storage')).tap();
+    await (await page.$$('.profile-tab'))[0].tap();
     await waitForData(page, data => data.tab === 'storage', '切回数据存储 Tab');
     passed('我的统计、容量提示和分类 Tab 均可打开');
     assert.equal(report.runtimeErrors.length, 0, JSON.stringify(report.runtimeErrors));

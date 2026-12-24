@@ -52,7 +52,7 @@ test('过期令牌被移除，下一次同步重新取得微信登录身份', as
   assert.equal(logins, 2);
 });
 
-test('请求只上传正式记录字段，版本冲突保留服务端返回的版本供用户选择', async () => {
+test('请求只上传正式记录字段与附件引用，保留服务端返回的版本', async () => {
   let received;
   const remote = { id: 'diary:2026-12-23', revision: 2, deleted: false };
   const platform = { request(options) {
@@ -60,12 +60,13 @@ test('请求只上传正式记录字段，版本冲突保留服务端返回的�
     options.success({ statusCode: 409, data: { error: { code: 'CONFLICT', message: '有新版本' }, current: remote } });
   } };
   const api = createServerApi({ platform, storage: createMemoryStorage(), baseUrl: 'https://example.com/v1' });
-  await assert.rejects(api.push({ mutationId: 'operation-123', entryId: remote.id, baseRevision: 1, deleted: false, entry: { id: remote.id, revision: 9, updatedAt: 'local-time', type: 'diary', date: '2026-12-23', content: '私密文字', title: '', mood: '', place: '上海市 黄浦区', weather: '晴 20°C', createdAt: '2026-12-23T00:00:00.000Z' } }), error => error.code === 'CONFLICT' && error.current.revision === 2);
+  await assert.rejects(api.push({ mutationId: 'operation-123', entryId: remote.id, baseRevision: 1, deleted: false, entry: { id: remote.id, revision: 9, updatedAt: 'local-time', type: 'diary', date: '2026-12-23', content: '私密文字', title: '', mood: '', place: '上海市 黄浦区', weather: '晴 20°C', attachments: [{ id: 'photo-1234567890abcdef', width: 120, height: 80 }], createdAt: '2026-12-23T00:00:00.000Z' } }), error => error.code === 'CONFLICT' && error.current.revision === 2);
   assert.equal(received.entry.id, undefined);
   assert.equal(received.entry.revision, undefined);
   assert.equal(received.entry.content, '私密文字');
   assert.equal(received.entry.place, '上海市 黄浦区');
   assert.equal(received.entry.weather, '晴 20°C');
+  assert.deepEqual(received.entry.attachments, [{ id: 'photo-1234567890abcdef', width: 120, height: 80 }]);
 });
 
 test('正式客户端拒绝明文 HTTP；开发工具本机联调可使用回环地址', () => {
@@ -151,4 +152,33 @@ test('天气接口使用登录会话并校验坐标', async () => {
   const count = calls.length;
   await assert.rejects(api.getWeather(NaN, 0), { code: 'INVALID_LOCATION' });
   assert.equal(calls.length, count);
+});
+
+test('图片使用原样二进制上传并带认证，下载使用带认证的文件请求', async () => {
+  const calls = [];
+  let download;
+  const platform = {
+    login(options) { options.success({ code: 'media-code' }); },
+    request(options) {
+      calls.push(options);
+      if (options.url.endsWith('/auth/wechat')) options.success({ statusCode: 200, data: { userId: 'media-user', token: 'media-token', expiresAt: '2099-01-01T00:00:00.000Z' } });
+      else options.success({ statusCode: 200, data: { id: 'photo-1234567890abcdef', width: 120, height: 80 } });
+    },
+    downloadFile(options) { download = options; options.success({ statusCode: 200, tempFilePath: '/tmp/downloaded.jpg' }); }
+  };
+  const storage = createMemoryStorage();
+  const api = createServerApi({ platform, storage, baseUrl: 'https://example.com/v1' });
+  const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]).buffer;
+  const result = await api.uploadMedia('photo-1234567890abcdef', bytes, 'image/jpeg');
+  assert.equal(result.width, 120);
+  const upload = calls[1];
+  assert.equal(upload.method, 'PUT');
+  assert.equal(upload.url, 'https://example.com/v1/media/photo-1234567890abcdef');
+  assert.equal(upload.data, bytes);
+  assert.equal(upload.header['Content-Type'], 'image/jpeg');
+  assert.equal(upload.header.Authorization, 'Bearer media-token');
+  const path = await api.downloadMedia('photo-1234567890abcdef', 'thumb');
+  assert.equal(path, '/tmp/downloaded.jpg');
+  assert.equal(download.url, 'https://example.com/v1/media/photo-1234567890abcdef?variant=thumb');
+  assert.equal(download.header.Authorization, 'Bearer media-token');
 });

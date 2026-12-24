@@ -4,7 +4,8 @@ import { DiaryError } from './domain';
 export interface Item { current: Entry | null; base: Remote | null; version: number; mutation: (Mutation & { snapshot: Entry | null }) | null; conflict: Remote | null }
 export interface Account { scope: string; generation: string; closed: boolean; items: Record<string, Item>; cursor: number; complete: boolean; lastSyncedAt: string }
 export const emptyAccount = (scope: string): Account => ({ scope, generation: crypto.randomUUID(), closed: false, items: {}, cursor: 0, complete: false, lastSyncedAt: '' });
-export interface Repository { read(): Promise<Account>; update<T>(change: (state: Account) => T): Promise<T>; clear(): Promise<void> }
+export interface MediaRecord { blob: Blob; uploaded: boolean; mime: string }
+export interface Repository { read(): Promise<Account>; update<T>(change: (state: Account) => T): Promise<T>; clear(): Promise<void>; getMedia?(id: string): Promise<MediaRecord | null>; putMedia?(id: string, record: MediaRecord): Promise<void> }
 
 export class IndexedRepository implements Repository {
   private connection: Promise<IDBDatabase>;
@@ -13,8 +14,11 @@ export class IndexedRepository implements Repository {
   constructor(scope: string, databaseName = 'wanzi-web-v1') {
     this.scope = scope;
     this.connection = new Promise((resolve, reject) => {
-      const request = indexedDB.open(databaseName, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('accounts', { keyPath: 'scope' });
+      const request = indexedDB.open(databaseName, 2);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('accounts')) request.result.createObjectStore('accounts', { keyPath: 'scope' });
+        if (!request.result.objectStoreNames.contains('media')) request.result.createObjectStore('media', { keyPath: 'key' });
+      };
       request.onerror = () => reject(new DiaryError('STORAGE_READ', '无法打开此浏览器的存储，请检查隐私模式或存储空间。'));
       request.onblocked = () => reject(new DiaryError('STORAGE_BLOCKED', '请关闭其他旧版日记页面后重试。'));
       request.onsuccess = () => {
@@ -64,6 +68,30 @@ export class IndexedRepository implements Repository {
   }
   async clear(): Promise<void> {
     await this.update(state => { Object.assign(state, emptyAccount(this.scope), { closed: true }); });
+    const connection = await this.connection;
+    await new Promise<void>((resolve, reject) => {
+      const transaction = connection.transaction('media', 'readwrite');
+      transaction.objectStore('media').delete(IDBKeyRange.bound(`${this.scope}:`, `${this.scope}:￿`));
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = transaction.onerror = () => reject(new DiaryError('STORAGE_WRITE', '退出时无法清理本机图片，请重试。'));
+    });
+  }
+  async getMedia(id: string): Promise<MediaRecord | null> {
+    const connection = await this.connection;
+    return new Promise((resolve, reject) => {
+      const request = connection.transaction('media', 'readonly').objectStore('media').get(`${this.scope}:${id}`);
+      request.onsuccess = () => resolve(request.result ? { blob: request.result.blob, uploaded: Boolean(request.result.uploaded), mime: request.result.mime || 'image/jpeg' } : null);
+      request.onerror = () => reject(new DiaryError('STORAGE_READ', '无法读取本机图片，请稍后重试。'));
+    });
+  }
+  async putMedia(id: string, record: MediaRecord): Promise<void> {
+    const connection = await this.connection;
+    await new Promise<void>((resolve, reject) => {
+      const transaction = connection.transaction('media', 'readwrite');
+      transaction.objectStore('media').put({ key: `${this.scope}:${id}`, id, ...record });
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = transaction.onerror = () => reject(new DiaryError('STORAGE_WRITE', '图片保存失败，请检查浏览器存储空间。'));
+    });
   }
   private check(state: Account) {
     delete (state as Account & { drafts?: unknown }).drafts;

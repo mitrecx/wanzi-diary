@@ -13,4 +13,15 @@ runuser -u postgres -- /usr/local/bin/pg_dump --host=/var/run/postgresql --dbnam
 /usr/local/bin/pg_restore --list "$temporary_file" >/dev/null
 mv "$temporary_file" "$filename"
 sha256sum "$filename" > "$filename.sha256"
+media_directory=/var/lib/wanzi-diary/media
+if test -d "$media_directory"; then
+  media_temporary="$filename.media.tar.gz.partial"
+  media_filename="$filename.media.tar.gz"
+  trap 'rm -f "$temporary_file" "$media_temporary"' EXIT
+  tar --create --gzip --file "$media_temporary" --directory "$(dirname "$media_directory")" "$(basename "$media_directory")"
+  tar --list --gzip --file "$media_temporary" >/dev/null
+  mv "$media_temporary" "$media_filename"
+  chmod 600 "$media_filename"
+  sha256sum "$media_filename" >"$media_filename.sha256"
+fi
 printf '备份已生成并检查目录：%s\n' "$filename"

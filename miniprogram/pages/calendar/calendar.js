@@ -15,8 +15,20 @@ Page({
       const day = store.listDay(selectedDate);
       const [year, monthNumber] = month.split('-').map(Number);
       const moments = day.moments.slice().sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
-      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid: createMonthGrid(month, today, summaries), recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, diary: presentEntry(day.diary), moments: moments.map(presentEntry), canNext: month < today.slice(0, 7), error: '' });
+      const media = getApp().getMedia ? getApp().getMedia() : null;
+      const diary = presentEntry(day.diary, media);
+      const presented = moments.map(entry => presentEntry(entry, media));
+      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid: createMonthGrid(month, today, summaries), recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, diary, moments: presented, canNext: month < today.slice(0, 7), error: '' });
+      this.loadPhotos([diary, ...presented]);
     } catch (error) { this.setData({ error: error.message }); }
+  },
+  loadPhotos(entries) {
+    const media = getApp().getMedia && getApp().getMedia();
+    if (!media || this._loadingPhotos) return;
+    const attachments = entries.filter(Boolean).flatMap(entry => entry.attachments || []).filter(item => !media.localPath(item.id, 'thumb') && !media.localPath(item.id, 'main'));
+    if (!attachments.length) return;
+    this._loadingPhotos = true;
+    media.ensureDisplay(attachments, 'thumb').then(changed => { if (changed) this.refresh(); }).catch(() => {}).finally(() => { this._loadingPhotos = false; });
   },
   changeMonth(month) { const today = formatDate(new Date()); this.setData({ month, selectedDate: month === today.slice(0, 7) ? today : `${month}-01` }); this.refresh(); },
   onPreviousMonth() { this.changeMonth(shiftMonth(this.data.month, -1)); },
