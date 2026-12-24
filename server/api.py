@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 
 import httpx
 import psycopg
+from psycopg.types.json import Jsonb
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
@@ -23,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, Strict
 from server.database import Database
 from server.errors import ApiError
 from server.mcp_service import create_mcp_service, install_mcp_routes
+from server.media import MAX_ATTACHMENTS, MAX_UPLOAD_BYTES, MEDIA_ID, install_media_routes
 from server.weather import install_weather_routes
 from server.web import install_web_routes, web_identity
 
@@ -37,6 +39,7 @@ class Settings:
     web_secure_cookies: bool = True
     qr_environment: str = "release"
     mcp_url: str = ""
+    media_dir: str = "/var/lib/wanzi-diary/media"
 
     @classmethod
     def from_environment(cls):
@@ -47,12 +50,27 @@ class Settings:
                    web_origin=os.environ.get("WANZI_WEB_ORIGIN", "").rstrip("/"),
                    web_secure_cookies=os.environ.get("WANZI_WEB_LOCAL_HTTP", "") != "1",
                    qr_environment=os.environ.get("WANZI_WECHAT_QR_ENV", "release"),
-                   mcp_url=os.environ.get("WANZI_MCP_URL", ""))
+                   mcp_url=os.environ.get("WANZI_MCP_URL", ""),
+                   media_dir=os.environ.get("WANZI_MEDIA_DIR", "/var/lib/wanzi-diary/media"))
 
 
 class LoginInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     code: StrictStr = Field(min_length=1, max_length=128)
+
+
+class AttachmentInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: StrictStr
+    width: StrictInt | None = Field(default=None, ge=1, le=10000)
+    height: StrictInt | None = Field(default=None, ge=1, le=10000)
+
+    @field_validator("id")
+    @classmethod
+    def validate_id(cls, value):
+        if not MEDIA_ID.fullmatch(value):
+            raise ValueError("图片标识不正确")
+        return value
 
 
 class EntryInput(BaseModel):
@@ -64,6 +82,7 @@ class EntryInput(BaseModel):
     mood: Literal["", "calm", "happy", "moved", "low", "tired"] = ""
     place: StrictStr | None = Field(default=None, max_length=80)
     weather: StrictStr | None = Field(default=None, max_length=60)
+    attachments: list[AttachmentInput] | None = None
     createdAt: StrictStr
 
     @field_validator("date")
@@ -93,8 +112,14 @@ class EntryInput(BaseModel):
                 self.place = self.place.strip()
             if self.weather is not None:
                 self.weather = self.weather.strip()
-        if not self.content.strip() or len(self.content) > (10000 if self.type == "diary" else 1000):
-            raise ValueError("正文为空或超过字数限制")
+        if len(self.content) > (10000 if self.type == "diary" else 1000):
+            raise ValueError("正文超过字数限制")
+        if self.attachments is not None:
+            if len(self.attachments) > MAX_ATTACHMENTS:
+                raise ValueError("每篇记录最多添加 9 张图片")
+            ids = [attachment.id for attachment in self.attachments]
+            if len(set(ids)) != len(ids):
+                raise ValueError("不能重复添加同一张图片")
         return self
 
 
@@ -129,10 +154,72 @@ def serialize_entry(row):
         "id": row["entry_id"], "type": row["kind"], "date": row["entry_date"].isoformat(),
         "title": row["title"], "content": row["content"], "mood": row["mood"],
         "place": row["place"], "weather": row["weather"],
+        "attachments": row["attachments"] if "attachments" in row else [],
         "revision": row["revision"], "createdAt": iso(row["created_at"]), "updatedAt": iso(row["updated_at"]),
     }
     return {"id": row["entry_id"], "revision": row["revision"], "sequence": row["change_seq"], "deleted": row["deleted"], "entry": entry}
 
+
+
+class RequestBoundaryMiddleware:
+    """Enforce route-specific body limits even for chunked requests and add safe response headers."""
+
+    def __init__(self, application):
+        self.application = application
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.application(scope, receive, send)
+            return
+        path = scope.get("path", "")
+        media_upload = scope.get("method") == "PUT" and path.startswith("/v1/media/")
+        limit = MAX_UPLOAD_BYTES if media_upload else 131072
+        declared = next((value for key, value in scope.get("headers", []) if key.lower() == b"content-length"), None)
+        if declared is not None and (not declared.isdigit() or int(declared) > limit):
+            await self._too_large(send)
+            return
+        chunks = []
+        received = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            body = message.get("body", b"")
+            received += len(body)
+            if received > limit:
+                await self._too_large(send)
+                return
+            chunks.append(body)
+            if not message.get("more_body", False):
+                break
+        body = b"".join(chunks)
+        consumed = False
+
+        async def replay():
+            nonlocal consumed
+            if not consumed:
+                consumed = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        async def with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                names = {key.lower() for key, _ in headers}
+                if b"cache-control" not in names:
+                    headers.append((b"cache-control", b"no-store"))
+                if b"x-content-type-options" not in names:
+                    headers.append((b"x-content-type-options", b"nosniff"))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.application(scope, replay, with_headers)
+
+    @staticmethod
+    async def _too_large(send):
+        payload = b'{"error":{"code":"BODY_TOO_LARGE","message":"\xe8\xaf\xb7\xe6\xb1\x82\xe5\x86\x85\xe5\xae\xb9\xe8\xb6\x85\xe8\xbf\x87\xe9\x99\x90\xe5\x88\xb6\xe3\x80\x82"}}'
+        await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(payload)).encode()), (b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff")]})
+        await send({"type": "http.response.body", "body": payload})
 
 class LoginLimiter:
     def __init__(self):
@@ -175,19 +262,10 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
             if owns_database:
                 database.close()
 
-    app = FastAPI(title="一万字日记同步服务", version="0.5.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=131072)
+    app = FastAPI(title="一万字日记同步服务", version="0.6.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=MAX_UPLOAD_BYTES + 1024)
+    app.add_middleware(RequestBoundaryMiddleware)
     limiter = LoginLimiter()
     bearer = HTTPBearer(auto_error=False)
-
-    @app.middleware("http")
-    async def protect_response(request, call_next):
-        length = request.headers.get("content-length", "0")
-        if not length.isdigit() or int(length) > 131072:
-            return JSONResponse({"error": {"code": "BODY_TOO_LARGE", "message": "请求内容超过限制。"}}, status_code=413)
-        response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        return response
 
     @app.exception_handler(ApiError)
     async def handle_api_error(request, error):
@@ -278,40 +356,62 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
     @app.post("/v1/sync/push")
     def push(payload: MutationInput, session=Depends(identity)):
         owner = session["user_id"]
+        can_overwrite = session.get("channel") != "web"
         digest = hashlib.sha256(json.dumps(payload.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         with database.pool.connection() as connection:
             user = connection.execute("SELECT change_seq FROM users WHERE id=%s FOR UPDATE", (owner,)).fetchone()
             previous = connection.execute("SELECT * FROM mutations WHERE owner_id=%s AND mutation_id=%s", (owner, payload.mutationId)).fetchone()
             existing = connection.execute("SELECT * FROM entries WHERE owner_id=%s AND entry_id=%s", (owner, payload.entryId)).fetchone()
+            current_revision = existing["revision"] if existing else 0
             if previous:
                 if previous["request_digest"] != digest:
                     raise ApiError("MUTATION_REUSED", "操作编号重复且内容不同，请重新同步。", 409)
                 if existing and previous["result_revision"] == existing["revision"]:
                     return {"current": serialize_entry(existing)}
-                raise ApiError("CONFLICT", "记录已有新版本，请选择需要保留的内容。", 409, current=serialize_entry(existing))
-            if (existing["revision"] if existing else 0) != payload.baseRevision:
-                raise ApiError("CONFLICT", "记录已有新版本，请选择需要保留的内容。", 409, current=serialize_entry(existing))
+                if not existing or not can_overwrite or existing["updated_by"] != "web":
+                    raise ApiError("CONFLICT", "记录已有新版本，请刷新后重试。", 409, current=serialize_entry(existing))
+            if payload.baseRevision > current_revision:
+                raise ApiError("SERVER_ROLLBACK", "服务器同步版本发生回退，请联系维护者核对。", 409, current=serialize_entry(existing))
+            if payload.baseRevision != current_revision:
+                if not can_overwrite or not existing or existing["updated_by"] != "web":
+                    raise ApiError("CONFLICT", "记录已有新版本，请刷新后重试。", 409, current=serialize_entry(existing))
             if not existing and payload.deleted:
                 raise ApiError("NOT_FOUND", "这条云端记录不存在。", 404)
             entry = payload.entry
+            attachments = []
             if entry:
                 if existing and (entry.type != existing["kind"] or entry.date != existing["entry_date"].isoformat()):
                     raise ApiError("INVALID_ENTRY", "编辑时不能更换类型或日期。")
                 if not existing and date.fromisoformat(entry.date) > datetime.now(timezone.utc).date() + timedelta(days=1):
                     raise ApiError("FUTURE_DATE", "还不能记录未来的日期。")
+                if entry.attachments is None:
+                    attachments = existing["attachments"] if existing else []
+                else:
+                    ids = [item.id for item in entry.attachments]
+                    media = connection.execute("SELECT media_id,width,height FROM media_assets WHERE owner_id=%s AND media_id=ANY(%s)", (owner, ids)).fetchall() if ids else []
+                    by_id = {item["media_id"]: item for item in media}
+                    if len(by_id) != len(ids):
+                        raise ApiError("MEDIA_MISSING", "有图片尚未上传完整，请稍后重试。", 422)
+                    attachments = [{"id": identifier, "width": by_id[identifier]["width"], "height": by_id[identifier]["height"]} for identifier in ids]
+                    if ids:
+                        connection.execute("UPDATE media_assets SET referenced=true WHERE owner_id=%s AND media_id=ANY(%s)", (owner, ids))
+                if not entry.content.strip() and not attachments:
+                    raise ApiError("INVALID_ENTRY", "写一点内容或添加图片再保存吧。", 422)
             sequence = user["change_seq"] + 1
-            revision = payload.baseRevision + 1
+            revision = current_revision + 1
             created = existing["created_at"] if existing else datetime.fromisoformat(entry.createdAt.replace("Z", "+00:00"))
             place = "" if payload.deleted else (entry.place if entry.place is not None else (existing["place"] if existing else ""))
             weather = "" if payload.deleted else (entry.weather if entry.weather is not None else (existing["weather"] if existing else ""))
-            values = (owner, payload.entryId, existing["kind"] if payload.deleted else entry.type, existing["entry_date"] if payload.deleted else date.fromisoformat(entry.date), "" if payload.deleted else entry.title, "" if payload.deleted else entry.content, "" if payload.deleted else entry.mood, "" if payload.deleted else place, "" if payload.deleted else weather, revision, sequence, payload.deleted, created)
-            current = connection.execute("INSERT INTO entries(owner_id,entry_id,kind,entry_date,title,content,mood,place,weather,revision,change_seq,deleted,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (owner_id,entry_id) DO UPDATE SET title=excluded.title,content=excluded.content,mood=excluded.mood,place=excluded.place,weather=excluded.weather,revision=excluded.revision,change_seq=excluded.change_seq,deleted=excluded.deleted,updated_at=now() RETURNING *", values).fetchone()
+            updated_by = "web" if not can_overwrite else "miniprogram"
+            values = (owner, payload.entryId, existing["kind"] if payload.deleted else entry.type, existing["entry_date"] if payload.deleted else date.fromisoformat(entry.date), "" if payload.deleted else entry.title, "" if payload.deleted else entry.content, "" if payload.deleted else entry.mood, "" if payload.deleted else place, "" if payload.deleted else weather, Jsonb(attachments), revision, sequence, payload.deleted, created, updated_by)
+            current = connection.execute("INSERT INTO entries(owner_id,entry_id,kind,entry_date,title,content,mood,place,weather,attachments,revision,change_seq,deleted,created_at,updated_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (owner_id,entry_id) DO UPDATE SET title=excluded.title,content=excluded.content,mood=excluded.mood,place=excluded.place,weather=excluded.weather,attachments=excluded.attachments,revision=excluded.revision,change_seq=excluded.change_seq,deleted=excluded.deleted,updated_at=now(),updated_by=excluded.updated_by RETURNING *", values).fetchone()
             connection.execute("UPDATE users SET change_seq=%s WHERE id=%s", (sequence, owner))
-            connection.execute("INSERT INTO mutations(owner_id,mutation_id,entry_id,request_digest,result_revision) VALUES (%s,%s,%s,%s,%s)", (owner, payload.mutationId, payload.entryId, digest, revision))
+            connection.execute("INSERT INTO mutations(owner_id,mutation_id,entry_id,request_digest,result_revision) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (owner_id,mutation_id) DO UPDATE SET request_digest=excluded.request_digest,result_revision=excluded.result_revision", (owner, payload.mutationId, payload.entryId, digest, revision))
             return {"current": serialize_entry(current)}
 
     install_web_routes(app, settings, database, identity, limiter, qrcode_provider)
     install_weather_routes(app, identity, LoginLimiter(), weather_provider)
+    install_media_routes(app, settings, database, identity)
     install_mcp_routes(app, settings, database, identity)
     app.mount("/mcp", mcp_application)
     return app
