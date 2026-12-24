@@ -11,7 +11,7 @@ const template = path.join(root, 'deploy/.env.example');
 const available = ['bash', 'python3'].every(command => spawnSync(command, ['--version'], { encoding: 'utf8' }).status === 0);
 const shellTest = { skip: available ? false : '部署脚本检查需要 Bash 和 Python 3' };
 
-function fixture(context, migrations = [1, 2, 3]) {
+function fixture(context, migrations = [1, 2, 3, 4]) {
   assert.ok(fs.existsSync(script), '公开部署脚本尚不存在');
   assert.ok(fs.existsSync(template), '公开部署配置示例尚不存在');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-deploy-'));
@@ -74,9 +74,16 @@ test('只读检查可在全新目录运行，不需要 root、真实站点或本
 });
 
 test('部署检查兼容新增迁移，不把数据库版本固定为某次发布', shellTest, context => {
-  const workspace = fixture(context, [1, 2, 3, 4]);
+  const workspace = fixture(context, [1, 2, 3, 4, 5]);
   const result = workspace.run();
   assert.equal(result.status, 0, result.output);
+});
+
+test('缺少必需迁移 004 的发布包被拒绝', shellTest, context => {
+  const workspace = fixture(context, [1, 2, 3]);
+  const result = workspace.run();
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /迁移/);
 });
 
 test('显式配置文件支持 CRLF、引号和所有合法微信环境', shellTest, context => {
@@ -88,6 +95,15 @@ test('显式配置文件支持 CRLF、引号和所有合法微信环境', shellT
     assert.equal(result.status, 0, result.output);
     assert.doesNotMatch(result.output, /alternate\.test/);
   }
+});
+
+test('来源主机名大小写和显式默认端口可通过只读检查', shellTest, context => {
+  const workspace = fixture(context);
+  const configuration = path.join(workspace.directory, 'canonical.env');
+  fs.writeFileSync(configuration, 'WANZI_DEPLOY_ORIGIN=https://Private-Check.Test:443/\nWANZI_DEPLOY_SITE_CONFIG=/etc/nginx/conf.d/site.conf\nWANZI_DEPLOY_QR_ENV=trial\n');
+  const result = workspace.run({ config: configuration });
+  assert.equal(result.status, 0, result.output);
+  assert.doesNotMatch(result.output, /Private-Check\.Test/i);
 });
 
 test('缺少配置或仍使用示例时，在任何部署命令之前停止', shellTest, context => {
@@ -108,6 +124,9 @@ test('无效地址、重复字段和未知字段被拒绝，错误不泄露配�
     `WANZI_DEPLOY_ORIGIN=https://${canary}.test/path`,
     `WANZI_DEPLOY_ORIGIN=https://${canary}.test?query=1`,
     `WANZI_DEPLOY_ORIGIN=https://${canary}.test#fragment`,
+    `WANZI_DEPLOY_ORIGIN=https://api.${canary}.example.com`,
+    `WANZI_DEPLOY_ORIGIN=https://${canary}.example.org`,
+    `WANZI_DEPLOY_ORIGIN=https://${canary}.example.net`,
     `WANZI_DEPLOY_ORIGIN=https://${canary}.test\nWANZI_DEPLOY_ORIGIN=https://another.test`,
     `WANZI_DEPLOY_ORIGIN=https://valid.test\nUNKNOWN=${canary}`,
     `WANZI_DEPLOY_ORIGIN=https://valid.test\nWANZI_DEPLOY_QR_ENV=${canary}`
@@ -160,7 +179,7 @@ test('真实网页登录联调脚本可从环境文件检查配置，不依赖�
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /检查通过/);
   assert.doesNotMatch(result.stdout + result.stderr, /private-check\.test/);
-  for (const value of ['http://PRIVATE_WEB_CONFIG_CANARY.test', ' https://PRIVATE_WEB_CONFIG_CANARY.test', 'https://placeholder.example', 'https://example.com.']) {
+  for (const value of ['http://PRIVATE_WEB_CONFIG_CANARY.test', ' https://PRIVATE_WEB_CONFIG_CANARY.test', 'https://placeholder.example', 'https://example.com.', 'https://api.example.com', 'https://example.org', 'https://private.example.net']) {
     fs.writeFileSync(workspace.environment, 'WANZI_DEPLOY_ORIGIN="' + value + '"\n');
     result = run();
     assert.notEqual(result.status, 0, '不应接受无效或示例站点');

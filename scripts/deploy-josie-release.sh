@@ -56,7 +56,7 @@ done < "$deploy_config"
 export WANZI_DEPLOY_ORIGIN WANZI_DEPLOY_SITE_CONFIG WANZI_DEPLOY_QR_ENV
 [[ -f "$server_archive" && -s "$server_archive" && -f "$web_archive" && -s "$web_archive" && -f "$web_nginx_source" && -s "$web_nginx_source" ]] || fail '发布包或 Nginx 片段不存在或为空。'
 
-python3 - "$server_archive" "$web_archive" <<'PY'
+public_origin="$(python3 - "$server_archive" "$web_archive" <<'PY'
 import os
 import pathlib
 import re
@@ -67,7 +67,7 @@ from urllib.parse import urlsplit
 origin = os.environ.get("WANZI_DEPLOY_ORIGIN", "")
 try:
     parsed = urlsplit(origin)
-    parsed.port
+    port = parsed.port
 except ValueError:
     raise SystemExit("部署配置 WANZI_DEPLOY_ORIGIN 格式错误。")
 if (
@@ -81,8 +81,16 @@ if (
     or any(character.isspace() for character in origin)
 ):
     raise SystemExit("部署配置 WANZI_DEPLOY_ORIGIN 必须是无凭据、路径和查询参数的 HTTPS 来源。")
-if parsed.hostname.rstrip(".") in {"example.com", "www.example.com"} or parsed.hostname.endswith((".example", ".invalid")):
+host = parsed.hostname
+placeholder_host = host.rstrip(".").lower()
+example_domains = ("example.com", "example.net", "example.org")
+if placeholder_host in example_domains or any(placeholder_host.endswith("." + domain) for domain in example_domains) or placeholder_host.endswith((".example", ".invalid")):
     raise SystemExit("请将部署配置示例替换为实际站点。")
+if ":" not in host:
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        raise SystemExit("部署配置 WANZI_DEPLOY_ORIGIN 主机名格式错误。")
 site = os.environ.get("WANZI_DEPLOY_SITE_CONFIG", "")
 if not site or not pathlib.Path(site).is_absolute():
     raise SystemExit("部署配置 WANZI_DEPLOY_SITE_CONFIG 必须是服务器上的绝对路径。")
@@ -98,7 +106,7 @@ try:
         for name in names
         if (match := re.fullmatch(r"server/migrations/([0-9]+)_[^/]+\.sql", name))
     ]
-    if not {1, 2, 3}.issubset(versions) or len(versions) != len(set(versions)):
+    if not {1, 2, 3, 4}.issubset(versions) or len(versions) != len(set(versions)):
         raise SystemExit("后端发布包缺少必要迁移或存在重复迁移版本。")
     with tarfile.open(sys.argv[2], "r:gz") as archive:
         names = {member.name.removeprefix("./") for member in archive.getmembers() if member.isfile()}
@@ -106,9 +114,12 @@ try:
         raise SystemExit("Web 发布包缺少 index.html 或 sw.js。")
 except (OSError, tarfile.TarError):
     raise SystemExit("无法读取部署发布包，请检查归档格式。")
+netloc = f"[{host}]" if ":" in host else host
+if port is not None and port != 443:
+    netloc += f":{port}"
+print(f"https://{netloc}")
 PY
-
-public_origin="${WANZI_DEPLOY_ORIGIN%/}"
+)"
 export WANZI_DEPLOY_ORIGIN="$public_origin"
 printf '%s\n' '配置与发布包检查通过。'
 if [[ "$check_only" == yes ]]; then exit 0; fi
@@ -128,7 +139,7 @@ api_nginx=/etc/nginx/snippets/wanzi-diary.conf
 web_nginx=/etc/nginx/snippets/wanzi-web.conf
 backup_directory="/var/backups/wanzi-diary/deploy-$version-$timestamp"
 previous_server="$(readlink -f "$server_root/current")"
-previous_web="$(readlink -f "$web_root/current" 2>/dev/null || true)"
+previous_web="$(readlink -e "$web_root/current" 2>/dev/null || true)"
 
 install -d -m 700 "$backup_directory"
 printf '%s\n' "$previous_server" >"$backup_directory/previous-server-release"
@@ -197,6 +208,9 @@ chown -R root:root "$server_release"
 find "$server_release" -type d -exec chmod 755 '{}' +
 find "$server_release" -type f -exec chmod 644 '{}' +
 "$server_root/venv/bin/python" -m pip install --disable-pip-version-check --index-url https://pypi.org/simple -r "$server_release/server/requirements.txt"
+find "$server_root/venv" -type d -exec chmod a+rx '{}' +
+find "$server_root/venv" -type f -exec chmod a+r '{}' +
+find "$server_root/venv/bin" -type f -exec chmod a+rx '{}' +
 
 WANZI_ENVIRONMENT_FILE="$environment_file" /opt/wanzi-diary/venv/bin/python - <<'PY'
 import os
@@ -252,12 +266,15 @@ import re
 
 path = pathlib.Path(os.environ["WANZI_SITE_CONFIG"])
 source = path.read_text()
-include = "    include /etc/nginx/snippets/wanzi-web.conf;"
-if include not in source:
-    marker = "    include /etc/nginx/snippets/wanzi-diary.conf;"
-    if source.count(marker) != 1:
-        raise RuntimeError("未找到唯一的日记 API 配置入口")
-    source = source.replace(marker, marker + "\n" + include)
+marker_pattern = re.compile(r"^([ \t]*)include[ \t]+/etc/nginx/snippets/wanzi-diary\.conf;[ \t]*$", re.MULTILINE)
+web_pattern = re.compile(r"^[ \t]*include[ \t]+/etc/nginx/snippets/wanzi-web\.conf;[ \t]*$", re.MULTILINE)
+if not web_pattern.search(source):
+    markers = list(marker_pattern.finditer(source))
+    if len(markers) != 1:
+        raise RuntimeError("站点配置需要且只能包含一处 /etc/nginx/snippets/wanzi-diary.conf 的 include")
+    marker = markers[0]
+    inserted = marker.group(0).rstrip() + "\n" + marker.group(1) + "include /etc/nginx/snippets/wanzi-web.conf;"
+    source = source[:marker.start()] + inserted + source[marker.end():]
 source = re.sub(r"\n[ \t]*location[ \t]+/[ \t]*\{[ \t\r\n]*return[ \t]+410;[ \t\r\n]*\}", "", source)
 path.write_text(source)
 PY
