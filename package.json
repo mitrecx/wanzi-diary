@@ -9,7 +9,6 @@
     "test": "node --test tests/*.test.cjs",
     "test:simulator": "node scripts/test-simulator.cjs",
     "test:mcp-simulator": "node scripts/test-mcp-simulator.cjs",
-    "test:draft": "node scripts/test-native-draft.cjs",
     "test:layouts": "node scripts/test-layouts.cjs",
     "test:server": "bash scripts/test-server.sh",
     "dev:web": "npm run dev --workspace web",

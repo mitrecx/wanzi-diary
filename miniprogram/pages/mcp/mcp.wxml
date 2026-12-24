@@ -2,7 +2,7 @@
   <view class="eyebrow">MCP · 连接智能体</view>
   <view class="page-title serif">把自己的文字，<view>带到你的智能体。</view></view>
   <view class="page-intro">用你习惯的模型，聊聊记录下来的生活。</view>
-  <view class="mcp-boundary paper"><text>连接可只读查询你已存入云端的全部日记和 Moments，不能修改或删除。草稿和未同步的本地内容不会提供给智能体。</text></view>
+  <view class="mcp-boundary paper"><text>连接可只读查询你已存入云端的全部日记和 Moments，不能修改或删除。未保存的编辑和未同步的本地内容不会提供给智能体。</text></view>
   <view wx:if="{{!cloudMode}}" class="mcp-local notice">当前仅本地保存，新修改不会出现在智能体中。有效连接仍可读取此前的云端副本。<button class="text-button storage-shortcut" bindtap="onStorage">前往存储设置 ›</button></view>
   <view wx:if="{{error}}" class="error-box mcp-error">{{error}}</view>
   <view wx:if="{{loading}}" class="notice mcp-loading">正在读取连接信息…</view>

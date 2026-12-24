@@ -1,7 +1,6 @@
 const { formatDate, isValidDate, shiftDate, countWords } = require('./calendar');
 
 const RECORD_PREFIX = 'wanzi:v1:record:';
-const DRAFT_PREFIX = 'wanzi:v1:draft:';
 const MOODS = ['', 'calm', 'happy', 'moved', 'low', 'tired'];
 const LIMITS = { diary: 10000, moment: 1000 };
 
@@ -187,31 +186,6 @@ function createDiaryStore(storage, options = {}) {
     };
   }
 
-  function draftKey(id) {
-    if (typeof id !== 'string' || !/^[a-zA-Z0-9:_-]{1,120}$/.test(id)) fail('INVALID_ID', '草稿标识不正确。');
-    return DRAFT_PREFIX + id;
-  }
-
-  function saveDraft(id, input) {
-    const normalized = normalizeInput(input, true);
-    write(draftKey(id), { ...normalized, id: input.id || '', revision: input.revision || 0, updatedAt: now().toISOString() });
-  }
-
-  function getDraft(id) {
-    const draft = read(draftKey(id));
-    if (draft == null) return null;
-    try {
-      const normalized = normalizeInput(draft, true);
-      return { ...normalized, id: draft.id || '', revision: draft.revision || 0, updatedAt: draft.updatedAt };
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function clearDraft(id) {
-    remove(draftKey(id));
-  }
-
   function exportBackup() {
     return JSON.stringify({ format: 'wanzi-diary', version: 1, exportedAt: now().toISOString(), entries: listEntries().sort((first, second) => first.id.localeCompare(second.id)) }, null, 2);
   }
@@ -250,7 +224,7 @@ function createDiaryStore(storage, options = {}) {
     }
   }
 
-  return { saveEntry, getEntry, deleteEntry, listEntries, listDay, listMonth, getStats, saveDraft, getDraft, clearDraft, exportBackup, importBackup, getCapacity, applyRemote, subscribe };
+  return { saveEntry, getEntry, deleteEntry, listEntries, listDay, listMonth, getStats, exportBackup, importBackup, getCapacity, applyRemote, subscribe };
 }
 
 module.exports = { createDiaryStore, DiaryError, LIMITS, MOODS, validateRecord };

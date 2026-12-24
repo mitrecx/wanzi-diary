@@ -20,7 +20,7 @@ Page({
   },
   onEnable() {
     if (this.data.working || this.data.syncing || this.data.mode === 'cloud') return;
-    wx.showModal({ title: '改为云端保存？', content: '会将本机已有及以后保存的正式日记、片段存入云端，并取回当前微信账号的云端记录。本机保留缓存，草稿只在本机保存。记录不向其他用户开放；项目管理员具备读取正文的权限。', confirmText: '使用云端', confirmColor: '#214F43', success: async result => {
+    wx.showModal({ title: '改为云端保存？', content: '会将本机已有及以后保存的正式日记、片段存入云端，并取回当前微信账号的云端记录。本机保留缓存。记录不向其他用户开放；项目管理员具备读取正文的权限。', confirmText: '使用云端', confirmColor: '#214F43', success: async result => {
       if (!result.confirm) return;
       this.setData({ working: true, error: '' });
       try { await this._sync.enable(); this.refresh(); }

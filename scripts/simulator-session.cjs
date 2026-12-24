@@ -74,7 +74,7 @@ async function chooseTestDate(miniProgram) {
     for (let day = 1; day < 28; day += 1) {
       const date = `2000-01-${String(day).padStart(2, '0')}`;
       const entries = store.listDay(date);
-      if (!entries.diary && !entries.moments.length && !store.getDraft(`diary:${date}`) && !store.getDraft(`moment:new:${date}`)) return date;
+      if (!entries.diary && !entries.moments.length) return date;
     }
     throw new Error('没有找到空闲的自动验收日期，已停止而未覆盖任何记录。');
   });
@@ -112,15 +112,14 @@ async function cleanTestRecords(miniProgram, date, marker) {
     const store = getApp().getStore();
     let removed = 0;
     for (const key of wx.getStorageInfoSync().keys) {
-      if (!key.startsWith('wanzi:v1:record:') && !key.startsWith('wanzi:v1:draft:')) continue;
+      if (!key.startsWith('wanzi:v1:record:')) continue;
       const value = wx.getStorageSync(key);
       if (!value || value.date !== selectedDate || typeof value.content !== 'string' || !value.content.startsWith(prefix)) continue;
-      if (key.startsWith('wanzi:v1:record:') && key === `wanzi:v1:record:${value.id}`) store.deleteEntry(value.id, value.revision);
-      else if (key.startsWith('wanzi:v1:draft:')) store.clearDraft(key.slice('wanzi:v1:draft:'.length));
+      if (key === `wanzi:v1:record:${value.id}`) store.deleteEntry(value.id, value.revision);
       removed += 1;
     }
     const remaining = wx.getStorageInfoSync().keys.filter(key => {
-      if (!key.startsWith('wanzi:v1:record:') && !key.startsWith('wanzi:v1:draft:')) return false;
+      if (!key.startsWith('wanzi:v1:record:')) return false;
       const value = wx.getStorageSync(key);
       return value && value.date === selectedDate && typeof value.content === 'string' && value.content.startsWith(prefix);
     }).length;

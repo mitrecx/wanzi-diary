@@ -68,18 +68,16 @@ test('拒绝空白、超长、非法日期和未来日期，允许换行与 emoj
   assert.equal(store.saveEntry({ type: 'moment', date: '2026-12-23', content: '今天\n开心🙂' }).content, '今天\n开心🙂');
 });
 
-test('只派生真实记录的日历和统计，草稿不计入', () => {
+test('只派生真实记录的日历和统计', () => {
   const { store } = setup();
   store.saveEntry({ type: 'diary', date: '2026-12-22', content: '两字' });
   store.saveEntry({ type: 'moment', date: '2026-12-22', content: '一' });
   store.saveEntry({ type: 'moment', date: '2026-12-23', content: '三 个字🙂' });
-  store.saveDraft('diary:2026-12-23', { type: 'diary', date: '2026-12-23', content: '未保存的草稿' });
   assert.deepEqual(store.listMonth('2026-12'), [
     { date: '2026-12-22', hasDiary: true, momentCount: 1, wordCount: 3 },
     { date: '2026-12-23', hasDiary: false, momentCount: 1, wordCount: 4 }
   ]);
   assert.deepEqual(store.getStats(), { diaryCount: 1, momentCount: 2, dayCount: 2, wordCount: 7, streakDays: 2 });
-  assert.equal(store.getDraft('diary:2026-12-23').content, '未保存的草稿');
 });
 
 test('存储写入失败时不报告成功，也不覆盖已有记录', () => {

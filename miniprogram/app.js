@@ -18,6 +18,7 @@ App({
       info() { return wx.getStorageInfoSync(); }
     };
     this.store = createDiaryStore(storage);
+    try { wx.getStorageInfoSync().keys.filter(key => key.startsWith('wanzi:v1:draft:')).forEach(key => wx.removeStorageSync(key)); } catch (error) {}
     this.serverApi = createServerApi({ platform: wx, storage, baseUrl: config.apiBaseUrl });
     this.syncService = createSyncService({ storage, store: this.store, api: this.serverApi, isEditing: () => getCurrentPages().some(page => page.route === 'pages/editor/editor') });
     this.store.subscribe(() => this.requestSync());

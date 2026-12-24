@@ -88,18 +88,21 @@ async function run() {
 
     await (await page.$('.write-moment')).tap();
     page = await waitPage(miniProgram, 'pages/editor/editor');
-    await inputAndWait(page, '.content-input', `${marker}未保存的草稿`);
-    await miniProgram.navigateBack();
+    await inputAndWait(page, '.content-input', `${marker}准备丢弃的内容`);
+    await miniProgram.mockWxMethod('showModal', { confirm: true, cancel: false });
+    await (await page.$('.discard-button')).tap();
     page = await waitPage(miniProgram, 'pages/home/home');
+    await miniProgram.restoreWxMethod('showModal');
     assert.equal((await page.data('moments')).length, 2);
     await (await page.$('.write-moment')).tap();
     page = await waitPage(miniProgram, 'pages/editor/editor');
-    assert.equal(await page.data('content'), `${marker}未保存的草稿`);
-    assert.equal(await page.data('draftRestored'), true);
+    assert.equal(await page.data('content'), '');
+    assert.equal(await page.data('dirty'), false);
+    await inputAndWait(page, '.content-input', `${marker}第三条片段`);
     await (await page.$('.save-entry')).tap();
     page = await waitPage(miniProgram, 'pages/home/home');
     assert.equal((await page.data('moments')).length, 3);
-    passed('退出编辑页保留草稿，再次打开可恢复并保存');
+    passed('未保存内容可丢弃，重新打开为空');
 
     await (await page.$$('.moment-entry'))[1].tap();
     page = await waitPage(miniProgram, 'pages/editor/editor');

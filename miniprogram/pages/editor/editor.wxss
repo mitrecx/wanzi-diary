@@ -13,13 +13,15 @@
 .content-input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 17px 16px; line-height: 1.95; font-size: 16px; color: #233E35; box-sizing: border-box; }
 .content-placeholder { color: #ADB0A2; line-height: 2; font-size: 15px; }
 .writing-status { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; color: #8B9385; min-height: 34px; }
-.draft-status { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.writing-status-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .word-counter { flex-shrink: 0; }
 .over-limit { color: #AD4E3B; }
 .editor-error { flex-shrink: 0; margin-bottom: 8px; padding: 8px 10px; font-size: 11px; }
 .editor-footer { display: flex; align-items: center; gap: 12px; padding: 6px 0 calc(12px + env(safe-area-inset-bottom)); flex-shrink: 0; }
 .save-entry { flex: 1; min-width: 0; white-space: nowrap; }
-.delete-button { flex: 0 0 52px; width: 52px; color: #A05E4B; background: transparent; min-width: 52px; min-height: 46px; padding: 12px 4px; font-size: 13px; }
+.delete-button, .discard-button { flex: 0 0 52px; width: 52px; background: transparent; min-width: 52px; min-height: 46px; padding: 12px 4px; font-size: 13px; }
+.delete-button { color: #A05E4B; }
+.discard-button { color: #7D847B; }
 .keyboard-open { padding-top: 3px; }
 .keyboard-open .editor-topline { min-height: 24px; font-size: 10px; }
 .keyboard-open .title-input { height: 38px; min-height: 38px; font-size: 17px; margin-bottom: 4px; }
@@ -35,7 +37,7 @@
 .compact-editor .writing-status { min-height: 24px; }
 .compact-editor .editor-footer { padding: 4px 0 calc(6px + env(safe-area-inset-bottom)); }
 .compact-editor .primary-button { min-height: 44px; padding: 10px 16px; }
-.compact-editor .delete-button { min-height: 44px; padding: 10px 4px; }
+.compact-editor .delete-button, .compact-editor .discard-button { min-height: 44px; padding: 10px 4px; }
 .compact-editor.keyboard-open { padding-top: 2px; }
 .compact-editor.keyboard-open .editor-topline { min-height: 22px; }
 .compact-editor.keyboard-open .writing-status { min-height: 20px; }
@@ -45,7 +47,7 @@
 .tiny-editor .title-placeholder { font-size: 14px; }
 .tiny-editor .writing-status { min-height: 18px; font-size: 9px; }
 .tiny-editor .primary-button { min-height: 40px; padding: 8px 14px; font-size: 14px; }
-.tiny-editor .delete-button { min-height: 40px; padding: 8px 4px; }
+.tiny-editor .delete-button, .tiny-editor .discard-button { min-height: 40px; padding: 8px 4px; }
 .tiny-editor .editor-footer { padding-top: 2px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 .tiny-editor.keyboard-open { padding-top: 0; }
 .tiny-editor.keyboard-open .editor-footer { padding-top: 2px; padding-bottom: 4px; }

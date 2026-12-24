@@ -3,7 +3,7 @@
   <view class="page-title serif">文字的归处，<view>由你决定。</view></view>
   <view class="page-intro">默认存入云端，也可以选择仅留在本机。</view>
   <view class="storage-modes">
-    <button class="mode-option cloud-option paper {{mode === 'cloud' ? 'mode-selected' : ''}}" bindtap="onEnable" disabled="{{working || syncing}}"><view class="mode-heading"><text class="mode-name">云端保存 · 默认</text><text class="mode-radio">{{mode === 'cloud' ? '●' : '○'}}</text></view><view class="mode-description">记录自动存入云端，同一微信账号可跨设备取回。本机保留缓存，离线修改联网后补存；草稿只在本机。</view></button>
+    <button class="mode-option cloud-option paper {{mode === 'cloud' ? 'mode-selected' : ''}}" bindtap="onEnable" disabled="{{working || syncing}}"><view class="mode-heading"><text class="mode-name">云端保存 · 默认</text><text class="mode-radio">{{mode === 'cloud' ? '●' : '○'}}</text></view><view class="mode-description">记录自动存入云端，同一微信账号可跨设备取回。本机保留缓存，离线修改联网后补存。</view></button>
     <button class="mode-option local-option paper {{mode === 'local' ? 'mode-selected' : ''}}" bindtap="onDisable" disabled="{{working}}"><view class="mode-heading"><text class="mode-name">仅本地保存</text><text class="mode-radio">{{mode === 'local' ? '●' : '○'}}</text></view><view class="mode-description">手动选择后，新修改只留在这台设备，不再上传正文。<view>换机或清理数据前，请导出备份。</view></view></button>
   </view>
   <view wx:if="{{mode === 'cloud'}}" class="sync-panel paper"><view class="sync-heading"><text>{{syncLabel}}</text></view><view wx:if="{{lastSyncedLabel}}" class="notice">上次完成：{{lastSyncedLabel}}</view><button class="secondary-button sync-now" bindtap="onSync" disabled="{{syncing || working}}" loading="{{syncing}}">{{error ? '重试保存' : '立即同步'}}</button></view>

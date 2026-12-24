@@ -12,28 +12,49 @@ function setup(storage = createMemoryStorage()) {
   return { store, editor, app, storage, date: formatDate(new Date()) };
 }
 
-test('编辑器保存真实输入，退出生命周期不会把已保存内容重新变成草稿', () => {
+test('编辑器保存真实输入，保存后清除未保存标记', () => {
   const { store, editor, date } = setup();
   editor.onLoad({ type: 'moment', date });
   editor.onContentInput({ detail: { value: '此刻，开始第一条记录。' } });
+  assert.equal(editor.data.dirty, true);
   editor.onSave();
   editor.onUnload();
   assert.equal(store.listDay(date).moments[0].content, '此刻，开始第一条记录。');
-  assert.equal(store.getDraft(`moment:new:${date}`), null);
+  assert.equal(editor.data.dirty, false);
 });
 
-test('未保存的内容退出后恢复为草稿，不混入正式日记与统计', () => {
+test('未保存的内容退出后不保留，不混入正式日记与统计', () => {
   const { store, editor, app, date } = setup();
   editor.onLoad({ type: 'diary', date });
   editor.onContentInput({ detail: { value: '写到一半，还想再想一想。' } });
-  editor.onHide();
+  assert.equal(editor.data.dirty, true);
   editor.onUnload();
   assert.equal(store.listDay(date).diary, null);
   const reopened = loadPage('pages/editor/editor.js', app);
   reopened.onLoad({ type: 'diary', date });
-  assert.equal(reopened.data.content, '写到一半，还想再想一想。');
-  assert.equal(reopened.data.draftRestored, true);
+  assert.equal(reopened.data.content, '');
+  assert.equal(reopened.data.dirty, false);
   reopened.onUnload();
+});
+
+test('未保存修改会开启离开提示，丢弃后关闭提示并离开', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  let alerts = 0;
+  let cleared = 0;
+  const editor = loadPage('pages/editor/editor.js', { getStore: () => store, globalData: {} }, {
+    enableAlertBeforeUnload() { alerts += 1; },
+    disableAlertBeforeUnload() { cleared += 1; },
+    showModal(options) { options.success({ confirm: true, cancel: false }); }
+  });
+  const date = formatDate(new Date());
+  editor.onLoad({ type: 'diary', date });
+  editor.onContentInput({ detail: { value: '准备丢弃的内容' } });
+  assert.equal(editor.data.dirty, true);
+  assert.ok(alerts >= 1);
+  editor.onDiscard();
+  assert.ok(cleared >= 1);
+  assert.equal(store.listDay(date).diary, null);
+  editor.onUnload();
 });
 
 test('点击写日记时自动打开当天已有日记，保存后仍只有一篇', () => {
