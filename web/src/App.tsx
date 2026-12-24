@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Api, apiBase } from './api';
 import { chars, dateParts, dateTitle, DiaryError, limits, monthGrid, moods, shiftDate, shiftMonth, today, words } from './domain';
-import type { Entry, EntryInput, Kind, LoginRequest, Session } from './domain';
+import type { Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
 import { IndexedRepository } from './repository';
 import type { Account, Item } from './repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
@@ -11,6 +11,7 @@ import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
 const api = new Api();
 type View = 'journal' | 'calendar' | 'search' | 'settings';
 type EditorTarget = { type: 'diary' } | { type: 'moment'; id: string; key: string };
+type ConfirmDialog = { title: string; text: string; action: () => Promise<void>; confirmLabel?: string; cancelLabel?: string; onCancel?: () => void };
 type WorkspaceContext = { userId: string; store: DiaryStore; offline: boolean };
 const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请重试。';
 const newMomentId = () => `moment-${crypto.randomUUID()}`;
@@ -28,6 +29,93 @@ function Icon({ name }: { name: string }) {
     sync: <><path d="M20 10a8 8 0 0 0-14-5L3 8m0-5v5h5m-4 6a8 8 0 0 0 14 5l3-3m0 5v-5h-5" /></>,
   };
   return <svg className="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.book}</svg>;
+}
+
+async function copyToClipboard(value: string) {
+  if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(value); return; }
+  const area = document.createElement('textarea');
+  area.value = value; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+  document.body.appendChild(area); area.select();
+  try { if (!document.execCommand('copy')) throw new Error('copy failed'); }
+  finally { area.remove(); }
+}
+
+function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (options: ConfirmDialog) => void; notify: (message: string) => void }) {
+  const [configured, setConfigured] = useState(false);
+  const [url, setUrl] = useState('');
+  const [connections, setConnections] = useState<McpConnection[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState(false);
+  const [name, setName] = useState('');
+  const [pending, setPending] = useState<{ id: string; token: string; url: string } | null>(null);
+  const [error, setError] = useState('');
+  const inputId = useId();
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const result = await api.listMcpConnections();
+        if (!active) return;
+        setConfigured(result.configured); setUrl(result.url); setConnections(result.connections); setError('');
+      } catch (failure) { if (active) setError(messageOf(failure)); }
+      finally { if (active) setLoading(false); }
+    })();
+    return () => { active = false; };
+  }, []);
+  async function copy(value: string, message: string) {
+    try { await copyToClipboard(value); notify(message); }
+    catch { setError('复制没有完成，请重试或手动选择复制。'); }
+  }
+  function requestCreate() {
+    const value = name.trim();
+    if (!value || working || loading || !configured) return;
+    openConfirm({ title: '创建智能体连接？', text: '持有连接配置的智能体可只读查询你存入云端的全部日记和 Moments，不能修改或删除。密钥只展示一次，请妥善保管，可随时撤销。', confirmLabel: '创建连接', action: async () => {
+      setWorking(true); setError('');
+      try {
+        const created = await api.createMcpConnection(value);
+        setPending({ id: created.connection.id, token: created.token, url: created.url });
+        setConnections(previous => [created.connection, ...previous.filter(connection => connection.id !== created.connection.id)]);
+        setName('');
+        notify('连接已创建，请复制保存配置。');
+      } catch (failure) { setError(messageOf(failure)); }
+      finally { setWorking(false); }
+    } });
+  }
+  function requestRevoke(connection: McpConnection) {
+    if (working) return;
+    openConfirm({ title: '撤销这个连接？', text: '对应智能体将不能继续读取云端记录。已经由外部智能体获取的内容不会随之删除，你的日记和片段也不会删除。', confirmLabel: '撤销连接', action: async () => {
+      setWorking(true); setError('');
+      try {
+        await api.revokeMcpConnection(connection.id);
+        setConnections(previous => previous.filter(item => item.id !== connection.id));
+        setPending(previous => previous && previous.id === connection.id ? null : previous);
+        notify('连接已撤销。');
+      } catch (failure) { setError(messageOf(failure)); }
+      finally { setWorking(false); }
+    } });
+  }
+  const expiry = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')} 到期`; };
+  const lastUsed = (value: string | null) => { if (!value) return ''; const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : ` · 最近使用 ${date.toLocaleString('zh-CN')}`; };
+  const configText = pending ? JSON.stringify({ mcpServers: { 'wanzi-diary': { url: pending.url, headers: { Authorization: `Bearer ${pending.token}` } } } }, null, 2) : '';
+  return <section className="settings-section mcp-section" aria-labelledby="mcp-heading">
+    <h3 id="mcp-heading">连接智能体 · MCP</h3>
+    <p>用专用只读连接，让习惯的智能体查询你存入云端的日记和 Moments；不能修改或删除。密钥只展示一次，请妥善保管，可随时撤销。</p>
+    {loading && <p className="muted" role="status">正在读取连接信息…</p>}
+    {error && <p className="error" role="alert">{error}</p>}
+    {!loading && !error && !configured && <p className="muted">当前服务器尚未开通 MCP，请联系维护者配置服务地址。</p>}
+    {!loading && configured && <>
+      <div className="mcp-endpoint"><span className="mcp-label">服务地址 · 远程 HTTP</span><code>{url}</code><button type="button" className="secondary" onClick={() => void copy(url, '服务地址已复制')}>复制服务地址</button></div>
+      {pending && <div className="mcp-ready"><strong>连接已创建，请复制保存</strong><p className="muted">密钥仅本次可复制，离开页面后不再提供。配置包含访问密钥，请妥善保管。</p><div className="button-row"><button type="button" className="primary" onClick={() => void copy(configText, '连接配置已复制')}>复制连接配置</button><button type="button" className="secondary" onClick={() => void copy(pending.token, '密钥已复制')}>仅复制密钥</button></div></div>}
+      <form className="mcp-create" onSubmit={event => { event.preventDefault(); requestCreate(); }}>
+        <label className="mcp-label" htmlFor={inputId}>添加一个连接</label>
+        <div className="mcp-create-row"><input id={inputId} value={name} maxLength={64} placeholder="起个名字，例如：我的电脑助手" onChange={event => { setName(event.target.value); setError(''); }} disabled={working} /><button type="submit" className="primary" disabled={working || loading || !name.trim()}>{working ? '创建中…' : '创建连接'}</button></div>
+        <p className="muted mcp-note">密钥默认 90 天到期，最多保留 10 个有效连接。</p>
+      </form>
+      <div className="mcp-list-heading"><strong>有效连接</strong><span>{connections.length} / 10</span></div>
+      {connections.length ? connections.map(connection => <div className="mcp-connection" key={connection.id}><div><div className="mcp-connection-name">{connection.name}</div><div className="mcp-connection-meta">{expiry(connection.expiresAt)}{lastUsed(connection.lastUsedAt)}</div></div><button type="button" className="text-button danger" disabled={working} onClick={() => requestRevoke(connection)}>撤销</button></div>) : <p className="muted">还没有有效连接。创建后，把配置添加到你自己的智能体。</p>}
+      <p className="muted mcp-note">智能体需支持远程 MCP 与 Bearer 密钥或自定义请求头。不同客户端的配置格式可能不同，可分别复制地址和密钥。</p>
+    </>}
+  </section>;
 }
 
 function BrandMark() {
@@ -151,7 +239,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [confirm, setConfirm] = useState<{ title: string; text: string; action: () => Promise<void>; confirmLabel?: string; cancelLabel?: string; onCancel?: () => void } | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmDialog | null>(null);
   const [authNeeded, setAuthNeeded] = useState(false);
   const [syncIssue, setSyncIssue] = useState('');
   const editing = useRef(false);
@@ -273,6 +361,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       {view === 'calendar' && <Calendar entries={entries} select={select} />}
       {view === 'search' && <Search state={state} select={async (entry) => { await synchronize(); select(entry.date); setEditorTarget(entry.type === 'moment' ? { type: 'moment', id: entry.id, key: entry.id } : { type: 'diary' }); }} />}
       {view === 'settings' && <div className="settings-content"><section className="settings-intro"><BrandMark /><div><h2>我的空间</h2><p>微信已连接 · 个人记录仅自己可见</p></div></section><section className="settings-section"><h3>本机留一份，云端同步一份</h3><p>正式记录同步到自有服务器的 PostgreSQL 数据库；小程序中「仅本地保存」的记录，需要在手机主动开启同步后才能取回。</p><dl className="storage-facts"><div><dt>日记</dt><dd>{entries.filter(entry => entry.type === 'diary').length} 篇</dd></div><div><dt>Moments</dt><dd>{entries.filter(entry => entry.type === 'moment').length} 则</dd></div><div><dt>写下的字</dt><dd>{entries.reduce((total, entry) => total + words(entry.content), 0).toLocaleString()}</dd></div></dl><p className="muted">{syncLabel} · {state.lastSyncedAt ? `上次同步 ${new Date(state.lastSyncedAt).toLocaleString('zh-CN')}` : '尚无成功同步记录'}</p><button className="secondary" onClick={() => void synchronize()} disabled={sync.running}><Icon name="sync" />立即同步</button></section>
+        <McpPanel api={api} openConfirm={options => setConfirm(options)} notify={message => setNotice(message)} />
         {conflicts.length > 0 && <section className="settings-section"><h3>先核对，再保留</h3><p>两台设备都有修改。两份文字都在这里，你来决定。</p>{conflicts.map(([id, item]) => <Conflict key={id} id={id} item={item} resolve={choice => run(async () => { await store.resolve(id, choice, item.conflict!.revision); await afterSave(); })} />)}</section>}
         <section className="settings-section"><h3>备份，留在自己手里</h3><p>备份包含此账号当前的正式记录和待核对版本，文件是明文，请妥善保管。恢复只添加缺少的正式记录，会同步到当前账号；不覆盖已有记录。</p><div className="button-row"><button className="secondary" onClick={() => void run(async () => {
           const text = await store.exportBackup(); const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));

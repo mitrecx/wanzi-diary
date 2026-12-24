@@ -27,3 +27,32 @@ it('重新扫码时换成另一微信账号，领取结果不能改变原页面�
   expect(api.userId).toBe('11111111-1111-4111-8111-111111111111');
   expect(api.csrfToken).toBe('alice-csrf');
 });
+it('MCP 连接管理使用同源接口、携带 CSRF 并拒绝非法连接标识', async () => {
+  const identifier = '11111111-1111-4111-8111-111111111111';
+  const fetch = vi.fn(async (url, options) => {
+    if (options.method === 'DELETE') return new Response(null, { status: 204 });
+    if (options.method === 'POST') return new Response(JSON.stringify({ connection: { id: identifier, name: '我的助手', createdAt: '2026-12-24T00:00:00.000Z', expiresAt: '2099-01-01T00:00:00.000Z', lastUsedAt: null }, token: 'wzmcp_test', url: 'https://diary.test/wanzi-api/mcp/' }), { status: 201 });
+    return new Response(JSON.stringify({ configured: true, url: 'https://diary.test/wanzi-api/mcp/', connections: [] }), { status: 200 });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const api = new Api(); api.csrfToken = 'csrf-private'; api.userId = 'alice';
+  const listing = await api.listMcpConnections();
+  expect(listing.configured).toBe(true);
+  const created = await api.createMcpConnection('我的助手');
+  expect(created.token).toBe('wzmcp_test');
+  await api.revokeMcpConnection(identifier);
+  expect(fetch.mock.calls[0][0]).toBe('/wanzi-api/v1/mcp/connections');
+  expect(fetch.mock.calls[1][0]).toBe('/wanzi-api/v1/mcp/connections');
+  expect(fetch.mock.calls[1][1].method).toBe('POST');
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ name: '我的助手' });
+  expect(fetch.mock.calls[2][0]).toBe(`/wanzi-api/v1/mcp/connections/${identifier}`);
+  expect(fetch.mock.calls[2][1].method).toBe('DELETE');
+  for (const [, options] of fetch.mock.calls) {
+    expect(options.headers['X-Wanzi-CSRF']).toBe('csrf-private');
+    expect(options.headers['X-Wanzi-User']).toBe('alice');
+    expect(options.credentials).toBe('same-origin');
+  }
+  const count = fetch.mock.calls.length;
+  await expect(api.revokeMcpConnection('../auth/session')).rejects.toMatchObject({ code: 'INVALID_CONNECTION' });
+  expect(fetch.mock.calls.length).toBe(count);
+});

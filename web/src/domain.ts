@@ -6,6 +6,9 @@ export interface Remote { id: string; revision: number; sequence: number; delete
 export interface Mutation { mutationId: string; entryId: string; baseRevision: number; deleted: boolean; entry: (EntryInput & { createdAt: string }) | null }
 export interface Session { userId: string; csrfToken: string; expiresAt: string }
 export interface LoginRequest { id: string; state: string; expiresAt: string; scanUrl: string }
+export interface McpConnection { id: string; name: string; createdAt: string; expiresAt: string; lastUsedAt: string | null; revokedAt?: string | null }
+export interface McpConnections { configured: boolean; url: string; connections: McpConnection[] }
+export interface McpCreated { connection: McpConnection; token: string; url: string }
 export interface PullPage { entries: Remote[]; cursor: number; hasMore: boolean }
 export const limits = { diary: 10000, moment: 1000 };
 export const moods: { value: Mood; label: string; symbol: string }[] = [
