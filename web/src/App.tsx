@@ -463,7 +463,7 @@ function Editor({ store, id, type, date, item, autoLocation = false, setEditing,
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [showLocationFields, setShowLocationFields] = useState(() => type === 'diary' && date === today() && autoLocation && Boolean(item?.current?.place || item?.current?.weather));
+  const [showLocationFields, setShowLocationFields] = useState(() => type === 'diary' && Boolean(item?.current?.place || item?.current?.weather));
   const versionRef = useRef(version);
   const composing = useRef(false);
   const inputRef = useRef(input);

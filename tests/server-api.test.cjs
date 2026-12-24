@@ -60,10 +60,12 @@ test('请求只上传正式记录字段，版本冲突保留服务端返回的�
     options.success({ statusCode: 409, data: { error: { code: 'CONFLICT', message: '有新版本' }, current: remote } });
   } };
   const api = createServerApi({ platform, storage: createMemoryStorage(), baseUrl: 'https://example.com/v1' });
-  await assert.rejects(api.push({ mutationId: 'operation-123', entryId: remote.id, baseRevision: 1, deleted: false, entry: { id: remote.id, revision: 9, updatedAt: 'local-time', type: 'diary', date: '2026-12-23', content: '私密文字', title: '', mood: '', createdAt: '2026-12-23T00:00:00.000Z' } }), error => error.code === 'CONFLICT' && error.current.revision === 2);
+  await assert.rejects(api.push({ mutationId: 'operation-123', entryId: remote.id, baseRevision: 1, deleted: false, entry: { id: remote.id, revision: 9, updatedAt: 'local-time', type: 'diary', date: '2026-12-23', content: '私密文字', title: '', mood: '', place: '上海市 黄浦区', weather: '晴 20°C', createdAt: '2026-12-23T00:00:00.000Z' } }), error => error.code === 'CONFLICT' && error.current.revision === 2);
   assert.equal(received.entry.id, undefined);
   assert.equal(received.entry.revision, undefined);
   assert.equal(received.entry.content, '私密文字');
+  assert.equal(received.entry.place, '上海市 黄浦区');
+  assert.equal(received.entry.weather, '晴 20°C');
 });
 
 test('正式客户端拒绝明文 HTTP；开发工具本机联调可使用回环地址', () => {

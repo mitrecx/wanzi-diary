@@ -23,7 +23,7 @@ Page({
       const weather = original.weather || '';
       const isTodayDiary = type === 'diary' && date === formatDate(new Date());
       const autoLocation = isTodayDiary && isLocationWeatherEnabled();
-      const showLocation = autoLocation && Boolean(place || weather);
+      const showLocation = type === 'diary' && Boolean(place || weather);
       this._snapshot = JSON.stringify({ content: original.content, mood: original.mood, place: place.trim(), weather: weather.trim() });
       this.setData({ type, date, dateLabel: dateParts(date).label, id: original.id, revision: original.revision, content: original.content, mood: original.mood, place, weather, showLocation, autoLocation, placeholder: type === 'diary' ? '今天发生了什么？\n从一件记得的小事开始写吧。' : '不必组织语言，\n记下此时此刻的想法。', wordCount: countWords(original.content), characterCount: Array.from(original.content).length, limit: LIMITS[type], canSave: Boolean(original.content.trim()), dirty: false, viewportHeight: this._baseHeight, ready: true });
       wx.setNavigationBarTitle({ title: type === 'diary' ? '这一日，写给自己' : '记下这一刻' });

@@ -69,8 +69,8 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
   function push(operation) {
     let entry = null;
     if (operation.entry) {
-      const { type, date, title, content, mood, createdAt } = operation.entry;
-      entry = { type, date, title, content, mood, createdAt };
+      const { type, date, title, content, mood, place, weather, createdAt } = operation.entry;
+      entry = { type, date, title, content, mood, place: place || '', weather: weather || '', createdAt };
     }
     return request('/sync/push', 'POST', { mutationId: operation.mutationId, entryId: operation.entryId, baseRevision: operation.baseRevision, deleted: operation.deleted, entry });
   }
