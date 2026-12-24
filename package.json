@@ -1,6 +1,6 @@
 {
   "name": "wanzi-diary",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "private": true,
   "description": "一万字日记：默认云端保存、Web 写作端与 MCP 只读连接",
   "workspaces": ["web"],
