@@ -17,6 +17,7 @@
     "preview:web": "npm run preview --workspace web",
     "package:web": "npm run build:web && bash scripts/package-web.sh",
     "test:cloud-live": "node scripts/test-cloud-live.cjs",
+    "test:web-login-live": "node --env-file=deploy/.env scripts/test-web-login-live.cjs",
     "upload:miniprogram": "node scripts/upload-miniprogram.cjs",
     "package:server": "bash scripts/package-server.sh",
     "test:backup": "bash scripts/verify-cloud-backup.sh",

@@ -15,7 +15,3 @@ __pycache__/
 !.env.example
 web/dist/
 *.tsbuildinfo
-
-# 本机部署与真实环境联调脚本（含个人域名/服务器信息，不进入开源仓库）
-scripts/deploy-josie-release.sh
-scripts/test-web-login-live.cjs
