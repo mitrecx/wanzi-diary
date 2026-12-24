@@ -3,6 +3,10 @@
 .editor-topline text:last-child { font-size: 10px; letter-spacing: 1px; color: #899279; }
 .title-input { height: 54px; min-height: 54px; font-size: 21px; line-height: 1.5; font-family: "Songti SC", "STSong", "SimSun", serif; font-weight: 600; width: 100%; margin-bottom: 6px; flex-shrink: 0; }
 .title-placeholder { color: #A5A899; font-weight: 400; font-size: 19px; }
+.place-row { display: flex; gap: 6px; margin: 0 0 8px; flex-shrink: 0; }
+.place-input { flex: 1; min-width: 0; height: 36px; min-height: 36px; padding: 0 10px; font-size: 12px; background: #FFFCF6; border: 1px solid #DDDFD3; border-radius: 8px; }
+.place-status { flex-shrink: 0; margin: 0 0 6px; color: #7D847B; font-size: 11px; }
+.compact-editor .place-row, .compact-editor .place-status { display: none; }
 .mood-row { margin: 4px 0 16px; flex-shrink: 0; }
 .mood-caption { display: block; font-size: 10px; color: #92978A; margin-bottom: 7px; }
 .mood-options { display: flex; gap: 5px; }

@@ -2,7 +2,7 @@
   <view class="section-heading diary-heading"><view class="section-title">日记</view></view>
   <view wx:if="{{diary}}" class="paper diary-card" bindtap="onOpenEntry" data-id="{{diary.id}}" role="button" aria-label="打开这天的日记">
     <view class="entry-head"><text>{{diary.wordLabel}} 字</text></view>
-    <view wx:if="{{diary.title}}" class="entry-title serif">{{diary.title}}</view>
+    <view wx:if="{{diary.place || diary.weather}}" class="place-weather">{{diary.place}}{{diary.place && diary.weather ? ' · ' : ''}}{{diary.weather}}</view>
     <text class="entry-body">{{diary.content}}</text>
     <view class="entry-foot"><text wx:if="{{diary.moodLabel}}" class="mood-tag">{{diary.moodLabel}}</text><text class="edit-action">编辑 ↗</text></view>
   </view>

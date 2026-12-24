@@ -62,7 +62,6 @@ async function run() {
 
     await (await page.$('.write-diary')).tap();
     page = await waitPage(miniProgram, 'pages/editor/editor');
-    await inputAndWait(page, '.title-input', '一页小小的生活记录');
     const diaryContent = `${marker}今天值得记住的事情。\n` + '日常的小事也值得记录。'.repeat(180);
     await inputAndWait(page, '.content-input', diaryContent);
     await captureScreenshot(miniProgram, 'native-editor-long-diary.png');
@@ -79,11 +78,11 @@ async function run() {
     await (await page.$('.diary-card')).tap();
     page = await waitPage(miniProgram, 'pages/editor/editor');
     assert.equal(await page.data('revision'), 1);
-    await inputAndWait(page, '.title-input', '修改后的日记标题');
+    await inputAndWait(page, '.content-input', `${diaryContent}继续补充`);
     await (await page.$('.save-entry')).tap();
     page = await waitPage(miniProgram, 'pages/home/home');
     assert.equal((await page.data('diary')).revision, 2);
-    assert.equal((await page.data('diary')).title, '修改后的日记标题');
+    assert.equal((await page.data('diary')).content, `${diaryContent}继续补充`);
     passed('已有日记继续编辑，同一天保持一篇');
 
     await (await page.$('.write-moment')).tap();
@@ -119,11 +118,11 @@ async function run() {
     passed('取消删除保留记录；确认删除单条 Moment 不影响其他记录');
 
     await miniProgram.evaluate(() => getApp().onLaunch());
-    assert.equal((await miniProgram.evaluate(selectedDate => getApp().getStore().listDay(selectedDate), date)).diary.title, '修改后的日记标题');
+    assert.equal((await miniProgram.evaluate(selectedDate => getApp().getStore().listDay(selectedDate), date)).diary.content, `${diaryContent}继续补充`);
     await miniProgram.reLaunch('/pages/home/home');
     page = await waitPage(miniProgram, 'pages/home/home');
     await selectDate(page, date);
-    assert.equal((await page.data('diary')).title, '修改后的日记标题');
+    assert.equal((await page.data('diary')).content, `${diaryContent}继续补充`);
     assert.equal((await page.data('moments')).length, 2);
     passed('重新初始化 App 后，从真实微信本地存储读回记录');
 
@@ -137,7 +136,7 @@ async function run() {
     const cell = (await page.data('grid')).find(item => item.date === date);
     assert.equal(cell.hasDiary, true);
     assert.equal(cell.momentCount, 2);
-    assert.equal((await page.data('diary')).title, '修改后的日记标题');
+    assert.equal((await page.data('diary')).content, `${diaryContent}继续补充`);
     await captureScreenshot(miniProgram, 'native-calendar.png');
     passed('日历可回看日期，日记与片段标记及正文一致');
 

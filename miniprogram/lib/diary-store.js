@@ -39,7 +39,13 @@ function normalizeInput(input, allowEmpty = false) {
   if (Array.from(title).length > 40) fail('TITLE_TOO_LONG', '标题最多 40 字。');
   const mood = input.mood || '';
   if (!MOODS.includes(mood)) fail('INVALID_MOOD', '请选择一种已有的心情。');
-  return { type: input.type, date: input.date, title: input.type === 'diary' ? title : '', content, mood };
+  const rawPlace = input.place === undefined ? '' : input.place;
+  const rawWeather = input.weather === undefined ? '' : input.weather;
+  if (typeof rawPlace !== 'string' || typeof rawWeather !== 'string') fail('INVALID_LOCATION', '地点或天气格式不正确。');
+  const place = rawPlace.trim();
+  const weather = rawWeather.trim();
+  if (Array.from(place).length > 80 || Array.from(weather).length > 60) fail('LOCATION_TOO_LONG', '地点最多 80 字，天气最多 60 字。');
+  return { type: input.type, date: input.date, title: input.type === 'diary' ? title : '', content, mood, place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '' };
 }
 
 function validateRecord(record) {

@@ -90,14 +90,99 @@ test('较高的键盘弹出时，编辑区不能大于实际剩余窗口，收�
     onKeyboardHeightChange(handler) { keyboardHandler = handler; }
   });
   editor.onLoad({ type: 'diary', date: formatDate(new Date()) });
-  editor.onTitleInput({ detail: { value: '正在编辑的标题' } });
+  editor.onPlaceInput({ detail: { value: '上海市 黄浦区' } });
   keyboardHandler({ height: 340 });
   assert.equal(editor.data.viewportHeight, 160);
-  assert.equal(editor.data.title, '正在编辑的标题');
+  assert.equal(editor.data.place, '上海市 黄浦区');
   keyboardHandler({ height: 650 });
   assert.equal(editor.data.viewportHeight, 0);
   keyboardHandler({ height: 0 });
   assert.equal(editor.data.viewportHeight, 500);
   assert.equal(editor.data.keyboardOpen, false);
   editor.onUnload();
+});
+
+test('未开启位置共享时不显示地点天气字段，今天的日记成功获取地点后可手动修改并保存', async () => {
+  const store = createDiaryStore(createMemoryStorage());
+  const app = { getStore: () => store, globalData: {}, getServerApi: () => ({ getWeather: async () => ({ place: '上海市 黄浦区', weather: '晴 20°C' }) }) };
+  const date = formatDate(new Date());
+  let located = 0;
+  const off = loadPage('pages/editor/editor.js', app, {
+    getStorageSync() { return ''; },
+    getLocation() { located += 1; }
+  });
+  off.onLoad({ type: 'diary', date });
+  assert.equal(off.data.showLocation, false);
+  assert.equal(off.data.autoLocation, false);
+  assert.equal(located, 0);
+  off.onUnload();
+
+  const editor = loadPage('pages/editor/editor.js', app, {
+    getStorageSync(key) { return key === 'wanzi:v1:location-weather' ? true : ''; },
+    getLocation(options) { located += 1; options.success({ latitude: 31.23, longitude: 121.47 }); }
+  });
+  editor.onLoad({ type: 'diary', date });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(located, 1);
+  assert.equal(editor.data.showLocation, true);
+  assert.equal(editor.data.place, '上海市 黄浦区');
+  editor.onContentInput({ detail: { value: '带地点天气的日记' } });
+  editor.onPlaceInput({ detail: { value: '上海市 浦东新区' } });
+  editor.onWeatherInput({ detail: { value: '晴 20°C' } });
+  editor.onSave();
+  const saved = store.listDay(date).diary;
+  assert.equal(saved.place, '上海市 浦东新区');
+  assert.equal(saved.weather, '晴 20°C');
+  editor.onUnload();
+  const moment = loadPage('pages/editor/editor.js', { getStore: () => store, globalData: {} });
+  moment.onLoad({ type: 'moment', date });
+  assert.equal(moment.data.showLocation, false);
+  moment.onUnload();
+});
+
+test('补记过去日期不显示地点天气也不请求定位', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  let located = 0;
+  const editor = loadPage('pages/editor/editor.js', { getStore: () => store, globalData: {} }, {
+    getStorageSync() { return true; },
+    getLocation() { located += 1; }
+  });
+  const past = formatDate(new Date(Date.now() - 86400000));
+  editor.onLoad({ type: 'diary', date: past });
+  assert.equal(editor.data.showLocation, false);
+  assert.equal(editor.data.autoLocation, false);
+  assert.equal(located, 0);
+  editor.onUnload();
+});
+
+test('开启设置后今天的日记自动获取地点天气，失败时保持为空', async () => {
+  const store = createDiaryStore(createMemoryStorage());
+  const app = { getStore: () => store, globalData: {}, getServerApi: () => ({ getWeather: async () => ({ place: '上海市 黄浦区', weather: '晴 20°C' }) }) };
+  let located = 0;
+  const editor = loadPage('pages/editor/editor.js', app, {
+    getStorageSync(key) { return key === 'wanzi:v1:location-weather' ? true : ''; },
+    getLocation(options) { located += 1; options.success({ latitude: 31.23, longitude: 121.47 }); }
+  });
+  const date = formatDate(new Date());
+  editor.onLoad({ type: 'diary', date });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(located, 1);
+  assert.equal(editor.data.place, '上海市 黄浦区');
+  assert.equal(editor.data.weather, '晴 20°C');
+  assert.equal(editor.data.showLocation, true);
+  assert.equal(editor.data.dirty, true);
+  editor.onUnload();
+
+  let failedLocation = 0;
+  const failed = loadPage('pages/editor/editor.js', app, {
+    getStorageSync(key) { return key === 'wanzi:v1:location-weather' ? true : ''; },
+    getLocation(options) { failedLocation += 1; options.fail({ errMsg: 'getLocation:fail auth deny' }); }
+  });
+  failed.onLoad({ type: 'diary', date });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(failedLocation, 1);
+  assert.equal(failed.data.place, '');
+  assert.equal(failed.data.weather, '');
+  assert.equal(failed.data.showLocation, false);
+  failed.onUnload();
 });

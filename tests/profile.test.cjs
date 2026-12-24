@@ -90,3 +90,39 @@ test('我的页面支持数据存储、MCP 连接与其他 Tab 切换', () => {
   page.onTab({ currentTarget: { dataset: { tab: 'unknown' } } });
   assert.equal(page.data.tab, 'more');
 });
+
+test('自动记录位置与天气默认关闭，只有主动开启才请求定位并保存设置', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  let stored;
+  let located = 0;
+  const page = loadPage('pages/profile/profile.js', { getStore: () => store, getSync: () => ({ status: () => ({ mode: 'cloud', pending: 0, conflicts: 0, syncing: false, error: '', lastSyncedAt: '' }) }) }, {
+    getStorageSync(key) { return stored && stored.key === key ? stored.value : ''; },
+    setStorageSync(key, value) { stored = { key, value }; },
+    removeStorageSync() { stored = undefined; },
+    getLocation(options) { located += 1; options.success({ latitude: 31.23, longitude: 121.47 }); },
+    showToast() {}
+  });
+  page.onShow();
+  assert.equal(page.data.locationWeatherEnabled, false);
+  assert.equal(located, 0);
+  page.onToggleLocationWeather({ detail: { value: true } });
+  assert.equal(located, 1);
+  assert.equal(page.data.locationWeatherEnabled, true);
+  assert.deepEqual(stored, { key: 'wanzi:v1:location-weather', value: true });
+  page.onToggleLocationWeather({ detail: { value: false } });
+  assert.equal(page.data.locationWeatherEnabled, false);
+  assert.equal(stored, undefined);
+});
+
+test('定位权限被拒绝时不开启自动记录', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  const page = loadPage('pages/profile/profile.js', { getStore: () => store, getSync: () => ({ status: () => ({ mode: 'cloud', pending: 0, conflicts: 0, syncing: false, error: '', lastSyncedAt: '' }) }) }, {
+    getStorageSync() { return ''; },
+    setStorageSync() { assert.fail('不应保存开启状态'); },
+    getLocation(options) { options.fail({ errMsg: 'getLocation:fail auth deny' }); }
+  });
+  page.onShow();
+  page.onToggleLocationWeather({ detail: { value: true } });
+  assert.equal(page.data.locationWeatherEnabled, false);
+  assert.match(page.data.error, /定位权限/);
+});

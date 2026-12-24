@@ -130,3 +130,23 @@ test('MCP 连接管理先登录，创建和撤销只提交连接字段', async (
   await assert.rejects(api.revokeMcpConnection('../auth/session'), { code: 'INVALID_CONNECTION' });
   assert.equal(calls.length, count);
 });
+
+test('天气接口使用登录会话并校验坐标', async () => {
+  const calls = [];
+  const platform = {
+    login(options) { options.success({ code: 'weather-code' }); },
+    request(options) {
+      calls.push(options);
+      options.success({ statusCode: 200, data: options.url.endsWith('/auth/wechat') ? { userId: 'owner-one', token: 'application-session', expiresAt: '2099-01-01T00:00:00.000Z' } : { place: '上海市 黄浦区', weather: '晴 20°C' } });
+    }
+  };
+  const api = createServerApi({ platform, storage: createMemoryStorage(), baseUrl: 'https://example.com/v1' });
+  const result = await api.getWeather(31.2314, 121.4737);
+  assert.equal(result.weather, '晴 20°C');
+  assert.equal(calls[1].url, 'https://example.com/v1/weather?lat=31.2314&lon=121.4737');
+  assert.equal(calls[1].method, 'GET');
+  assert.equal(calls[1].header.Authorization, 'Bearer application-session');
+  const count = calls.length;
+  await assert.rejects(api.getWeather(NaN, 0), { code: 'INVALID_LOCATION' });
+  assert.equal(calls.length, count);
+});
