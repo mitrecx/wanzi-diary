@@ -65,7 +65,7 @@ function createDiaryStore(storage, options = {}) {
     try {
       return storage.get(key);
     } catch (error) {
-      fail('STORAGE_READ', '暂时无法读取本机记录，请重新打开后重试。');
+      fail('STORAGE_READ', '暂时无法读取记录，请重新打开后重试。');
     }
   }
 
@@ -74,7 +74,7 @@ function createDiaryStore(storage, options = {}) {
       storage.set(key, copy(value));
     } catch (error) {
       const message = String(error.errMsg || error.message || error);
-      fail(/limit|exceed|quota|full/i.test(message) ? 'STORAGE_FULL' : 'STORAGE_WRITE', '本机保存失败，内容仍在编辑框中。请先备份并检查存储空间，再重试。');
+      fail(/limit|exceed|quota|full/i.test(message) ? 'STORAGE_FULL' : 'STORAGE_WRITE', '保存失败，内容仍在编辑框中。请先备份并检查存储空间，再重试。');
     }
   }
 
@@ -93,7 +93,7 @@ function createDiaryStore(storage, options = {}) {
     try {
       return validateRecord(stored);
     } catch (error) {
-      fail('CORRUPT_RECORD', '有一条本机记录无法读取，请先导出备份后再处理。');
+      fail('CORRUPT_RECORD', '有一条记录无法读取，请先导出备份后再处理。');
     }
   }
 
@@ -102,7 +102,7 @@ function createDiaryStore(storage, options = {}) {
     try {
       keys = storage.keys();
     } catch (error) {
-      fail('STORAGE_READ', '暂时无法读取本机记录，请重新打开后重试。');
+      fail('STORAGE_READ', '暂时无法读取记录，请重新打开后重试。');
     }
     return keys.filter(key => key.startsWith(RECORD_PREFIX)).map(key => getEntry(key.slice(RECORD_PREFIX.length))).filter(Boolean);
   }

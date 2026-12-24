@@ -10,7 +10,7 @@
 .mood-option text { font-size: 13px; }
 .mood-option.chosen { color: #214F43; background: #E8EDDE; border-color: #99AB8C; }
 .writing-area { flex: 1; min-height: 72px; position: relative; border-radius: 12px; }
-.content-input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 17px 16px; line-height: 1.95; font-size: 16px; color: #233E35; box-sizing: border-box; }
+.content-input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 17px 16px; line-height: 1.95; font-size: 17px; color: #233E35; box-sizing: border-box; }
 .content-placeholder { color: #ADB0A2; line-height: 2; font-size: 15px; }
 .writing-status { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; color: #8B9385; min-height: 34px; }
 .writing-status-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

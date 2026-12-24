@@ -325,7 +325,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     if (!editing.current) { closeEditor(); return; }
     setConfirm({ title: '有未保存的修改', text: '保存后关闭，或丢弃这次修改。', confirmLabel: '保存', cancelLabel: '丢弃', action: async () => { await editorSave.current?.(); }, onCancel: closeEditor });
   }
-  if (!state) return <main className="boot" role="status">正在读取本机日记…{error && <p className="error">{error}</p>}</main>;
+  if (!state) return <main className="boot" role="status">正在读取日记…{error && <p className="error">{error}</p>}</main>;
   const entries = entriesOf(state);
   const todayDate = today();
   const parts = dateParts(date);
@@ -334,7 +334,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const diary = day.find(entry => entry.type === 'diary');
   const moments = day.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
   const conflicts = Object.entries(state.items).filter(([, item]) => item.conflict);
-  async function afterSave() { editing.current = false; await refresh(); setNotice(navigator.onLine ? '已保存到本机，正在同步。' : '已保存到本机，联网后补传。'); void synchronize(); }
+  async function afterSave() { editing.current = false; await refresh(); setNotice(navigator.onLine ? '已保存，正在同步。' : '已保存，联网后自动同步。'); void synchronize(); }
   async function finishEditing(message: string) { setEditorTarget(null); editing.current = false; await refresh(); setNotice(message); setTimeout(() => void synchronize(), 0); }
   async function logout() {
     const latest = await store.repository.read();
@@ -424,7 +424,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       </div>}
     </main>
     {notice && <div className="toast" role="status">{notice}</div>}
-    {editorTarget && (editorTarget.type === 'diary' ? <Modal title={diary ? '编辑日记' : isToday ? '写今天的日记' : '写这天的日记'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 日记</p><Editor key={`diary:${date}`} store={store} id={`diary:${date}`} type="diary" date={date} item={state.items[`diary:${date}`]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('日记已保存在本机。')} remove={diary ? () => setConfirm({ title: '删除这篇日记？', text: '删除会同步到其他设备。当天的 Moments 会继续保留。', action: async () => { await store.remove(diary.id, state.items[diary.id].version); await afterSave(); setEditorTarget(null); } }) : undefined} /></Modal> : <Modal title={editorTarget.id ? '编辑这一刻' : '记下这一刻'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 独立的日记片段</p><Editor key={editorTarget.key} store={store} id={editorTarget.id || editorTarget.key} type="moment" date={date} item={state.items[editorTarget.id]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('Moment 已保存在本机。')} /></Modal>)}
+    {editorTarget && (editorTarget.type === 'diary' ? <Modal title={diary ? '编辑日记' : isToday ? '写今天的日记' : '写这天的日记'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 日记</p><Editor key={`diary:${date}`} store={store} id={`diary:${date}`} type="diary" date={date} item={state.items[`diary:${date}`]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('日记已保存。')} remove={diary ? () => setConfirm({ title: '删除这篇日记？', text: '删除会同步到其他设备。当天的 Moments 会继续保留。', action: async () => { await store.remove(diary.id, state.items[diary.id].version); await afterSave(); setEditorTarget(null); } }) : undefined} /></Modal> : <Modal title={editorTarget.id ? '编辑这一刻' : '记下这一刻'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 独立的日记片段</p><Editor key={editorTarget.key} store={store} id={editorTarget.id || editorTarget.key} type="moment" date={date} item={state.items[editorTarget.id]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('Moment 已保存。')} /></Modal>)}
     {confirm && <Modal title={confirm.title} close={() => setConfirm(null)}><p className="confirm-text">{confirm.text}</p><div className="button-row modal-footer"><button className="secondary" onClick={() => { const cancel = confirm.onCancel; setConfirm(null); cancel?.(); }}>{confirm.cancelLabel || '取消'}</button><button className="primary" onClick={() => { const action = confirm.action; setConfirm(null); void run(action); }}>{confirm.confirmLabel || '确认'}</button></div></Modal>}
     {authNeeded && <Modal title="重新验证微信账号" wide close={() => setAuthNeeded(false)}><p className="modal-caption">请使用原微信账号。不同账号的本机记录始终分开保存。</p><Login notice="" expectedUser={userId} onLogin={async session => { if (session.userId !== userId) { setError('登录账号与此空间不同，原账号文字仍保留。请使用原微信账号重新扫码。'); return; } setAuthNeeded(false); setError(''); void synchronize(); }} /></Modal>}
   </div>;

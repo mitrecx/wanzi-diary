@@ -32,13 +32,13 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
           try { storage.remove(SESSION_KEY); } catch (failure) {}
         }
         const payload = response.data && typeof response.data === 'object' ? response.data : {};
-        const error = new DiaryError(payload.error && payload.error.code || 'SERVER_ERROR', payload.error && payload.error.message || '服务器暂时无法同步，记录仍保存在本机。');
+        const error = new DiaryError(payload.error && payload.error.code || 'SERVER_ERROR', payload.error && payload.error.message || '服务器暂时无法同步，记录仍会保留。');
         if (payload.current) error.current = payload.current;
         reject(error);
       },
       fail(failure) {
         const domainDenied = Boolean(failure && (failure.errno === 600002 || /url not in domain list/i.test(String(failure.errMsg || ''))));
-        reject(new DiaryError(domainDenied ? 'DOMAIN_NOT_ALLOWED' : 'NETWORK', domainDenied ? '微信尚未允许连接云端服务，暂时无法同步。记录仍保存在本机，请联系应用维护者。' : '暂时无法连接同步服务器，记录仍保存在本机，请检查网络后重试。'));
+        reject(new DiaryError(domainDenied ? 'DOMAIN_NOT_ALLOWED' : 'NETWORK', domainDenied ? '微信尚未允许连接云端服务，暂时无法同步。记录仍会保留，请联系应用维护者。' : '暂时无法连接同步服务器，记录仍会保留，请检查网络后重试。'));
       }
     }));
   }
@@ -59,7 +59,7 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
   }
 
   function authenticate() {
-    if (!address) return Promise.reject(new DiaryError('NOT_CONFIGURED', '云端服务尚未配置，记录仍保存在本机缓存。'));
+    if (!address) return Promise.reject(new DiaryError('NOT_CONFIGURED', '云端服务尚未配置，记录仍会保留。'));
     const identity = currentSession();
     if (identity) return Promise.resolve({ userId: identity.userId });
     if (!loginPromise) loginPromise = login().finally(() => { loginPromise = null; });

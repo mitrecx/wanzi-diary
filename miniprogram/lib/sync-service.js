@@ -32,7 +32,7 @@ function createSyncService({ storage, store, api, isEditing = () => false, now =
 
   function read(key) {
     try { return storage.get(key); }
-    catch (failure) { throw new DiaryError('SYNC_STORAGE', '无法读取同步状态，记录仍保存在本机。'); }
+    catch (failure) { throw new DiaryError('SYNC_STORAGE', '无法读取同步状态，记录仍会保留。'); }
   }
 
   function write(key, value) {
@@ -134,7 +134,7 @@ function createSyncService({ storage, store, api, isEditing = () => false, now =
 
   async function run() {
     if (settings().mode !== 'cloud') return;
-    if (api.isConfigured && !api.isConfigured()) throw new DiaryError('NOT_CONFIGURED', '云端服务尚未配置，记录仍保存在本机缓存。');
+    if (api.isConfigured && !api.isConfigured()) throw new DiaryError('NOT_CONFIGURED', '云端服务尚未配置，记录仍会保留。');
     ensureNotEditing();
     await authenticate();
     ensureNotEditing();
@@ -149,7 +149,7 @@ function createSyncService({ storage, store, api, isEditing = () => false, now =
       const page = await api.pull(cursor);
       if (settings().mode !== 'cloud') return;
       ensureNotEditing();
-      if (!page || !Array.isArray(page.entries) || !Number.isSafeInteger(page.cursor) || page.cursor < cursor || typeof page.hasMore !== 'boolean' || (page.hasMore && page.cursor === cursor)) throw new DiaryError('SYNC_RESPONSE', '同步分页无法确认，已保留本机记录，请重试。');
+      if (!page || !Array.isArray(page.entries) || !Number.isSafeInteger(page.cursor) || page.cursor < cursor || typeof page.hasMore !== 'boolean' || (page.hasMore && page.cursor === cursor)) throw new DiaryError('SYNC_RESPONSE', '同步分页无法确认，已保留本地记录，请重试。');
       const changes = page.entries.map(validateRemote);
       if (changes.some(entry => entry.sequence <= cursor || entry.sequence > page.cursor)) throw new DiaryError('SYNC_RESPONSE', '同步记录的顺序不正确，请稍后重试。');
       for (const remote of changes) reconcile(remote);
@@ -178,7 +178,7 @@ function createSyncService({ storage, store, api, isEditing = () => false, now =
   }
 
   async function enable() {
-    if (api.isConfigured && !api.isConfigured()) throw new DiaryError('NOT_CONFIGURED', '云端服务尚未配置，本机保存可正常使用。');
+    if (api.isConfigured && !api.isConfigured()) throw new DiaryError('NOT_CONFIGURED', '云端服务尚未配置，本地保存可正常使用。');
     await authenticate();
     write(SETTINGS_KEY, { ...settings(), mode: 'cloud' });
     return sync();

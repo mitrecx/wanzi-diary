@@ -37,7 +37,7 @@ export class IndexedRepository implements Repository {
           resolve(state);
         } catch (failure) { reject(failure); }
       };
-      request.onerror = () => reject(new DiaryError('STORAGE_READ', '无法读取本机记录，请保留当前页面后重试。'));
+      request.onerror = () => reject(new DiaryError('STORAGE_READ', '无法读取记录，请保留当前页面后重试。'));
     });
   }
   async update<T>(change: (state: Account) => T): Promise<T> {
@@ -59,7 +59,7 @@ export class IndexedRepository implements Repository {
         } catch (error) { failure = error; transaction.abort(); }
       };
       transaction.oncomplete = () => { this.generation = generation; resolve(result); };
-      transaction.onabort = transaction.onerror = () => reject(failure || new DiaryError('STORAGE_WRITE', '本机保存失败，请保留编辑框文字并检查存储空间。'));
+      transaction.onabort = transaction.onerror = () => reject(failure || new DiaryError('STORAGE_WRITE', '保存失败，请保留编辑框文字并检查存储空间。'));
     });
   }
   async clear(): Promise<void> {
@@ -84,7 +84,7 @@ export class IndexedRepository implements Repository {
         store.put(state);
       };
       transaction.oncomplete = () => { this.generation = generation; resolve(); };
-      transaction.onabort = transaction.onerror = () => reject(new DiaryError('STORAGE_WRITE', '无法打开账号的本机空间，请检查存储权限。'));
+      transaction.onabort = transaction.onerror = () => reject(new DiaryError('STORAGE_WRITE', '无法打开账号的本地空间，请检查存储权限。'));
     });
   }
 }

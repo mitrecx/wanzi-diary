@@ -21,7 +21,7 @@ Page({
   onMcp() { wx.navigateTo({ url: '/pages/mcp/mcp' }); },
   onExport() {
     if (this.data.working) return;
-    wx.showModal({ title: '导出本机记录', content: '备份文件包含本机当前全部日记和片段的明文。生成后，请保存到自己的文件传输助手或妥善保管的位置。', confirmText: '生成备份', confirmColor: '#214F43', success: result => {
+    wx.showModal({ title: '导出记录', content: '备份文件包含当前全部日记和片段的明文。生成后，请保存到自己的文件传输助手或妥善保管的位置。', confirmText: '生成备份', confirmColor: '#214F43', success: result => {
       if (!result.confirm) return;
       this.setData({ working: true, error: '' });
       try {

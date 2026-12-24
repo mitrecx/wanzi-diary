@@ -58,7 +58,7 @@ Page({
       this._snapshot = JSON.stringify({ title: this.data.title.trim(), content: this.data.content, mood: this.data.mood });
       this.setData({ id: saved.id, revision: saved.revision, saving: false, dirty: false });
       if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
-      wx.showToast({ title: this.data.cloudMode ? '已保存，待同步' : '已保存到本机', icon: 'success' });
+      wx.showToast({ title: '已保存', icon: 'success' });
       this.goBack();
     } catch (error) { this.setData({ error: error.message, saving: false }); if (wx.hideKeyboard) wx.hideKeyboard(); }
   },

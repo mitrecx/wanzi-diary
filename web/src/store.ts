@@ -154,7 +154,7 @@ export class SyncEngine {
       state = await this.store.repository.read();
       const page = await this.api.pull(state.cursor);
       if (this.isEditing()) return;
-      if (!page || !Array.isArray(page.entries) || !Number.isSafeInteger(page.cursor) || page.cursor < state.cursor || typeof page.hasMore !== 'boolean' || (page.hasMore && page.cursor === state.cursor)) throw new DiaryError('SYNC_RESPONSE', '无法确认云端分页，记录仍保存在本机。');
+      if (!page || !Array.isArray(page.entries) || !Number.isSafeInteger(page.cursor) || page.cursor < state.cursor || typeof page.hasMore !== 'boolean' || (page.hasMore && page.cursor === state.cursor)) throw new DiaryError('SYNC_RESPONSE', '无法确认云端分页，记录仍保留。');
       const changes = page.entries.map(validRemote);
       if (changes.some((remote, index) => remote.sequence <= (index ? changes[index - 1].sequence : state.cursor) || remote.sequence > page.cursor)) throw new DiaryError('SYNC_RESPONSE', '云端顺序异常，同步已暂停。');
       await this.store.repository.update(current => {

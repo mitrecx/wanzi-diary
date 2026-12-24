@@ -29,7 +29,7 @@ export class Api {
   async session(expectedUser = ''): Promise<Session> {
     const session = await this.request<Session>('/web/session');
     if (!session || !/^[a-f0-9-]{36}$/.test(session.userId) || !session.csrfToken || !(Date.parse(session.expiresAt) > Date.now())) throw new DiaryError('INVALID_SESSION', '无法确认登录，请重新扫码。');
-    if (expectedUser && expectedUser !== session.userId) throw new DiaryError('ACCOUNT_CHANGED', '当前微信账号与此页面不同。原账号的文字仍保存在本机，请重新登录原账号。');
+    if (expectedUser && expectedUser !== session.userId) throw new DiaryError('ACCOUNT_CHANGED', '当前微信账号与此页面不同。原账号的文字仍保留，请重新登录原账号。');
     this.csrfToken = session.csrfToken;
     this.userId = session.userId;
     return session;
