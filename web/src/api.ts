@@ -43,6 +43,7 @@ export class Api {
   pull(cursor: number) { return this.request<PullPage>(`/sync/pull?after=${cursor}&limit=50`); }
   push(mutation: Mutation) { return this.request<{ current: Remote }>('/sync/push', 'POST', mutation); }
   search(query: string, type: Kind | 'all') { return this.request<{ entries: Entry[]; hasMore: boolean }>('/search', 'POST', { query, type }); }
+  weather(lat: number, lon: number) { return this.request<{ place: string; weather: string }>(`/weather?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`); }
   listMcpConnections() { return this.request<McpConnections>('/mcp/connections'); }
   createMcpConnection(name: string) { return this.request<McpCreated>('/mcp/connections', 'POST', { name }); }
   revokeMcpConnection(id: string) {

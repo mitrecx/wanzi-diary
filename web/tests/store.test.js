@@ -199,3 +199,25 @@ describe('跨端的纯文字与日期规则', () => {
     expect(monthGrid('2024-02').filter(Boolean)).toHaveLength(29);
   });
 });
+
+describe('日记地点与天气', () => {
+  it('地点天气随日记同步并可恢复，Moments 不保留这些字段', async () => {
+    const server = new Server(); const first = local(); const second = local();
+    const firstEngine = new SyncEngine(first.store, server); const secondEngine = new SyncEngine(second.store, server);
+    await first.store.save({ ...input('带地点天气'), place: '上海市 黄浦区', weather: '晴 20°C' }, 'diary:2026-12-23', 0);
+    await firstEngine.sync(); await secondEngine.sync();
+    const synced = entriesOf(await second.repository.read())[0];
+    expect(synced.place).toBe('上海市 黄浦区');
+    expect(synced.weather).toBe('晴 20°C');
+    const secondState = await second.repository.read();
+    await second.store.save({ ...input('带地点天气修改'), place: '上海市 黄浦区', weather: '晴 20°C' }, 'diary:2026-12-23', secondState.items['diary:2026-12-23'].version);
+    const backup = JSON.parse(await second.store.exportBackup());
+    expect(backup.entries[0].place).toBe('上海市 黄浦区');
+    expect(backup.entries[0].weather).toBe('晴 20°C');
+    await first.store.save({ ...input('带位置的片段', 'moment'), place: '应忽略', weather: '应忽略' }, 'moment-location', 0);
+    const moment = (await first.repository.read()).items['moment-location'].current;
+    expect(moment.place).toBe(''); expect(moment.weather).toBe('');
+    expect(() => normalize({ ...input('超长地点'), place: '字'.repeat(81) })).toThrow('地点最多');
+    expect(() => normalize({ ...input('超长天气'), weather: '字'.repeat(61) })).toThrow('天气最多');
+  });
+});

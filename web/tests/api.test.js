@@ -56,3 +56,15 @@ it('MCP 连接管理使用同源接口、携带 CSRF 并拒绝非法连接标识
   await expect(api.revokeMcpConnection('../auth/session')).rejects.toMatchObject({ code: 'INVALID_CONNECTION' });
   expect(fetch.mock.calls.length).toBe(count);
 });
+
+it('获取天气使用同源接口并携带 CSRF 与账号绑定', async () => {
+  const fetch = vi.fn(async () => new Response(JSON.stringify({ place: '上海市 黄浦区', weather: '晴 20°C' }), { status: 200 }));
+  vi.stubGlobal('fetch', fetch);
+  const api = new Api(); api.csrfToken = 'csrf-private'; api.userId = 'alice';
+  const result = await api.weather(31.2314, 121.4737);
+  expect(result.place).toBe('上海市 黄浦区');
+  const [url, options] = fetch.mock.calls[0];
+  expect(url).toBe('/wanzi-api/v1/weather?lat=31.2314&lon=121.4737');
+  expect(options.headers['X-Wanzi-CSRF']).toBe('csrf-private');
+  expect(options.headers['X-Wanzi-User']).toBe('alice');
+});

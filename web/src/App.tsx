@@ -251,6 +251,9 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const [state, setState] = useState<Account | null>(null);
   const [view, setView] = useState<View>(() => parseRoute(location.pathname).view);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => parseRoute(location.pathname).settingsTab);
+  const [autoLocation, setAutoLocation] = useState(() => { try { return localStorage.getItem('wanzi:auto-location') === '1'; } catch { return false; } });
+  const [locationWorking, setLocationWorking] = useState(false);
+  const [locationError, setLocationError] = useState('');
   const [date, setDate] = useState(today());
   const [focus, setFocus] = useState(false);
   const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
@@ -320,6 +323,25 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     writeRoute('settings', tab);
     document.querySelector<HTMLElement>('.main-pane')?.scrollTo({ top: 0 });
   }
+  function toggleAutoLocation(checked: boolean) {
+    setLocationError('');
+    if (!checked) {
+      try { localStorage.removeItem('wanzi:auto-location'); } catch {}
+      setAutoLocation(false);
+      notifyLocation('已关闭自动记录位置与天气。');
+      return;
+    }
+    if (!navigator.geolocation) { setLocationError('当前浏览器不支持定位。'); return; }
+    setLocationWorking(true);
+    navigator.geolocation.getCurrentPosition(() => {
+      try { localStorage.setItem('wanzi:auto-location', '1'); } catch {}
+      setAutoLocation(true); setLocationWorking(false);
+      notifyLocation('已开启自动记录位置与天气。');
+    }, () => {
+      setLocationError('未获得定位权限，无法开启。'); setLocationWorking(false);
+    }, { timeout: 8000, maximumAge: 300000 });
+  }
+  function notifyLocation(message: string) { setNotice(message); }
   function closeEditor() { setEditorTarget(null); editing.current = false; }
   function requestCloseEditor() {
     if (!editing.current) { closeEditor(); return; }
@@ -375,7 +397,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
         <div className="section-heading diary-heading"><h2 className="section-title">日记</h2></div>
         {diary ? <article className="paper-card diary-card" role="button" tabIndex={0} aria-label="打开这天的日记" onClick={() => void go(() => setEditorTarget({ type: 'diary' }))} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void go(() => setEditorTarget({ type: 'diary' })); } }}>
           <div className="entry-head"><span>{words(diary.content).toLocaleString()} 字</span></div>
-          {diary.title && <div className="entry-title">{diary.title}</div>}
+          {(diary.place || diary.weather) && <div className="diary-place-weather">{[diary.place, diary.weather].filter(Boolean).join(' · ')}</div>}
           <p className="entry-body">{diary.content}</p>
           <div className="entry-foot">{moodLabel(diary.mood) && <span className="mood-tag">{moodLabel(diary.mood)}</span>}<span className="foot-action">编辑 ↗</span></div>
         </article> : <div className="paper-card empty-diary">
@@ -404,6 +426,10 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
         </div>
         {settingsTab === 'storage' && <div className="settings-panel" id="settings-panel-storage" role="tabpanel" aria-labelledby="settings-tab-storage">
           <section className="settings-section"><h3>云端存储</h3><dl className="storage-facts"><div><dt>日记</dt><dd>{entries.filter(entry => entry.type === 'diary').length} 篇</dd></div><div><dt>Moments</dt><dd>{entries.filter(entry => entry.type === 'moment').length} 则</dd></div><div><dt>写下的字</dt><dd>{entries.reduce((total, entry) => total + words(entry.content), 0).toLocaleString()}</dd></div></dl></section>
+          <section className="settings-section"><h3>写作设置</h3>
+            <label className="setting-toggle"><input type="checkbox" checked={autoLocation} disabled={locationWorking} onChange={event => toggleAutoLocation(event.target.checked)} /><span><strong>自动记录位置与天气</strong><small>开启后，写今天的日记时会自动获取地点和天气，可在日记里手动修改。默认关闭。</small></span></label>
+            {locationError && <p className="error" role="alert">{locationError}</p>}
+          </section>
           {conflicts.length > 0 && <section className="settings-section"><h3>先核对，再保留</h3><p>两台设备都有修改。两份文字都在这里，你来决定。</p>{conflicts.map(([id, item]) => <Conflict key={id} id={id} item={item} resolve={choice => run(async () => { await store.resolve(id, choice, item.conflict!.revision); await afterSave(); })} />)}</section>}
           <section className="settings-section"><h3>本地备份</h3><div className="button-row"><button className="secondary" onClick={() => void run(async () => {
             const text = await store.exportBackup(); const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -424,26 +450,49 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       </div>}
     </main>
     {notice && <div className="toast" role="status">{notice}</div>}
-    {editorTarget && (editorTarget.type === 'diary' ? <Modal title={diary ? '编辑日记' : isToday ? '写今天的日记' : '写这天的日记'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 日记</p><Editor key={`diary:${date}`} store={store} id={`diary:${date}`} type="diary" date={date} item={state.items[`diary:${date}`]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('日记已保存。')} remove={diary ? () => setConfirm({ title: '删除这篇日记？', text: '删除会同步到其他设备。当天的 Moments 会继续保留。', action: async () => { await store.remove(diary.id, state.items[diary.id].version); await afterSave(); setEditorTarget(null); } }) : undefined} /></Modal> : <Modal title={editorTarget.id ? '编辑这一刻' : '记下这一刻'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 独立的日记片段</p><Editor key={editorTarget.key} store={store} id={editorTarget.id || editorTarget.key} type="moment" date={date} item={state.items[editorTarget.id]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('Moment 已保存。')} /></Modal>)}
+    {editorTarget && (editorTarget.type === 'diary' ? <Modal title={diary ? '编辑日记' : isToday ? '写今天的日记' : '写这天的日记'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 日记</p><Editor key={`diary:${date}`} store={store} id={`diary:${date}`} type="diary" date={date} autoLocation={autoLocation} item={state.items[`diary:${date}`]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('日记已保存。')} remove={diary ? () => setConfirm({ title: '删除这篇日记？', text: '删除会同步到其他设备。当天的 Moments 会继续保留。', action: async () => { await store.remove(diary.id, state.items[diary.id].version); await afterSave(); setEditorTarget(null); } }) : undefined} /></Modal> : <Modal title={editorTarget.id ? '编辑这一刻' : '记下这一刻'} close={requestCloseEditor}><p className="modal-caption">{dateTitle(date)} · 独立的日记片段</p><Editor key={editorTarget.key} store={store} id={editorTarget.id || editorTarget.key} type="moment" date={date} autoLocation={false} item={state.items[editorTarget.id]} setEditing={value => { editing.current = value; }} registerSave={save => { editorSave.current = save; }} saved={() => finishEditing('Moment 已保存。')} /></Modal>)}
     {confirm && <Modal title={confirm.title} close={() => setConfirm(null)}><p className="confirm-text">{confirm.text}</p><div className="button-row modal-footer"><button className="secondary" onClick={() => { const cancel = confirm.onCancel; setConfirm(null); cancel?.(); }}>{confirm.cancelLabel || '取消'}</button><button className="primary" onClick={() => { const action = confirm.action; setConfirm(null); void run(action); }}>{confirm.confirmLabel || '确认'}</button></div></Modal>}
     {authNeeded && <Modal title="重新验证微信账号" wide close={() => setAuthNeeded(false)}><p className="modal-caption">请使用原微信账号。不同账号的本机记录始终分开保存。</p><Login notice="" expectedUser={userId} onLogin={async session => { if (session.userId !== userId) { setError('登录账号与此空间不同，原账号文字仍保留。请使用原微信账号重新扫码。'); return; } setAuthNeeded(false); setError(''); void synchronize(); }} /></Modal>}
   </div>;
 }
 
-function Editor({ store, id, type, date, item, setEditing, saved, remove, registerSave }: { store: DiaryStore; id: string; type: Kind; date: string; item?: Item; setEditing: (value: boolean) => void; saved: () => Promise<void>; remove?: () => void; registerSave?: (save: (() => Promise<boolean>) | null) => void }) {
+function Editor({ store, id, type, date, item, autoLocation = false, setEditing, saved, remove, registerSave }: { store: DiaryStore; id: string; type: Kind; date: string; item?: Item; autoLocation?: boolean; setEditing: (value: boolean) => void; saved: () => Promise<void>; remove?: () => void; registerSave?: (save: (() => Promise<boolean>) | null) => void }) {
   const entryId = useRef(id).current;
-  const [input, setInput] = useState<EntryInput>(() => item?.current || { type, date, title: '', content: '', mood: '' });
+  const [input, setInput] = useState<EntryInput>(() => item?.current ? { ...item.current, title: '' } : { type, date, title: '', content: '', mood: '', place: '', weather: '' });
   const [version, setVersion] = useState(item?.version ?? 0);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showLocationFields, setShowLocationFields] = useState(() => type === 'diary' && date === today() && autoLocation && Boolean(item?.current?.place || item?.current?.weather));
   const versionRef = useRef(version);
   const composing = useRef(false);
+  const inputRef = useRef(input);
+  inputRef.current = input;
   const labelId = useId();
+  const isTodayDiary = type === 'diary' && date === today();
   useEffect(() => { setEditing(dirty); return () => setEditing(false); }, [dirty]);
   useEffect(() => {
+    if (!autoLocation || !isTodayDiary || item?.current?.place || item?.current?.weather || !navigator.geolocation) return;
+    let active = true;
+    navigator.geolocation.getCurrentPosition(async position => {
+      try {
+        const result = await api.weather(position.coords.latitude, position.coords.longitude);
+        if (!active) return;
+        const previous = inputRef.current;
+        const place = previous.place || result.place || '';
+        const weather = previous.weather || result.weather || '';
+        if (!place && !weather) return;
+        setShowLocationFields(true);
+        if (place !== previous.place || weather !== previous.weather) {
+          setInput({ ...previous, place, weather }); setDirty(true); setEditing(true);
+        }
+      } catch {}
+    }, () => {}, { timeout: 8000, maximumAge: 300000 });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
     if (!dirty && !saving) {
-      const next = item?.current || { type, date, title: '', content: '', mood: '' as const };
+      const next = item?.current ? { ...item.current, title: '' } : { type, date, title: '', content: '', mood: '' as const, place: '', weather: '' as const };
       setInput(next); setVersion(item?.version || 0); versionRef.current = item?.version || 0;
     }
   }, [item?.version, item?.current?.updatedAt]);
@@ -466,11 +515,14 @@ function Editor({ store, id, type, date, item, setEditing, saved, remove, regist
   }
   useEffect(() => { registerSave?.(save); return () => registerSave?.(null); });
   const stale = dirty && version !== (item?.version || 0);
-  const over = chars(input.content) > limits[type] || chars(input.title) > 40;
+  const over = chars(input.content) > limits[type];
   return <form className={`editor editor-${type}`} onSubmit={event => { void save(event); }} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing && !composing.current) { event.preventDefault(); void save(); } }}>
     {item?.conflict && <p className="error" role="alert">另一台设备也有修改，请到「我的」核对版本后继续保存。</p>}
     {stale && <div className="stale-draft"><p>正式记录已在其他页面更新。当前输入仍保留，核对后再保存。</p><details><summary>查看现在的正式记录</summary><p className="preserve-text">{item?.current?.content || '此记录已删除'}</p></details><button className="secondary" type="button" onClick={() => { const currentVersion = item?.version || 0; versionRef.current = currentVersion; setVersion(currentVersion); change({ ...input, content: [input.content, item?.current?.content].filter(Boolean).filter((value, index, values) => values.indexOf(value) === index).join('\n\n') }); }}>将两份文字合并到输入框</button></div>}
-    {type === 'diary' && <input className="title-input" aria-label="日记标题（选填，最多40字）" placeholder="给今天起个标题（选填）" value={input.title} disabled={saving} onChange={event => change({ ...input, title: event.target.value })} autoComplete="off" />}
+    {showLocationFields && <div className="place-weather-row">
+      <input aria-label="地点（选填）" placeholder="地点（选填）" value={input.place} maxLength={80} disabled={saving} onChange={event => change({ ...input, place: event.target.value })} autoComplete="off" />
+      <input aria-label="天气（选填）" placeholder="天气（选填）" value={input.weather} maxLength={60} disabled={saving} onChange={event => change({ ...input, weather: event.target.value })} autoComplete="off" />
+    </div>}
     <div className="mood-row"><span className="mood-caption">此刻心情</span><div className="mood-options">{moods.filter(mood => mood.value !== '').map(mood => <button key={mood.value} type="button" className={`mood-option ${input.mood === mood.value ? 'chosen' : ''}`} disabled={saving} aria-pressed={input.mood === mood.value} onClick={() => change({ ...input, mood: input.mood === mood.value ? '' : mood.value })}><span>{mood.symbol}</span> {mood.label}</button>)}</div></div>
     <label htmlFor={labelId} className="sr-only">{type === 'diary' ? '日记正文' : 'Moment 正文'}</label>
     <textarea id={labelId} className="writing-area" value={input.content} disabled={saving} placeholder={type === 'diary' ? '今天有什么想写给自己？\n\n不必写得完整，从一句话开始。' : '此时此刻，有什么想留下？'} onChange={event => change({ ...input, content: event.target.value })} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} spellCheck={false} />
@@ -498,7 +550,7 @@ function Calendar({ entries }: { entries: Entry[] }) {
       <div className="section-heading calendar-detail-heading"><h2 className="section-title">{dateTitle(selected)}</h2></div>
       {diary ? <article className="paper-card diary-card calendar-detail-card">
         <div className="entry-head"><span>{words(diary.content).toLocaleString()} 字</span></div>
-        {diary.title && <div className="entry-title">{diary.title}</div>}
+        {(diary.place || diary.weather) && <div className="diary-place-weather">{[diary.place, diary.weather].filter(Boolean).join(' · ')}</div>}
         <p className="entry-body">{diary.content}</p>
         {moodLabel(diary.mood) && <div className="entry-foot"><span className="mood-tag">{moodLabel(diary.mood)}</span></div>}
       </article> : <p className="muted calendar-empty">这一天没有日记</p>}
@@ -545,7 +597,7 @@ function Search({ state, select }: { state: Account; select: (entry: Entry) => P
       setWorking(false);
     }
   }
-  return <section className="search-content"><form onSubmit={search} className="search-form"><label className="search-input"><Icon name="search" /><input type="search" aria-label="搜索日记和 Moments" placeholder="搜索标题或正文中的文字" value={query} maxLength={100} onChange={event => setQuery(event.target.value)} /></label><button className="primary" disabled={working || !query.trim()}>{working ? '搜索中…' : '搜索'}</button><label className="search-filter">记录类型<select aria-label="搜索记录类型" value={filter} onChange={event => { setFilter(event.target.value as Kind | 'all'); setResults(null); }}><option value="all">全部记录</option><option value="diary">日记</option><option value="moment">Moments</option></select></label></form>{notice && <p className="notice" role="status">{notice}</p>}{results ? <><p className="search-count" role="status">找到 {results.length} 条记录</p><div className="search-results">{results.map(entry => <button key={entry.id} className="search-result" onClick={() => void select(entry)}><small>{entry.date} · {entry.type === 'diary' ? '日记' : 'Moment'}</small><h3><Highlight text={entry.title || (entry.type === 'diary' ? '没有标题的一天' : '那一刻的想法')} query={searched} /></h3><p><Highlight text={entry.content} query={searched} /></p></button>)}</div>{!results.length && <div className="empty-state"><h2>还没找到这句话</h2><p>试试更短的关键词，或换一种记录类型。</p></div>}</> : null}</section>;
+  return <section className="search-content"><form onSubmit={search} className="search-form"><label className="search-input"><Icon name="search" /><input type="search" aria-label="搜索日记和 Moments" placeholder="搜索正文中的文字" value={query} maxLength={100} onChange={event => setQuery(event.target.value)} /></label><button className="primary" disabled={working || !query.trim()}>{working ? '搜索中…' : '搜索'}</button><label className="search-filter">记录类型<select aria-label="搜索记录类型" value={filter} onChange={event => { setFilter(event.target.value as Kind | 'all'); setResults(null); }}><option value="all">全部记录</option><option value="diary">日记</option><option value="moment">Moments</option></select></label></form>{notice && <p className="notice" role="status">{notice}</p>}{results ? <><p className="search-count" role="status">找到 {results.length} 条记录</p><div className="search-results">{results.map(entry => <button key={entry.id} className="search-result" onClick={() => void select(entry)}><small>{entry.date} · {entry.type === 'diary' ? '日记' : 'Moment'}</small><h3><Highlight text={entry.type === 'diary' ? (entry.title || entry.content.split('\n')[0].slice(0, 30) || '日记') : (entry.title || '那一刻的想法')} query={searched} /></h3><p><Highlight text={entry.content} query={searched} /></p></button>)}</div>{!results.length && <div className="empty-state"><h2>还没找到这句话</h2><p>试试更短的关键词，或换一种记录类型。</p></div>}</> : null}</section>;
 }
 
 function Conflict({ id, item, resolve }: { id: string; item: Item; resolve: (choice: 'local' | 'cloud') => Promise<void> }) {
