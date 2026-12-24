@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel } = require('../miniprogram/lib/calendar');
+const { createDiaryStore } = require('../miniprogram/lib/diary-store');
+const { createMemoryStorage } = require('./helpers/storage.cjs');
+const { loadPage } = require('./helpers/page.cjs');
 
 test('日历以周一开始，正确覆盖闰年二月与跨年空白日期', () => {
   const grid = createMonthGrid('2024-02', '2026-12-23', []);
@@ -26,4 +29,22 @@ test('按用户本地日期格式化，字数不计空白且不会把 emoji 拆�
   assert.equal(countWords(' 你好\n世界🙂 '), 5);
   assert.equal(dateLabel('2026-12-23', '2026-12-23'), '今天');
   assert.equal(dateLabel('2026-12-22', '2026-12-23'), '昨天');
+});
+
+test('日历页的此刻片段按时间逆序展示，与首页一致', () => {
+  const base = new Date();
+  const at = (hours, minutes) => { const value = new Date(base); value.setHours(hours, minutes, 0, 0); return value; };
+  const date = formatDate(at(9, 0));
+  let now = at(9, 0);
+  const store = createDiaryStore(createMemoryStorage(), { now: () => now });
+  store.saveEntry({ type: 'moment', date, content: '早上第一条' });
+  now = at(10, 30);
+  store.saveEntry({ type: 'moment', date, content: '上午第二条' });
+  now = at(21, 15);
+  store.saveEntry({ type: 'moment', date, content: '晚上第三条' });
+  const page = loadPage('pages/calendar/calendar.js', { getStore: () => store, globalData: {} });
+  page.onLoad();
+  page.onShow();
+  assert.equal(page.data.selectedDate, date);
+  assert.deepEqual(page.data.moments.map(entry => entry.content), ['晚上第三条', '上午第二条', '早上第一条']);
 });

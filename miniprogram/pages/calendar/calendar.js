@@ -14,7 +14,8 @@ Page({
       const selectedDate = this.data.selectedDate || today;
       const day = store.listDay(selectedDate);
       const [year, monthNumber] = month.split('-').map(Number);
-      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid: createMonthGrid(month, today, summaries), recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, diary: presentEntry(day.diary), moments: day.moments.map(presentEntry), canNext: month < today.slice(0, 7), error: '' });
+      const moments = day.moments.slice().sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
+      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid: createMonthGrid(month, today, summaries), recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, diary: presentEntry(day.diary), moments: moments.map(presentEntry), canNext: month < today.slice(0, 7), error: '' });
     } catch (error) { this.setData({ error: error.message }); }
   },
   changeMonth(month) { const today = formatDate(new Date()); this.setData({ month, selectedDate: month === today.slice(0, 7) ? today : `${month}-01` }); this.refresh(); },
