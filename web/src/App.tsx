@@ -165,7 +165,7 @@ function PhotoTile({ media, attachment, variant = 'thumb', className = '', onPre
 }
 
 function EntryImages({ media, attachments, onPreview }: { media: MediaStore; attachments: Attachment[]; onPreview: (index: number) => void }) {
-  if (!attachments.length) return null;
+  if (!attachments?.length) return null;
   return <div className="entry-images">{attachments.map((attachment, index) => <PhotoTile key={attachment.id} media={media} attachment={attachment} onPreview={() => onPreview(index)} />)}</div>;
 }
 

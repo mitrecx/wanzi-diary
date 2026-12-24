@@ -98,6 +98,26 @@ describe('异步本机存储与账号边界', () => {
   });
 });
 
+describe('旧版本本地数据升级', () => {
+  it('缺少 attachments 的旧记录读取后补为空列表，不会导致页面渲染异常', async () => {
+    const name = identity();
+    const { repository } = local(name);
+    await repository.activate();
+    const stamp = '2026-12-23T00:00:00.000Z';
+    const legacy = { type: 'diary', date: '2026-12-23', title: '', content: '旧版本地记录', mood: '', place: '', weather: '', id: 'diary:2026-12-23', revision: 1, createdAt: stamp, updatedAt: stamp };
+    await repository.update(state => {
+      state.items['diary:2026-12-23'] = {
+        current: structuredClone(legacy), base: { id: legacy.id, revision: 1, sequence: 1, deleted: false, entry: structuredClone(legacy) },
+        version: 1, mutation: null, conflict: null
+      };
+    });
+    const state = await repository.read();
+    expect(state.items['diary:2026-12-23'].current.attachments).toEqual([]);
+    expect(state.items['diary:2026-12-23'].base.entry.attachments).toEqual([]);
+    expect(entriesOf(state)[0].attachments).toEqual([]);
+  });
+});
+
 describe('真实协议的离线队列与版本核对', () => {
   it('两端正式记录互通，删除日记后保留独立 Moments', async () => {
     const server = new Server(); const first = local(); const second = local();

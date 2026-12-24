@@ -1,9 +1,41 @@
-import type { Entry, Mutation, Remote } from './domain';
+import type { Entry, EntryInput, Mutation, Remote } from './domain';
 import { DiaryError } from './domain';
 
 export interface Item { current: Entry | null; base: Remote | null; version: number; mutation: (Mutation & { snapshot: Entry | null }) | null; conflict: Remote | null }
 export interface Account { scope: string; generation: string; closed: boolean; items: Record<string, Item>; cursor: number; complete: boolean; lastSyncedAt: string }
 export const emptyAccount = (scope: string): Account => ({ scope, generation: crypto.randomUUID(), closed: false, items: {}, cursor: 0, complete: false, lastSyncedAt: '' });
+function normalizeEntryInput<T extends EntryInput>(entry: T): T & { attachments: NonNullable<EntryInput['attachments']> } {
+  return {
+    ...entry,
+    title: entry.title || '',
+    content: entry.content || '',
+    mood: entry.mood || '',
+    place: entry.place || '',
+    weather: entry.weather || '',
+    attachments: Array.isArray(entry.attachments) ? entry.attachments : [],
+  };
+}
+
+function normalizeRemote(remote: Remote | null): Remote | null {
+  if (!remote) return remote;
+  return remote.entry ? { ...remote, entry: normalizeEntryInput(remote.entry) as Entry } : remote;
+}
+
+function normalizeAccountState(state: Account): void {
+  Object.values(state.items).forEach(item => {
+    if (item.current) item.current = normalizeEntryInput(item.current) as Entry;
+    item.base = normalizeRemote(item.base);
+    item.conflict = normalizeRemote(item.conflict);
+    if (item.mutation) {
+      item.mutation = {
+        ...item.mutation,
+        entry: item.mutation.entry ? normalizeEntryInput(item.mutation.entry) : null,
+        snapshot: item.mutation.snapshot ? normalizeEntryInput(item.mutation.snapshot) as Entry : null,
+      };
+    }
+  });
+}
+
 export interface MediaRecord { blob: Blob; uploaded: boolean; mime: string }
 export interface Repository { read(): Promise<Account>; update<T>(change: (state: Account) => T): Promise<T>; clear(): Promise<void>; getMedia?(id: string): Promise<MediaRecord | null>; putMedia?(id: string, record: MediaRecord): Promise<void> }
 
@@ -37,6 +69,7 @@ export class IndexedRepository implements Repository {
           const state = request.result;
           if (!state) { resolve(emptyAccount(this.scope)); return; }
           this.check(state);
+          normalizeAccountState(state);
           this.generation = state.generation;
           resolve(state);
         } catch (failure) { reject(failure); }
@@ -57,6 +90,7 @@ export class IndexedRepository implements Repository {
         try {
           const state = request.result || emptyAccount(this.scope);
           this.check(state);
+          normalizeAccountState(state);
           generation = state.generation;
           result = change(state);
           store.put(state);
@@ -107,6 +141,7 @@ export class IndexedRepository implements Repository {
       let generation: string;
       request.onsuccess = () => {
         const state = !request.result || request.result.closed ? emptyAccount(this.scope) : request.result;
+        normalizeAccountState(state);
         state.generation ||= crypto.randomUUID();
         generation = state.generation;
         store.put(state);
