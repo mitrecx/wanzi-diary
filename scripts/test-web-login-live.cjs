@@ -6,8 +6,9 @@ function configuredWebOrigin() {
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.pathname !== '/' || value.includes('?') || value.includes('#') || /\s/.test(value)) {
     throw new Error('WANZI_DEPLOY_ORIGIN 必须为无凭据、路径和查询参数的 HTTPS 来源。');
   }
-  const hostname = parsed.hostname.endsWith('.') ? parsed.hostname.slice(0, -1) : parsed.hostname;
-  if (['example.com', 'www.example.com'].includes(hostname) || hostname.endsWith('.example') || hostname.endsWith('.invalid')) {
+  const hostname = parsed.hostname.replace(/\.+$/, '');
+  const exampleDomains = ['example.com', 'example.net', 'example.org'];
+  if (exampleDomains.includes(hostname) || exampleDomains.some(domain => hostname.endsWith('.' + domain)) || hostname.endsWith('.example') || hostname.endsWith('.invalid')) {
     throw new Error('请将部署配置示例替换为实际站点。');
   }
   return parsed.origin;
@@ -39,6 +40,7 @@ async function run() {
   const miniProgram = await connectSimulator();
   const storage = createMemoryStorage();
   let browserCookie = '';
+  let webSession = null;
   try {
     const account = await miniProgram.evaluate(() => wx.getAccountInfoSync().miniProgram);
     assert.equal(account.appId, configuredAppId());
@@ -89,9 +91,10 @@ async function run() {
 
     const claim = await fetch(`${config.apiBaseUrl}/web/login/${request.id}/claim`, { method: 'POST', headers: { Origin: webOrigin, Cookie: browserCookie, 'Content-Type': 'application/json' } });
     assert.equal(claim.status, 200);
-    const session = await claim.json();
-    assert.ok(session.userId && session.csrfToken && Date.parse(session.expiresAt) > Date.now());
     browserCookie = cookieHeader(claim);
+    const session = await claim.json();
+    webSession = session;
+    assert.ok(session.userId && session.csrfToken && Date.parse(session.expiresAt) > Date.now());
     const current = await fetch(`${config.apiBaseUrl}/web/session`, { headers: { Cookie: browserCookie } });
     assert.equal(current.status, 200);
     assert.equal((await current.json()).userId, session.userId);
@@ -99,6 +102,7 @@ async function run() {
 
     const logout = await fetch(`${config.apiBaseUrl}/auth/session`, { method: 'DELETE', headers: { Origin: webOrigin, Cookie: browserCookie, 'X-Wanzi-CSRF': session.csrfToken, 'X-Wanzi-User': session.userId } });
     assert.equal(logout.status, 204);
+    webSession = null;
     report.sessionsRevoked += 1;
     const expired = await fetch(`${config.apiBaseUrl}/web/session`, { headers: { Cookie: browserCookie } });
     assert.equal(expired.status, 401);
@@ -109,19 +113,40 @@ async function run() {
     report.error = error.message;
     throw error;
   } finally {
-    const miniSession = storage.get('wanzi:v1:sync:session');
-    if (miniSession) {
-      const revoked = await miniProgram.evaluate(payload => new Promise(resolve => wx.request({
-        url: payload.url, method: 'DELETE', header: { Authorization: `Bearer ${payload.token}` },
-        success(response) { resolve(response.statusCode); }, fail() { resolve(0); }
-      })), { url: `${config.apiBaseUrl}/auth/session`, token: miniSession.token });
-      if (revoked === 204) report.sessionsRevoked += 1;
-      else { report.status = 'failed'; report.cleanupError = '小程序临时会话未撤销'; process.exitCode = 1; }
+    try {
+      if (webSession) {
+        try {
+          const response = await fetch(`${config.apiBaseUrl}/auth/session`, { method: 'DELETE', headers: { Origin: webOrigin, Cookie: browserCookie, 'X-Wanzi-CSRF': webSession.csrfToken, 'X-Wanzi-User': webSession.userId } });
+          if (response.status === 204) report.sessionsRevoked += 1;
+          else throw new Error('Web session revocation failed');
+          webSession = null;
+        } catch (error) {
+          report.status = 'failed';
+          report.cleanupError = report.cleanupError || '网页临时会话未撤销';
+          process.exitCode = 1;
+        }
+      }
+      const miniSession = storage.get('wanzi:v1:sync:session');
+      if (miniSession) {
+        try {
+          const revoked = await miniProgram.evaluate(payload => new Promise(resolve => wx.request({
+            url: payload.url, method: 'DELETE', header: { Authorization: `Bearer ${payload.token}` },
+            success(response) { resolve(response.statusCode); }, fail() { resolve(0); }
+          })), { url: `${config.apiBaseUrl}/auth/session`, token: miniSession.token });
+          if (revoked === 204) report.sessionsRevoked += 1;
+          else throw new Error('Mini program session revocation failed');
+        } catch (error) {
+          report.status = 'failed';
+          report.cleanupError = report.cleanupError || '小程序临时会话未撤销';
+          process.exitCode = 1;
+        }
+      }
+    } finally {
+      report.finishedAt = new Date().toISOString();
+      fs.writeFileSync(path.join(artifacts, `web-login-live-v${report.version}.json`), JSON.stringify(report, null, 2));
+      try { await miniProgram.disconnect(); } catch (error) {}
+      console.log(JSON.stringify(report));
     }
-    report.finishedAt = new Date().toISOString();
-    fs.writeFileSync(path.join(artifacts, `web-login-live-v${report.version}.json`), JSON.stringify(report, null, 2));
-    await miniProgram.disconnect();
-    console.log(JSON.stringify(report));
   }
 }
 
