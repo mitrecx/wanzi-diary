@@ -177,11 +177,23 @@ subprocess.run(["/usr/local/bin/pg_restore", "--list", output], stdout=subproces
 PY
 chmod 600 "$backup_directory/database.dump"
 sha256sum "$backup_directory/database.dump" >"$backup_directory/database.dump.sha256"
+media_archive="$backup_directory/media.tar.gz"
+if test -d /var/lib/wanzi-diary/media; then
+  trap 'rm -f "$media_archive.partial"' EXIT
+  tar --create --gzip --file "$media_archive.partial" --directory /var/lib/wanzi-diary media
+  mv "$media_archive.partial" "$media_archive"
+  tar --list --gzip --file "$media_archive" >/dev/null
+  chmod 600 "$media_archive"
+  sha256sum "$media_archive" >"$media_archive.sha256"
+fi
+install -d -m 755 /var/lib/wanzi-diary
+install -d -m 750 -o wanzi-diary -g wanzi-diary /var/lib/wanzi-diary/media
 
 rollback() {
   status=$?
   if [ "$status" -eq 0 ]; then return; fi
   set +e
+  rm -f "$media_archive.partial"
   cp -a "$backup_directory/server.env" "$environment_file"
   cp -a "$backup_directory/site.conf" "$site_config"
   cp -a "$backup_directory/wanzi-diary.conf" "$api_nginx"
@@ -222,6 +234,7 @@ updates = {
     "WANZI_WEB_ORIGIN": os.environ["WANZI_DEPLOY_ORIGIN"],
     "WANZI_WECHAT_QR_ENV": os.environ["WANZI_DEPLOY_QR_ENV"],
     "WANZI_MCP_URL": os.environ["WANZI_DEPLOY_ORIGIN"] + "/wanzi-api/mcp/",
+    "WANZI_MEDIA_DIR": "/var/lib/wanzi-diary/media",
 }
 lines = path.read_text().splitlines()
 result = []

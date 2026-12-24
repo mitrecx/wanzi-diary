@@ -11,6 +11,7 @@ User=wanzi-diary
 Group=wanzi-diary
 WorkingDirectory=/opt/wanzi-diary/current
 Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=WANZI_MEDIA_DIR=/var/lib/wanzi-diary/media
 EnvironmentFile=/etc/wanzi-diary/server.env
 ExecStartPre=/opt/wanzi-diary/venv/bin/python -m server.migrate
 ExecStart=/opt/wanzi-diary/venv/bin/python -m uvicorn server.main:app --host 127.0.0.1 --port 8640 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
@@ -20,6 +21,7 @@ TimeoutStartSec=60
 TimeoutStopSec=30
 NoNewPrivileges=true
 ProtectSystem=strict
+ReadWritePaths=/var/lib/wanzi-diary/media
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
