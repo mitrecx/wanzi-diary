@@ -103,6 +103,10 @@ wanzi-diary/
 
 页面采用自定义 WXSS，不在 `app.json` 启用 `style: v2` 按钮皮肤。当前验收基础库中，该皮肤的默认按钮宽度会覆盖日历七列和列表整行的定制尺寸；机型套件会同时检查日期排列、列表行宽、控件边界与保存按钮单行显示。
 
+## 服务器联合部署
+
+部署脚本 `scripts/deploy-josie-release.sh` 随仓库分发。先将 `deploy/.env.example` 复制为被 Git 忽略的 `deploy/.env`，填写自己的站点信息，再打包并使用 `--check` 校验；实际发布在已初始化的目标服务器以 root 执行。AppSecret 与数据库密码仍只放在服务器私有环境文件中。参数、配置优先级、备份和回退边界见 [联合部署](docs/联合部署.md)。
+
 ## 图标与发布
 
 PNG 图标已包含在仓库中，正常开发不需要 Python。需要重新生成时，可在安装 Pillow 12.1 的 Python 环境执行 `python3 scripts/build-assets.py`。
