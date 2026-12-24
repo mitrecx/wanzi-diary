@@ -2,9 +2,10 @@ const { createDiaryStore } = require('./lib/diary-store');
 const { createSyncService } = require('./lib/sync-service');
 const { createServerApi } = require('./lib/server-api');
 const config = require('./config');
+const version = require('./version');
 
 App({
-  globalData: { selectedDate: '', version: '0.4.0' },
+  globalData: { selectedDate: '', version },
   onLaunch() {
     const storage = {
       get(key) {

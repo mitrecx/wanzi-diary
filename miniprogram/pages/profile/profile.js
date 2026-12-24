@@ -1,8 +1,9 @@
 const { formatDate } = require('../../lib/calendar');
 const { protectPage } = require('../../lib/presentation');
+const version = require('../../version');
 
 Page({
-  data: { stats: { diaryCount: 0, momentCount: 0, dayCount: 0, wordCount: 0, streakDays: 0 }, wordLabel: '0', capacity: null, working: false, error: '', version: '0.4.0', cloudMode: true, syncLabel: '正在准备连接云端', showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
+  data: { stats: { diaryCount: 0, momentCount: 0, dayCount: 0, wordCount: 0, streakDays: 0 }, wordLabel: '0', capacity: null, working: false, error: '', version, cloudMode: true, syncLabel: '正在准备连接云端', showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
   onShow() { protectPage(); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
   refresh() {
     try {
