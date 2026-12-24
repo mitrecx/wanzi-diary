@@ -5,6 +5,7 @@
     "pages/profile/profile",
     "pages/editor/editor",
     "pages/storage/storage",
+    "pages/mcp/mcp",
     "pages/privacy/privacy",
     "pages/web-login/web-login"
   ],

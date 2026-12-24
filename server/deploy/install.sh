@@ -5,7 +5,7 @@ test "$(id -u)" = 0
 archive="$(readlink -f "${1:?请提供服务端发布压缩包路径}")"
 test -f "$archive"
 app_root=/opt/wanzi-diary
-release_directory="$app_root/releases/0.3.0-$(date -u +%Y%m%dT%H%M%SZ)"
+release_directory="$app_root/releases/0.4.0-$(date -u +%Y%m%dT%H%M%SZ)"
 exec 9>/run/lock/wanzi-diary-deploy.lock
 flock -n 9
 python3 -c 'import sys; assert sys.version_info >= (3, 12), "需要 Python 3.12+"'

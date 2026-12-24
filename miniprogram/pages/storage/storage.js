@@ -1,7 +1,7 @@
 const { protectPage } = require('../../lib/presentation');
 
 Page({
-  data: { mode: 'local', syncing: false, pending: 0, conflicts: [], lastSyncedLabel: '', error: '', working: false },
+  data: { mode: 'cloud', syncing: false, pending: 0, conflicts: [], lastSyncedLabel: '', hasSynced: false, syncLabel: '正在准备连接云端', error: '', working: false },
   onShow() {
     protectPage();
     this._sync = getApp().getSync();
@@ -14,12 +14,13 @@ Page({
       const service = this._sync || getApp().getSync();
       const status = service.status();
       const stamp = status.lastSyncedAt ? new Date(status.lastSyncedAt) : null;
-      this.setData({ mode: status.mode, syncing: status.syncing, pending: status.pending, conflicts: service.conflicts(), error: status.error, lastSyncedLabel: stamp ? `${stamp.getFullYear()}/${stamp.getMonth() + 1}/${stamp.getDate()} ${String(stamp.getHours()).padStart(2, '0')}:${String(stamp.getMinutes()).padStart(2, '0')}` : '' });
+      const syncLabel = status.syncing ? '正在保存到云端…' : status.conflicts ? '有版本需要你选择' : status.error ? '云端保存尚未完成' : status.pending ? `${status.pending} 条记录等待存入云端` : status.lastSyncedAt ? '已保存到云端' : '正在准备连接云端';
+      this.setData({ mode: status.mode, syncing: status.syncing, pending: status.pending, conflicts: service.conflicts(), error: status.error, hasSynced: Boolean(status.lastSyncedAt), syncLabel, lastSyncedLabel: stamp ? `${stamp.getFullYear()}/${stamp.getMonth() + 1}/${stamp.getDate()} ${String(stamp.getHours()).padStart(2, '0')}:${String(stamp.getMinutes()).padStart(2, '0')}` : '' });
     } catch (error) { this.setData({ error: error.message }); }
   },
   onEnable() {
     if (this.data.working || this.data.syncing || this.data.mode === 'cloud') return;
-    wx.showModal({ title: '开启云端同步？', content: '会将本机已有及以后保存的正式日记、片段同步到本应用服务器，并取回当前微信账号的云端记录。草稿只在本机保存。记录不向其他用户开放；项目管理员具备读取正文的权限。你可随时关闭同步。', confirmText: '开启同步', confirmColor: '#214F43', success: async result => {
+    wx.showModal({ title: '改为云端保存？', content: '会将本机已有及以后保存的正式日记、片段存入云端，并取回当前微信账号的云端记录。本机保留缓存，草稿只在本机保存。记录不向其他用户开放；项目管理员具备读取正文的权限。', confirmText: '使用云端', confirmColor: '#214F43', success: async result => {
       if (!result.confirm) return;
       this.setData({ working: true, error: '' });
       try { await this._sync.enable(); this.refresh(); }
@@ -29,7 +30,7 @@ Page({
   },
   onDisable() {
     if (this.data.working || this.data.mode === 'local') return;
-    wx.showModal({ title: '改为仅本地保存？', content: '停止后续同步，本机记录和已有云端副本都会保留。其他设备的修改不会再自动取回。重新开启时会合并两边的改动。', confirmText: '停止同步', confirmColor: '#214F43', success: result => {
+    wx.showModal({ title: '改为仅本地保存？', content: '停止后续云端保存，本机记录和已有云端副本都会保留。其他设备的修改不会再自动取回，新保存的内容也不会提供给 MCP。改回云端时会合并两边的改动。', confirmText: '仅存本地', confirmColor: '#214F43', success: result => {
       if (!result.confirm) return;
       try { this._sync.disable(); this.refresh(); }
       catch (error) { this.setData({ error: error.message }); }

@@ -68,21 +68,75 @@ function device(server, storage = createMemoryStorage(), options = {}) {
   return { storage, store, sync };
 }
 
-test('默认本地保存不发起登录或上传；显式开启后合并已有日记与多个片段', async () => {
+test('默认云端保存，无需手动开启即可上传日记与片段并在另一设备取回', async () => {
   const server = createServer();
   const first = device(server);
+  assert.equal(first.sync.status().mode, 'cloud');
   first.store.saveEntry({ type: 'diary', date: '2026-12-23', content: '一天一篇日记🙂' });
   first.store.saveEntry({ type: 'moment', date: '2026-12-23', content: '此刻的一点想法' });
   await first.sync.sync();
-  assert.equal(first.sync.status().mode, 'local');
-  assert.equal(server.entries.size, 0);
-  await first.sync.enable();
   assert.equal(server.entries.size, 2);
   assert.equal(first.sync.status().pending, 0);
   const second = device(server);
-  await second.sync.enable();
+  await second.sync.sync();
   assert.equal(second.store.listDay('2026-12-23').diary.content, '一天一篇日记🙂');
   assert.equal(second.store.listDay('2026-12-23').moments[0].content, '此刻的一点想法');
+});
+
+test('明确选择本地后不登录或上传，重启仍保持本地，改回云端后同步', async () => {
+  const server = createServer();
+  const first = device(server);
+  first.sync.disable();
+  server.setOnline(false);
+  first.store.saveEntry({ type: 'moment', date: '2026-12-23', content: '明确只保存在本机' });
+  const restarted = device(server, first.storage);
+  await restarted.sync.sync();
+  assert.equal(restarted.sync.status().mode, 'local');
+  assert.equal(restarted.sync.status().error, '');
+  assert.equal(server.entries.size, 0);
+  server.setOnline(true);
+  await restarted.sync.enable();
+  assert.equal(server.entries.size, 1);
+});
+
+test('升级保留已有本地选择，已有云端选择也不被覆盖', async () => {
+  for (const mode of ['local', 'cloud']) {
+    const server = createServer();
+    const storage = createMemoryStorage({ 'wanzi:v1:sync:settings': { mode, cursor: 0, userId: '', lastSyncedAt: '' } });
+    assert.equal(device(server, storage).sync.status().mode, mode);
+  }
+});
+
+test('默认云端在断网时保留缓存和待上传状态，重建后直接重试成功', async () => {
+  const server = createServer();
+  server.setOnline(false);
+  const first = device(server);
+  first.store.saveEntry({ type: 'diary', date: '2026-12-23', content: '联网后要存入云端' });
+  await first.sync.sync();
+  assert.equal(first.sync.status().mode, 'cloud');
+  assert.equal(first.sync.status().pending, 1);
+  assert.ok(first.sync.status().error);
+  assert.equal(first.sync.status().lastSyncedAt, '');
+  server.setOnline(true);
+  const restarted = device(server, first.storage);
+  await restarted.sync.sync();
+  assert.equal(restarted.sync.status().pending, 0);
+  assert.equal(server.entries.get('diary:2026-12-23').entry.content, '联网后要存入云端');
+});
+
+test('默认云端尚未配置服务时只保留缓存，不尝试认证或伪装上传成功', async () => {
+  const server = createServer();
+  let authentications = 0;
+  server.api.isConfigured = () => false;
+  server.api.authenticate = async () => { authentications += 1; return { userId: 'user-one' }; };
+  const first = device(server);
+  first.store.saveEntry({ type: 'moment', date: '2026-12-23', content: '服务未配置也不能丢失' });
+  await first.sync.sync();
+  assert.equal(authentications, 0);
+  assert.equal(server.entries.size, 0);
+  assert.equal(first.sync.status().mode, 'cloud');
+  assert.equal(first.sync.status().pending, 1);
+  assert.equal(first.sync.status().errorCode, 'NOT_CONFIGURED');
 });
 
 test('断网保存和删除在重建服务后仍能补同步，删除不会从旧设备复活', async () => {

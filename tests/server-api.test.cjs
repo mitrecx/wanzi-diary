@@ -3,6 +3,17 @@ const { test } = require('node:test');
 const { createServerApi } = require('../miniprogram/lib/server-api');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 
+test('未配置云端地址时，不发起微信登录或真实网络请求', async () => {
+  let logins = 0;
+  const platform = {
+    login(options) { logins += 1; options.success({ code: 'no-server-configured' }); },
+    request() { assert.fail('未配置地址不能发起请求'); }
+  };
+  const api = createServerApi({ platform, storage: createMemoryStorage() });
+  await assert.rejects(api.authenticate(), { code: 'NOT_CONFIGURED' });
+  assert.equal(logins, 0);
+});
+
 test('微信登录只发送 code，使用服务器签发的令牌同步，客户端不携带 AppSecret', async () => {
   const calls = [];
   const platform = {
@@ -93,4 +104,29 @@ test('连接失败保留可重试的网络错误，不泄露平台原始信息�
     assert.doesNotMatch(error.message, /private-platform-details|联网后会继续/);
     return true;
   });
+});
+
+test('MCP 连接管理先登录，创建和撤销只提交连接字段', async () => {
+  const calls = [];
+  const identifier = '11111111-1111-4111-8111-111111111111';
+  const platform = {
+    login(options) { options.success({ code: 'mcp-management-code' }); },
+    request(options) {
+      calls.push(options);
+      const data = options.url.endsWith('/auth/wechat') ? { userId: 'owner-one', token: 'application-session', expiresAt: '2099-01-01T00:00:00.000Z' } : options.method === 'GET' ? { configured: true, url: 'https://example.com/mcp/', connections: [] } : options.method === 'POST' ? { connection: { id: identifier }, token: 'wzmcp_test-only-secret', url: 'https://example.com/mcp/' } : null;
+      options.success({ statusCode: options.method === 'DELETE' ? 204 : 200, data });
+    }
+  };
+  const api = createServerApi({ platform, storage: createMemoryStorage(), baseUrl: 'https://example.com/v1' });
+  assert.equal((await api.listMcpConnections()).configured, true);
+  assert.equal((await api.createMcpConnection('我的助手')).connection.id, identifier);
+  await api.revokeMcpConnection(identifier);
+  assert.equal(calls[0].url, 'https://example.com/v1/auth/wechat');
+  assert.deepEqual(calls[2].data, { name: '我的助手' });
+  assert.equal(calls[3].url, 'https://example.com/v1/mcp/connections/' + identifier);
+  assert.equal(calls[3].method, 'DELETE');
+  assert.ok(calls.slice(1).every(call => call.header.Authorization === 'Bearer application-session'));
+  const count = calls.length;
+  await assert.rejects(api.revokeMcpConnection('../auth/session'), { code: 'INVALID_CONNECTION' });
+  assert.equal(calls.length, count);
 });

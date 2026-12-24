@@ -1,13 +1,14 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { artifacts, connectSimulator, waitPage, inputAndWait, selectDate, chooseTestDate, cleanTestRecords } = require('./simulator-session.cjs');
+const { artifacts, connectSimulator, waitPage, inputAndWait, selectDate, chooseTestDate, cleanTestRecords, enterLocalTestMode, restoreStorageMode } = require('./simulator-session.cjs');
 
 const marker = '__MVP_草稿验收__';
 
 async function run() {
   const miniProgram = await connectSimulator();
   const evidence = [];
+  const previousStorage = await enterLocalTestMode(miniProgram);
   const date = await chooseTestDate(miniProgram);
   try {
     await miniProgram.reLaunch('/pages/home/home');
@@ -47,6 +48,7 @@ async function run() {
   } finally {
     await miniProgram.reLaunch('/pages/home/home');
     await cleanTestRecords(miniProgram, date, marker);
+    await restoreStorageMode(miniProgram, previousStorage);
     fs.writeFileSync(path.join(artifacts, 'native-draft-diagnostics.json'), JSON.stringify(evidence, null, 2));
     await miniProgram.disconnect();
   }

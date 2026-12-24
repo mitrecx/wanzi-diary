@@ -1,0 +1,21 @@
+.mcp-page .page-title { margin-top: 12px; }
+.mcp-boundary { padding: 17px 19px; margin-top: 24px; color: #42544A; font-size: 13px; line-height: 1.9; }
+.mcp-local { margin: 15px 0; }
+.storage-shortcut { display: block; padding-left: 0; }
+.mcp-error, .mcp-loading { margin-top: 18px; }
+.mcp-endpoint, .mcp-create, .mcp-ready { padding: 18px 20px; margin-top: 18px; }
+.field-label { color: #7D847B; font-size: 11px; margin-bottom: 9px; }
+.endpoint-url { display: block; font-size: 12px; overflow-wrap: anywhere; word-break: break-all; line-height: 1.8; }
+.copy-address, .create-connection, .copy-config { width: 100%; margin-top: 15px; }
+.mcp-ready { border-color: #829778; background: #F1F2E9; }
+.ready-title { font-size: 16px; margin-bottom: 8px; font-weight: 600; }
+.copy-key { width: 100%; padding-left: 0; }
+.connection-name { background: #F6F1E7; border: 1px solid #E5E4DA; border-radius: 10px; min-height: 48px; height: 48px; width: 100%; padding: 0 12px; margin-top: 16px; font-size: 13px; }
+.create-note { margin-top: 12px; }
+.empty-connections { padding: 0 1px 16px; }
+.connection-row { padding: 15px 18px; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.connection-info { flex: 1; min-width: 0; }
+.connection-title { font-size: 14px; overflow-wrap: anywhere; line-height: 1.6; }
+.revoke-connection { color: #9A4637; min-width: 44px; }
+.mcp-client-note { margin-top: 18px; }
+@media (max-width: 340px) { .mcp-endpoint, .mcp-create, .mcp-ready { padding: 16px; } .connection-row { padding: 13px 15px; } }

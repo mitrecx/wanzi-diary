@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { artifacts, connectSimulator, waitPage, inputAndWait, waitForData, selectDate, captureScreenshot, chooseTestDate, cleanTestRecords, inspectLayout } = require('./simulator-session.cjs');
+const { artifacts, connectSimulator, waitPage, inputAndWait, waitForData, selectDate, captureScreenshot, chooseTestDate, cleanTestRecords, inspectLayout, enterLocalTestMode, restoreStorageMode } = require('./simulator-session.cjs');
 const { enableAutomation } = require('./wechatide.cjs');
 
 const marker = '__MVP_自动验收__';
@@ -16,10 +16,12 @@ async function run() {
   const miniProgram = await connectSimulator();
   miniProgram.on('exception', event => report.runtimeErrors.push(event));
   let date;
+  let previousStorage;
   try {
     report.device = await miniProgram.systemInfo();
     await miniProgram.reLaunch('/pages/home/home');
     let page = await waitPage(miniProgram, 'pages/home/home');
+    previousStorage = await enterLocalTestMode(miniProgram);
     date = await chooseTestDate(miniProgram);
     report.testDate = date;
     await selectDate(page, date);
@@ -152,7 +154,7 @@ async function run() {
     assert.equal(await page.data('mode'), 'local');
     assert.equal(await miniProgram.evaluate(() => getApp().getSync().status().mode), 'local');
     await miniProgram.restoreWxMethod('showModal');
-    passed('存储设置默认仅本地，取消云端同意不登录或切换模式');
+    passed('明确选择本地后，取消改回云端不会登录或切换模式');
     await miniProgram.navigateBack();
     page = await waitPage(miniProgram, 'pages/profile/profile');
     await (await page.$('.privacy-settings')).tap();
@@ -171,6 +173,7 @@ async function run() {
     await miniProgram.reLaunch('/pages/home/home');
     await waitPage(miniProgram, 'pages/home/home');
     await cleanTestRecords(miniProgram, date, marker);
+    await restoreStorageMode(miniProgram, previousStorage);
     report.finishedAt = new Date().toISOString();
     fs.writeFileSync(path.join(artifacts, 'simulator-report.json'), JSON.stringify(report, null, 2));
     await miniProgram.disconnect();

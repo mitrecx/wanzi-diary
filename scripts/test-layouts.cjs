@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { artifacts, connectSimulator, waitPage, waitForData, selectDate, captureScreenshot, chooseTestDate, cleanTestRecords, inspectLayout } = require('./simulator-session.cjs');
+const { artifacts, connectSimulator, waitPage, waitForData, selectDate, captureScreenshot, chooseTestDate, cleanTestRecords, inspectLayout, enterLocalTestMode, restoreStorageMode } = require('./simulator-session.cjs');
 const { callTool, enableAutomation } = require('./wechatide.cjs');
 
 const marker = '__MVP_布局验收__';
@@ -81,6 +81,7 @@ async function run() {
       report.profiles.push(profile);
       let miniProgram;
       let date;
+      let previousStorage;
       try {
         profile.stage = 'set-device';
         await callTool('simulator_set_device', { device: name });
@@ -91,6 +92,7 @@ async function run() {
         profile.stage = 'open-home';
         await miniProgram.reLaunch('/pages/home/home');
         let page = await waitPage(miniProgram, 'pages/home/home');
+        previousStorage = await enterLocalTestMode(miniProgram);
         profile.stage = 'system-info';
         profile.system = await miniProgram.systemInfo();
         const expectedSize = device.desc.match(/(\d+)\s*x\s*(\d+)/);
@@ -141,6 +143,8 @@ async function run() {
         await miniProgram.navigateTo('/pages/storage/storage');
         page = await waitPage(miniProgram, 'pages/storage/storage');
         await check('storage-local', '.local-option');
+        await page.setData({ mode: 'cloud', pending: 0, hasSynced: false, syncLabel: '正在准备连接云端', lastSyncedLabel: '', conflicts: [] });
+        await check('storage-cloud-default', '.cloud-option');
         await page.setData({ mode: 'cloud', pending: 2, lastSyncedLabel: '2026/12/24 09:30', conflicts: [{ id: ids.diary, local: { date, title: '本机的想法', content: '即使两台设备都有修改，也先保留彼此的文字。\n' + '这是需要核对的本机内容。'.repeat(24) }, remote: { revision: 2, deleted: false, entry: { date, title: '云端的一页', content: '在另一台设备写下的不同想法。\n' + '这是来自云端的完整版本。'.repeat(24) } } }] });
         await check('storage-conflict', '.conflict-card');
 
@@ -174,6 +178,7 @@ async function run() {
           await miniProgram.reLaunch('/pages/home/home');
           await waitPage(miniProgram, 'pages/home/home');
           await cleanTestRecords(miniProgram, date, marker);
+          await restoreStorageMode(miniProgram, previousStorage);
         }
         if (miniProgram) await miniProgram.disconnect();
         profile.status = profile.errors.length ? 'failed' : 'passed';

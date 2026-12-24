@@ -59,6 +59,7 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
   }
 
   function authenticate() {
+    if (!address) return Promise.reject(new DiaryError('NOT_CONFIGURED', '云端服务尚未配置，记录仍保存在本机缓存。'));
     const identity = currentSession();
     if (identity) return Promise.resolve({ userId: identity.userId });
     if (!loginPromise) loginPromise = login().finally(() => { loginPromise = null; });
@@ -86,7 +87,23 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
     return request(`/web/login/${id}/decision`, 'POST', { confirm });
   }
 
-  return { isConfigured: () => Boolean(address), authenticate, push, scanWebLogin, decideWebLogin, pull: cursor => request('/sync/pull', 'GET', { after: cursor, limit: 50 }) };
+  async function listMcpConnections() {
+    await authenticate();
+    return request('/mcp/connections', 'GET');
+  }
+
+  async function createMcpConnection(name) {
+    await authenticate();
+    return request('/mcp/connections', 'POST', { name });
+  }
+
+  async function revokeMcpConnection(id) {
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)) throw new DiaryError('INVALID_CONNECTION', '连接标识不正确，请刷新后重试。');
+    await authenticate();
+    return request(`/mcp/connections/${id}`, 'DELETE');
+  }
+
+  return { isConfigured: () => Boolean(address), authenticate, push, scanWebLogin, decideWebLogin, listMcpConnections, createMcpConnection, revokeMcpConnection, pull: cursor => request('/sync/pull', 'GET', { after: cursor, limit: 50 }) };
 }
 
 module.exports = { createServerApi };
