@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, Strict
 
 from server.database import Database
 from server.errors import ApiError
+from server.mcp_service import create_mcp_service, install_mcp_routes
 from server.web import install_web_routes, web_identity
 
 
@@ -34,6 +35,7 @@ class Settings:
     web_origin: str = ""
     web_secure_cookies: bool = True
     qr_environment: str = "release"
+    mcp_url: str = ""
 
     @classmethod
     def from_environment(cls):
@@ -43,7 +45,8 @@ class Settings:
         return cls(address, os.environ.get("WANZI_WECHAT_APP_ID", ""), os.environ.get("WANZI_WECHAT_APP_SECRET", ""),
                    web_origin=os.environ.get("WANZI_WEB_ORIGIN", "").rstrip("/"),
                    web_secure_cookies=os.environ.get("WANZI_WEB_LOCAL_HTTP", "") != "1",
-                   qr_environment=os.environ.get("WANZI_WECHAT_QR_ENV", "release"))
+                   qr_environment=os.environ.get("WANZI_WECHAT_QR_ENV", "release"),
+                   mcp_url=os.environ.get("WANZI_MCP_URL", ""))
 
 
 class LoginInput(BaseModel):
@@ -142,6 +145,7 @@ class LoginLimiter:
 def create_app(settings, database=None, exchange_code=None, qrcode_provider=None):
     owns_database = database is None
     database = database or Database(settings.database_url)
+    mcp_server, mcp_application = create_mcp_service(settings, database)
 
     @asynccontextmanager
     async def lifespan(application):
@@ -149,11 +153,17 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
             database.open()
         with database.pool.connection() as connection:
             connection.execute("SELECT version FROM schema_migrations WHERE version=1").fetchone()
-        yield
-        if owns_database:
-            database.close()
+        try:
+            if settings.mcp_url:
+                async with mcp_server.session_manager.run():
+                    yield
+            else:
+                yield
+        finally:
+            if owns_database:
+                database.close()
 
-    app = FastAPI(title="一万字日记同步服务", version="0.3.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=131072)
+    app = FastAPI(title="一万字日记同步服务", version="0.4.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=131072)
     limiter = LoginLimiter()
     bearer = HTTPBearer(auto_error=False)
 
@@ -287,4 +297,6 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
             return {"current": serialize_entry(current)}
 
     install_web_routes(app, settings, database, identity, limiter, qrcode_provider)
+    install_mcp_routes(app, settings, database, identity)
+    app.mount("/mcp", mcp_application)
     return app

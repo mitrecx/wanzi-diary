@@ -4,7 +4,7 @@ const { createServerApi } = require('./lib/server-api');
 const config = require('./config');
 
 App({
-  globalData: { selectedDate: '', version: '0.3.0' },
+  globalData: { selectedDate: '', version: '0.4.0' },
   onLaunch() {
     const storage = {
       get(key) {

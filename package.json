@@ -1,13 +1,14 @@
 {
   "name": "wanzi-diary",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "一万字日记：微信小程序、Web 写作端与私有同步服务",
+  "description": "一万字日记：默认云端保存、Web 写作端与 MCP 只读连接",
   "workspaces": ["web"],
   "scripts": {
     "setup:local": "node scripts/setup-local.cjs",
     "test": "node --test tests/*.test.cjs",
     "test:simulator": "node scripts/test-simulator.cjs",
+    "test:mcp-simulator": "node scripts/test-mcp-simulator.cjs",
     "test:draft": "node scripts/test-native-draft.cjs",
     "test:layouts": "node scripts/test-layouts.cjs",
     "test:server": "bash scripts/test-server.sh",

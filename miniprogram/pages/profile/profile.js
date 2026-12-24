@@ -2,20 +2,21 @@ const { formatDate } = require('../../lib/calendar');
 const { protectPage } = require('../../lib/presentation');
 
 Page({
-  data: { stats: { diaryCount: 0, momentCount: 0, dayCount: 0, wordCount: 0, streakDays: 0 }, wordLabel: '0', capacity: null, working: false, error: '', version: '0.3.0', cloudMode: false, syncLabel: '仅本地保存', showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
+  data: { stats: { diaryCount: 0, momentCount: 0, dayCount: 0, wordCount: 0, streakDays: 0 }, wordLabel: '0', capacity: null, working: false, error: '', version: '0.4.0', cloudMode: true, syncLabel: '正在准备连接云端', showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
   onShow() { protectPage(); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
   refresh() {
     try {
       const store = getApp().getStore();
       const stats = store.getStats();
       const sync = getApp().getSync && getApp().getSync().status();
-      const syncLabel = !sync || sync.mode === 'local' ? '仅本地保存' : sync.syncing ? '正在同步' : sync.error ? '同步待重试' : sync.conflicts ? `${sync.conflicts} 条记录需处理版本` : sync.pending ? `${sync.pending} 条记录待同步` : '已同步到云端';
+      const syncLabel = !sync || sync.mode === 'local' ? '仅本地保存' : sync.syncing ? '正在保存到云端' : sync.error ? '云端保存待重试' : sync.conflicts ? `${sync.conflicts} 条记录需处理版本` : sync.pending ? `${sync.pending} 条记录待存入云端` : sync.lastSyncedAt ? '已保存到云端' : '正在准备连接云端';
       this.setData({ stats, wordLabel: stats.wordCount.toLocaleString(), capacity: store.getCapacity(), cloudMode: Boolean(sync && sync.mode === 'cloud'), syncLabel, error: '' });
     } catch (error) { this.setData({ error: error.message }); }
   },
   onCalendar() { wx.switchTab({ url: '/pages/calendar/calendar' }); },
   onPrivacy() { wx.navigateTo({ url: '/pages/privacy/privacy' }); },
   onStorage() { wx.navigateTo({ url: '/pages/storage/storage' }); },
+  onMcp() { wx.navigateTo({ url: '/pages/mcp/mcp' }); },
   onExport() {
     if (this.data.working) return;
     wx.showModal({ title: '导出本机记录', content: '备份文件包含本机当前全部日记和片段的明文。生成后，请保存到自己的文件传输助手或妥善保管的位置。', confirmText: '生成备份', confirmColor: '#214F43', success: result => {

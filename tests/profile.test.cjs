@@ -7,6 +7,14 @@ const { createDiaryStore } = require('../miniprogram/lib/diary-store');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
 
+test('默认云端尚未完成连接时，我的页面不显示已保存成功', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  const page = loadPage('pages/profile/profile.js', { getStore: () => store, getSync: () => ({ status: () => ({ mode: 'cloud', pending: 0, conflicts: 0, syncing: false, error: '', lastSyncedAt: '' }) }) });
+  page.onShow();
+  assert.equal(page.data.cloudMode, true);
+  assert.match(page.data.syncLabel, /准备|连接/);
+});
+
 test('导出写出可恢复的真实文件，恢复后记录正文完整', context => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-backup-test-'));
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
