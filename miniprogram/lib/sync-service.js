@@ -22,10 +22,12 @@ function createSyncService({ storage, store, api, isEditing = () => false, now =
   let running = null;
   let error = '';
   let errorCode = '';
+  let legacyLocal = false;
+  try { legacyLocal = store.listEntries().length > 0; } catch (failure) {}
   const listeners = new Set();
 
   function ensureNotEditing() {
-    if (isEditing()) throw new DiaryError('EDITOR_BUSY', '正在编辑，退出编辑页后会继续同步；草稿仍保存在本机。');
+    if (isEditing()) throw new DiaryError('EDITOR_BUSY', '正在编辑，退出编辑页后会继续同步。');
   }
 
   function read(key) {
@@ -40,7 +42,11 @@ function createSyncService({ storage, store, api, isEditing = () => false, now =
 
   function settings() {
     const value = read(SETTINGS_KEY);
-    if (!value) return { mode: 'cloud', cursor: 0, userId: '', lastSyncedAt: '' };
+    if (!value) {
+      const initial = { mode: legacyLocal ? 'local' : 'cloud', cursor: 0, userId: '', lastSyncedAt: '' };
+      try { write(SETTINGS_KEY, initial); } catch (failure) {}
+      return initial;
+    }
     if (!['local', 'cloud'].includes(value.mode) || !Number.isSafeInteger(value.cursor) || value.cursor < 0 || typeof value.userId !== 'string') throw new DiaryError('SYNC_STORAGE', '同步设置无法读取，请先导出本机备份。');
     return value;
   }

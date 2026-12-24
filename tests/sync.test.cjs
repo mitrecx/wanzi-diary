@@ -241,18 +241,16 @@ test('身份变化会阻止上传，原账号本机数据不会泄露给其他�
   assert.equal(first.sync.status().errorCode, 'ACCOUNT_CHANGED');
 });
 
-test('拉取更新会使旧编辑版本失效，草稿仍只保存在本机', async () => {
+test('拉取更新会使旧编辑版本失效，旧版本保存被拒绝', async () => {
   const server = createServer();
   const first = device(server);
   first.store.saveEntry({ type: 'diary', date: '2026-12-23', content: '原内容' });
-  first.store.saveDraft('moment:new:2026-12-23', { type: 'moment', date: '2026-12-23', content: '未保存的草稿' });
   await first.sync.enable();
   const old = first.store.listDay('2026-12-23').diary;
   server.change({ ...old, content: '另一台设备修改' });
   await first.sync.sync();
   assert.throws(() => first.store.saveEntry({ ...old, content: '旧页面输入' }), { code: 'CONFLICT' });
   assert.equal(server.entries.size, 1);
-  assert.equal(first.store.getDraft('moment:new:2026-12-23').content, '未保存的草稿');
 });
 
 test('拉取时本机写入失败不推进游标，重试后能取回完整记录', async () => {
@@ -268,7 +266,7 @@ test('拉取时本机写入失败不推进游标，重试后能取回完整记�
   assert.equal(first.store.listDay('2026-12-23').diary.content, '不能漏掉');
 });
 
-test('用户编辑期间暂停应用云端更新，退出编辑页后再取回，防止草稿版本失效', async () => {
+test('用户编辑期间暂停应用云端更新，退出编辑页后再取回', async () => {
   const server = createServer();
   let editing = false;
   const first = device(server, undefined, { isEditing: () => editing });
@@ -314,4 +312,16 @@ test('上传在途时关闭同步，不继续发请求；重新开启后可确�
   await first.sync.enable();
   assert.equal(server.entries.size, 2);
   assert.equal(first.sync.status().pending, 0);
+});
+
+test('升级前本机已有记录且没有存储设置时保持仅本地，不自动上传', async () => {
+  const server = createServer();
+  const storage = createMemoryStorage();
+  createDiaryStore(storage).saveEntry({ type: 'diary', date: '2026-12-23', content: '升级前只在本机的记录' });
+  const legacy = device(server, storage);
+  assert.equal(legacy.sync.status().mode, 'local');
+  await legacy.sync.sync();
+  assert.equal(server.entries.size, 0);
+  await legacy.sync.enable();
+  assert.equal(server.entries.size, 1);
 });
