@@ -17,7 +17,7 @@ Page({
     try {
       const day = getApp().getStore().listDay(selectedDate);
       this.setData({ cloudMode: Boolean(getApp().getSync && getApp().getSync().status().mode === 'cloud') });
-      this.setData({ today, selectedDate, parts: dateParts(selectedDate), selectedLabel: dateLabel(selectedDate, today), isToday: selectedDate === today, diary: presentEntry(day.diary), moments: day.moments.map(presentEntry), error: '' });
+      this.setData({ today, selectedDate, parts: dateParts(selectedDate), selectedLabel: dateLabel(selectedDate, today), isToday: selectedDate === today, diary: presentEntry(day.diary), moments: day.moments.slice().sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id)).map(presentEntry), error: '' });
     } catch (error) { this.setData({ error: error.message }); }
   },
   onPreviousDay() { this.setData({ selectedDate: shiftDate(this.data.selectedDate, -1) }); this.refresh(); },
