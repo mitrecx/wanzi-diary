@@ -6,7 +6,4 @@
 .weekday { color: #233E35; font-size: 15px; }
 .date-chevron { color: #7D847B; align-self: center; font-size: 17px; }
 .day-switch { display: flex; gap: 0; }
-.day-subheading { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 47px; font-size: 12px; color: #7D847B; margin: 9px 0 16px; border-bottom: 1px solid #E5E4DA; }
-.private-badge { color: #7A8669; font-size: 10px; padding: 2px 6px; border: 1px solid #D7DDCC; border-radius: 5px; flex-shrink: 0; }
-.day-subheading .text-button { font-size: 12px; }
 @media (max-width: 340px) { .day-number { font-size: 56px; } .date-caption { font-size: 11px; } .date-lockup { gap: 8px; } .day-switch .round-button { width: 36px; flex-basis: 36px; } }

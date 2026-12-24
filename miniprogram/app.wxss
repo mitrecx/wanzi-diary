@@ -15,17 +15,19 @@ button[disabled] { opacity: .42; }
 .text-button { width: auto; min-width: 44px; flex-shrink: 0; padding: 9px 0 9px 12px; min-height: 44px; background: transparent; color: #214F43; border-radius: 8px; font-size: 14px; white-space: nowrap; }
 .round-button { height: 44px; width: 44px; flex: 0 0 44px; padding: 4px; line-height: 34px; background: transparent; color: #214F43; font-size: 26px; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 26px 0 12px; }
+.diary-heading { margin-top: 16px; }
 .section-title { font-size: 17px; font-weight: 600; }
 .section-meta { margin-left: 8px; color: #7D847B; font-size: 12px; font-weight: 400; }
 .error-box { color: #9A4637; background: #FAEDE6; padding: 12px 14px; border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }
 .notice { color: #7D847B; font-size: 12px; line-height: 1.8; }
-.entry-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #7D847B; font-size: 11px; }
+.entry-head { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: #7D847B; font-size: 11px; }
 .entry-kind { color: #214F43; letter-spacing: 2px; font-weight: 600; }
 .diary-card { position: relative; padding: 20px 22px 20px 25px; overflow: hidden; }
 .diary-card::before { content: ""; position: absolute; top: 20px; bottom: 20px; left: 10px; width: 2px; border-radius: 2px; background: #C79A4D; }
 .entry-title { font-size: 21px; font-weight: 600; line-height: 1.45; margin-top: 14px; overflow-wrap: anywhere; }
 .entry-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 15px; color: #42544A; margin-top: 10px; }
 .entry-foot { margin-top: 17px; color: #7D847B; font-size: 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.edit-action { margin-left: auto; }
 .mood-tag { font-size: 11px; border-radius: 20px; color: #61714D; background: #EEF0E4; padding: 2px 9px; }
 .empty-diary { padding: 24px; }
 .empty-diary-title { font-size: 20px; margin: 12px 0 6px; font-weight: 600; }

@@ -1,9 +1,10 @@
 <template name="dayEntries">
+  <view class="section-heading diary-heading"><view class="section-title">日记</view></view>
   <view wx:if="{{diary}}" class="paper diary-card" bindtap="onOpenEntry" data-id="{{diary.id}}" role="button" aria-label="打开这天的日记">
-    <view class="entry-head"><text class="entry-kind">这一日日记</text><text>{{diary.wordLabel}} 字</text></view>
-    <view class="entry-title serif">{{diary.title || '写给自己的一页'}}</view>
+    <view class="entry-head"><text>{{diary.wordLabel}} 字</text></view>
+    <view wx:if="{{diary.title}}" class="entry-title serif">{{diary.title}}</view>
     <text class="entry-body">{{diary.content}}</text>
-    <view class="entry-foot"><text wx:if="{{diary.moodLabel}}" class="mood-tag">{{diary.moodLabel}}</text><text wx:else>一天一篇，慢慢写</text><text>继续读 / 编辑 ↗</text></view>
+    <view class="entry-foot"><text wx:if="{{diary.moodLabel}}" class="mood-tag">{{diary.moodLabel}}</text><text class="edit-action">编辑 ↗</text></view>
   </view>
   <view wx:else class="paper empty-diary">
     <view class="entry-kind eyebrow">给自己留一页</view>
