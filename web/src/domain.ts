@@ -5,7 +5,7 @@ export interface Entry extends EntryInput { id: string; revision: number; create
 export interface Remote { id: string; revision: number; sequence: number; deleted: boolean; entry: Entry | null }
 export interface Mutation { mutationId: string; entryId: string; baseRevision: number; deleted: boolean; entry: (EntryInput & { createdAt: string }) | null }
 export interface Session { userId: string; csrfToken: string; expiresAt: string }
-export interface LoginRequest { id: string; state: string; expiresAt: string }
+export interface LoginRequest { id: string; state: string; expiresAt: string; scanUrl: string }
 export interface PullPage { entries: Remote[]; cursor: number; hasMore: boolean }
 export const limits = { diary: 10000, moment: 1000 };
 export const moods: { value: Mood; label: string; symbol: string }[] = [
@@ -31,6 +31,22 @@ export function validDate(value: string): boolean {
 }
 export function dateTitle(value: string): string {
   return new Date(value + 'T12:00:00').toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
+}
+export function shiftDate(value: string, amount: number): string {
+  const parsed = new Date(value + 'T12:00:00Z');
+  parsed.setUTCDate(parsed.getUTCDate() + amount);
+  return parsed.toISOString().slice(0, 10);
+}
+export function dateLabel(value: string, current = today()): string {
+  if (value === current) return '今天';
+  if (value === shiftDate(current, -1)) return '昨天';
+  const [, month, day] = value.split('-').map(Number);
+  return `${month}月${day}日`;
+}
+export function dateParts(value: string): { year: number; month: number; day: number; dayText: string; weekday: string } {
+  const [year, month, day] = value.split('-').map(Number);
+  const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  return { year, month, day, dayText: String(day).padStart(2, '0'), weekday: weekdays[new Date(value + 'T12:00:00Z').getUTCDay()] };
 }
 export function shiftMonth(value: string, amount: number): string {
   const [year, month] = value.split('-').map(Number);

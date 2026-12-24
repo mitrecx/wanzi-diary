@@ -1,10 +1,9 @@
-import type { Entry, EntryInput, Mutation, Remote } from './domain';
+import type { Entry, Mutation, Remote } from './domain';
 import { DiaryError } from './domain';
 
-export interface Draft { key: string; input: EntryInput; version: number; updatedAt: string; entryId: string }
 export interface Item { current: Entry | null; base: Remote | null; version: number; mutation: (Mutation & { snapshot: Entry | null }) | null; conflict: Remote | null }
-export interface Account { scope: string; generation: string; closed: boolean; items: Record<string, Item>; drafts: Record<string, Draft>; cursor: number; complete: boolean; lastSyncedAt: string }
-export const emptyAccount = (scope: string): Account => ({ scope, generation: crypto.randomUUID(), closed: false, items: {}, drafts: {}, cursor: 0, complete: false, lastSyncedAt: '' });
+export interface Account { scope: string; generation: string; closed: boolean; items: Record<string, Item>; cursor: number; complete: boolean; lastSyncedAt: string }
+export const emptyAccount = (scope: string): Account => ({ scope, generation: crypto.randomUUID(), closed: false, items: {}, cursor: 0, complete: false, lastSyncedAt: '' });
 export interface Repository { read(): Promise<Account>; update<T>(change: (state: Account) => T): Promise<T>; clear(): Promise<void> }
 
 export class IndexedRepository implements Repository {
@@ -67,6 +66,7 @@ export class IndexedRepository implements Repository {
     await this.update(state => { Object.assign(state, emptyAccount(this.scope), { closed: true }); });
   }
   private check(state: Account) {
+    delete (state as Account & { drafts?: unknown }).drafts;
     state.generation ||= 'legacy';
     if (state.closed || (this.generation && this.generation !== state.generation)) throw new DiaryError('ACCOUNT_CLOSED', '此账号已在其他页面退出或重新登录。请保留未保存文字，再刷新并重新验证。');
   }

@@ -40,7 +40,6 @@ export class Api {
     await this.request<Session>(`/web/login/${id}/claim`, 'POST');
     return this.session(expectedUser);
   }
-  qrUrl(id: string) { return `${apiBase}/web/login/${encodeURIComponent(id)}/qr`; }
   pull(cursor: number) { return this.request<PullPage>(`/sync/pull?after=${cursor}&limit=50`); }
   push(mutation: Mutation) { return this.request<{ current: Remote }>('/sync/push', 'POST', mutation); }
   search(query: string, type: Kind | 'all') { return this.request<{ entries: Entry[]; hasMore: boolean }>('/search', 'POST', { query, type }); }

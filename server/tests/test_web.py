@@ -29,6 +29,7 @@ def start(client, remember=False):
     response = client.post("/v1/web/login", headers={"Origin": ORIGIN}, json={"remember": remember})
     assert response.status_code == 200, response.text
     assert len(response.json()["id"]) == 32
+    assert response.json()["scanUrl"] == f"{ORIGIN}/wanzi-login/{response.json()['id']}"
     assert "HttpOnly" in response.headers["set-cookie"] and "Secure" in response.headers["set-cookie"]
     return response.json()["id"]
 

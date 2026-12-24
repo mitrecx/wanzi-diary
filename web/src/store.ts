@@ -1,6 +1,6 @@
 import { DiaryError, normalize, same, today, validEntry, validRemote } from './domain';
 import type { Entry, EntryInput, Mutation, PullPage, Remote } from './domain';
-import type { Account, Draft, Item, Repository } from './repository';
+import type { Account, Item, Repository } from './repository';
 
 export interface SyncApi { pull(cursor: number): Promise<PullPage>; push(mutation: Mutation): Promise<{ current: Remote }> }
 export const entriesOf = (state: Account): Entry[] => Object.values(state.items).flatMap(item => item.current ? [item.current] : []).sort((first, second) => second.date.localeCompare(first.date) || second.createdAt.localeCompare(first.createdAt));
@@ -14,19 +14,18 @@ export class DiaryStore {
   constructor(repository: Repository) { this.repository = repository; }
   subscribe(listener: () => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   notify() { this.listeners.forEach(listener => listener()); }
-  async save(input: EntryInput, id: string, expectedVersion: number, draftKey: string) {
+  async save(input: EntryInput, id: string, expectedVersion: number) {
     const normalized = normalize(input);
     if (input.type === 'diary' ? id !== `diary:${input.date}` : !/^moment-[a-zA-Z0-9_-]{1,90}$/.test(id)) throw new DiaryError('INVALID_ID', '记录标识不正确。');
     await this.repository.update(state => {
       const item = state.items[id] || blankItem();
       if (!item.current && !item.base?.entry && input.date > today()) throw new DiaryError('FUTURE_DATE', '还不能记录未来的日期。');
-      if (item.version !== expectedVersion) throw new DiaryError('LOCAL_CONFLICT', '这条记录在其他页面发生变化。文字仍在草稿中，请重新打开并核对版本。');
+      if (item.version !== expectedVersion) throw new DiaryError('LOCAL_CONFLICT', '这条记录在其他页面发生变化，请重新打开并核对版本。');
       if (item.conflict) throw new DiaryError('CONFLICT', '请先在版本核对中处理这条记录。');
       const stamp = new Date().toISOString();
       item.current = { ...normalized, id, revision: (item.current?.revision || 0) + 1, createdAt: item.current?.createdAt || item.base?.entry?.createdAt || stamp, updatedAt: stamp };
       item.version += 1;
       state.items[id] = item;
-      delete state.drafts[draftKey];
     });
     this.notify();
   }
@@ -36,22 +35,12 @@ export class DiaryStore {
       if (!item?.current || item.version !== expectedVersion || item.conflict) throw new DiaryError('LOCAL_CONFLICT', '记录已经变化，请重新打开后再删除。');
       item.current = null;
       item.version += 1;
-      delete state.drafts[id];
     });
-    this.notify();
-  }
-  async draft(draft: Draft) {
-    if (typeof draft.input.content !== 'string' || draft.input.content.length > 200000) throw new DiaryError('DRAFT_TOO_LARGE', '草稿过大，请先导出或复制文字后分段保存。');
-    await this.repository.update(state => { state.drafts[draft.key] = structuredClone(draft); });
-    this.notify();
-  }
-  async discardDraft(key: string) {
-    await this.repository.update(state => { delete state.drafts[key]; });
     this.notify();
   }
   async exportBackup(): Promise<string> {
     const state = await this.repository.read();
-    return JSON.stringify({ format: 'wanzi-diary', version: 1, exportedAt: new Date().toISOString(), entries: entriesOf(state), webDrafts: Object.values(state.drafts), webPending: Object.entries(state.items).filter(([, item]) => item.conflict || item.mutation || dirtyItem(item)) }, null, 2);
+    return JSON.stringify({ format: 'wanzi-diary', version: 1, exportedAt: new Date().toISOString(), entries: entriesOf(state), webPending: Object.entries(state.items).filter(([, item]) => item.conflict || item.mutation || dirtyItem(item)) }, null, 2);
   }
   async importBackup(text: string): Promise<{ imported: number; skipped: number }> {
     let entries: Entry[];
@@ -75,23 +64,18 @@ export class DiaryStore {
     this.notify();
     return result;
   }
-  async resolve(id: string, choice: 'local' | 'cloud' | 'merge', expectedRevision: number) {
+  async resolve(id: string, choice: 'local' | 'cloud', expectedRevision: number) {
     await this.repository.update(state => {
       const item = state.items[id];
       if (!item?.conflict) throw new DiaryError('NO_CONFLICT', '这个版本已经处理，请刷新。');
       if (item.conflict.revision !== expectedRevision) throw new DiaryError('CONFLICT_CHANGED', '另一台设备又更新了这条记录，请重新核对两份文字后选择。');
       const remote = item.conflict;
-      const local = item.current;
       item.base = remote;
       item.conflict = null;
       item.mutation = null;
-      if (choice !== 'local') {
+      if (choice === 'cloud') {
         item.current = remote.entry;
         item.version += 1;
-      }
-      if (choice === 'merge') {
-        const source = local || remote.entry;
-        if (source) state.drafts[id] = { key: id, entryId: id, version: item.version, updatedAt: new Date().toISOString(), input: { ...source, content: [local?.content, remote.entry?.content].filter(Boolean).filter((value, index, values) => values.indexOf(value) === index).join('\n\n') } };
       }
     });
     this.notify();

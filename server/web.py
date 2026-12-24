@@ -136,7 +136,7 @@ def install_web_routes(app, settings, database, identity, limiter, qrcode_provid
                 connection.execute("UPDATE web_login_requests SET state='cancelled',qr_image=NULL WHERE browser_hash=%s AND state IN ('waiting','scanned','confirmed')", (digest(previous),))
             connection.execute("INSERT INTO web_login_requests(id,browser_hash,expires_at,remember) VALUES (%s,%s,%s,%s)", (request_id, digest(secret), expires, payload.remember))
         response.set_cookie("wanzi_login", secret, max_age=120, secure=settings.web_secure_cookies, httponly=True, samesite="strict", path="/")
-        return {"id": request_id, "state": "waiting", "expiresAt": timestamp(expires)}
+        return {"id": request_id, "state": "waiting", "expiresAt": timestamp(expires), "scanUrl": f"{settings.web_origin}/wanzi-login/{request_id}"}
 
     @app.get("/v1/web/login/{request_id}/qr")
     def login_qr(request_id: str, request: Request):

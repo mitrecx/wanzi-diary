@@ -12,7 +12,7 @@ function local(databaseName = identity(), scope = 'server|alice') {
 }
 async function save(store, content, id = 'diary:2026-12-23', type = 'diary') {
   const state = await store.repository.read();
-  await store.save(input(content, type), id, state.items[id]?.version || 0, id);
+  await store.save(input(content, type), id, state.items[id]?.version || 0);
 }
 class Server {
   entries = new Map();
@@ -52,25 +52,23 @@ describe('异步本机存储与账号边界', () => {
     await save(store, '这一刻的新想法', 'moment-one', 'moment'); await store.remove('moment-two', 1);
     expect(entriesOf(await repository.read()).map(entry => [entry.type, entry.content])).toEqual([['moment', '这一刻的新想法']]);
   });
-  it('同一浏览器中不同用户和不同服务器的草稿与记录隔离', async () => {
+  it('同一浏览器中不同用户和不同服务器的记录隔离', async () => {
     const name = identity(); const alice = local(name); const bob = local(name, 'server|bob'); const other = local(name, 'another-server|alice');
     await save(alice.store, '私密');
-    await alice.store.draft({ key: 'draft', entryId: 'moment-draft', input: input('草稿', 'moment'), version: 0, updatedAt: new Date().toISOString() });
-    for (const account of [bob, other]) { const state = await account.repository.read(); expect(entriesOf(state)).toEqual([]); expect(state.drafts).toEqual({}); }
+    for (const account of [bob, other]) { const state = await account.repository.read(); expect(entriesOf(state)).toEqual([]); }
   });
   it('并发标签页不能用旧版本覆盖，事务异常不部分写入', async () => {
     const name = identity(); const first = local(name); const second = local(name);
     await save(first.store, '原文'); await save(second.store, '另一页的新内容');
-    await expect(first.store.save(input('旧内容'), 'diary:2026-12-23', 1, 'draft')).rejects.toMatchObject({ code: 'LOCAL_CONFLICT' });
+    await expect(first.store.save(input('旧内容'), 'diary:2026-12-23', 1)).rejects.toMatchObject({ code: 'LOCAL_CONFLICT' });
     await expect(first.repository.update(state => { state.cursor = 999; throw new Error('模拟存储失败'); })).rejects.toThrow('模拟存储失败');
     expect((await first.repository.read()).cursor).toBe(0);
     expect(entriesOf(await first.repository.read())[0].content).toBe('另一页的新内容');
   });
-  it('超长未提交文字仍能存为草稿，正式保存拒绝且不损坏原文', async () => {
+  it('超长文字正式保存被拒绝且不损坏原文', async () => {
     const { store, repository } = local(); await save(store, '原文');
-    const draft = { key: 'diary:2026-12-23', entryId: 'diary:2026-12-23', input: input('字'.repeat(10001)), version: 1, updatedAt: new Date().toISOString() };
-    await store.draft(draft); await expect(store.save(draft.input, draft.entryId, 1, draft.key)).rejects.toMatchObject({ code: 'TOO_LONG' });
-    const state = await repository.read(); expect(state.drafts[draft.key].input.content.length).toBe(10001); expect(entriesOf(state)[0].content).toBe('原文');
+    await expect(store.save(input('字'.repeat(10001)), 'diary:2026-12-23', 1)).rejects.toMatchObject({ code: 'TOO_LONG' });
+    const state = await repository.read(); expect(entriesOf(state)[0].content).toBe('原文');
   });
   it('退出清除缓存后，在途页面不能重新写回；原账号重新验证可打开空缓存', async () => {
     const name = identity(); const first = local(name); const oldTab = local(name);
@@ -81,7 +79,7 @@ describe('异步本机存储与账号边界', () => {
     expect(entriesOf(await reopened.repository.read())).toEqual([]);
     await expect(oldTab.repository.update(state => { state.cursor = 100; })).rejects.toMatchObject({ code: 'ACCOUNT_CLOSED' });
   });
-  it('备份校验后整体恢复，不覆盖已有记录，包含草稿与冲突副本', async () => {
+  it('备份校验后整体恢复，不覆盖已有记录', async () => {
     const original = local(); await save(original.store, '备份原文');
     const backup = await original.store.exportBackup(); const target = local();
     expect(await target.store.importBackup(backup)).toEqual({ imported: 1, skipped: 0 });
@@ -94,9 +92,9 @@ describe('异步本机存储与账号边界', () => {
     const { store, repository } = local();
     const future = { ...input('曾经写下的记录', 'diary', '2099-01-01'), id: 'diary:2099-01-01', revision: 1, createdAt: '2099-01-01T00:00:00.000Z', updatedAt: '2099-01-01T00:00:00.000Z' };
     await store.importBackup(JSON.stringify({ format: 'wanzi-diary', version: 1, entries: [future] }));
-    await store.save({ ...future, content: '校准时钟后继续写' }, future.id, 1, future.id);
+    await store.save({ ...future, content: '校准时钟后继续写' }, future.id, 1);
     expect(entriesOf(await repository.read())[0].content).toBe('校准时钟后继续写');
-    await expect(store.save(input('不能新建未来', 'diary', '2099-01-02'), 'diary:2099-01-02', 0, 'new')).rejects.toMatchObject({ code: 'FUTURE_DATE' });
+    await expect(store.save(input('不能新建未来', 'diary', '2099-01-02'), 'diary:2099-01-02', 0)).rejects.toMatchObject({ code: 'FUTURE_DATE' });
   });
 });
 
@@ -147,18 +145,16 @@ describe('真实协议的离线队列与版本核对', () => {
     expect(entriesOf(await repository.read())[0].content).toBe('在途期间的第二版');
     await engine.sync(); expect([...server.entries.values()][0].entry.content).toBe('在途期间的第二版');
   });
-  it('同日冲突保留双方文字，合并只产生草稿，明确保存后才上传', async () => {
+  it('同日冲突保留双方文字，明确选择前不上传', async () => {
     const server = new Server(); const first = local(); const second = local();
     const firstEngine = new SyncEngine(first.store, server); const secondEngine = new SyncEngine(second.store, server);
     await save(first.store, '最初'); await firstEngine.sync(); await secondEngine.sync();
     await save(first.store, '设备一新增'); await firstEngine.sync(); await save(second.store, '设备二新增'); await secondEngine.sync();
-    const id = 'diary:2026-12-23'; let state = await second.repository.read();
+    const id = 'diary:2026-12-23'; const state = await second.repository.read();
     expect(state.items[id].current.content).toBe('设备二新增'); expect(state.items[id].conflict.entry.content).toBe('设备一新增');
-    await second.store.resolve(id, 'merge', state.items[id].conflict.revision); state = await second.repository.read();
-    expect(state.drafts[id].input.content).toContain('设备二新增'); expect(state.drafts[id].input.content).toContain('设备一新增');
     await secondEngine.sync(); expect(server.entries.get(id).entry.content).toBe('设备一新增');
-    const draft = state.drafts[id]; await second.store.save(draft.input, id, draft.version, id); await secondEngine.sync();
-    expect(server.entries.get(id).entry.content).toContain('设备二新增');
+    await second.store.resolve(id, 'cloud', state.items[id].conflict.revision); await secondEngine.sync();
+    expect((await second.repository.read()).items[id].current.content).toBe('设备一新增');
   });
   it('选择本机版本后若远端再次变化，会重新冲突，不能覆盖未核对内容', async () => {
     const server = new Server(); const first = local(); const second = local(); const id = 'diary:2026-12-23';
