@@ -77,3 +77,16 @@ test('读取备份文件前先取得用户隐私同意，取消时不读取或�
   profile.onPrivacyAgreed();
   assert.equal(target.listDay('2026-12-22').moments[0].content, '需要用户主动恢复的片段');
 });
+
+test('我的页面支持数据存储、MCP 连接与其他 Tab 切换', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  const page = loadPage('pages/profile/profile.js', { getStore: () => store, getSync: () => ({ status: () => ({ mode: 'cloud', pending: 0, conflicts: 0, syncing: false, error: '', lastSyncedAt: '' }) }) });
+  page.onShow();
+  assert.equal(page.data.tab, 'storage');
+  page.onTab({ currentTarget: { dataset: { tab: 'mcp' } } });
+  assert.equal(page.data.tab, 'mcp');
+  page.onTab({ currentTarget: { dataset: { tab: 'more' } } });
+  assert.equal(page.data.tab, 'more');
+  page.onTab({ currentTarget: { dataset: { tab: 'unknown' } } });
+  assert.equal(page.data.tab, 'more');
+});

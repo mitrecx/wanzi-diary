@@ -160,10 +160,15 @@ async function run() {
     passed('明确选择本地后，取消改回云端不会登录或切换模式');
     await miniProgram.navigateBack();
     page = await waitPage(miniProgram, 'pages/profile/profile');
-    await (await page.$('.privacy-settings')).tap();
-    await waitPage(miniProgram, 'pages/privacy/privacy');
-    await captureScreenshot(miniProgram, 'native-privacy.png');
-    passed('我的统计、容量提示与隐私说明均可打开');
+    await (await page.$('.profile-tab-mcp')).tap();
+    await waitForData(page, data => data.tab === 'mcp', '切换到 MCP 连接 Tab');
+    await page.waitFor('.mcp-settings');
+    await (await page.$('.profile-tab-more')).tap();
+    await waitForData(page, data => data.tab === 'more', '切换到其他 Tab');
+    await page.waitFor('.web-login');
+    await (await page.$('.profile-tab-storage')).tap();
+    await waitForData(page, data => data.tab === 'storage', '切回数据存储 Tab');
+    passed('我的统计、容量提示和分类 Tab 均可打开');
     assert.equal(report.runtimeErrors.length, 0, JSON.stringify(report.runtimeErrors));
     report.status = 'passed';
   } catch (error) {

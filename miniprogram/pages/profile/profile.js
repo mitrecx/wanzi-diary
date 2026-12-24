@@ -3,7 +3,7 @@ const { protectPage } = require('../../lib/presentation');
 const version = require('../../version');
 
 Page({
-  data: { stats: { diaryCount: 0, momentCount: 0, dayCount: 0, wordCount: 0, streakDays: 0 }, wordLabel: '0', capacity: null, working: false, error: '', version, cloudMode: true, syncLabel: '正在准备连接云端', showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
+  data: { tab: 'storage', stats: { diaryCount: 0, momentCount: 0, dayCount: 0, wordCount: 0, streakDays: 0 }, wordLabel: '0', capacity: null, working: false, error: '', version, cloudMode: true, syncLabel: '正在准备连接云端', showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
   onShow() { protectPage(); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
   refresh() {
     try {
@@ -14,8 +14,8 @@ Page({
       this.setData({ stats, wordLabel: stats.wordCount.toLocaleString(), capacity: store.getCapacity(), cloudMode: Boolean(sync && sync.mode === 'cloud'), syncLabel, error: '' });
     } catch (error) { this.setData({ error: error.message }); }
   },
+  onTab(event) { const tab = event.currentTarget.dataset.tab; if (['storage', 'mcp', 'more'].includes(tab)) this.setData({ tab }); },
   onCalendar() { wx.switchTab({ url: '/pages/calendar/calendar' }); },
-  onPrivacy() { wx.navigateTo({ url: '/pages/privacy/privacy' }); },
   onStorage() { wx.navigateTo({ url: '/pages/storage/storage' }); },
   onWebLogin() { wx.navigateTo({ url: '/pages/web-login/web-login' }); },
   onMcp() { wx.navigateTo({ url: '/pages/mcp/mcp' }); },
