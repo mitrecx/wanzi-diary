@@ -16,6 +16,7 @@ Page({
   onCalendar() { wx.switchTab({ url: '/pages/calendar/calendar' }); },
   onPrivacy() { wx.navigateTo({ url: '/pages/privacy/privacy' }); },
   onStorage() { wx.navigateTo({ url: '/pages/storage/storage' }); },
+  onWebLogin() { wx.navigateTo({ url: '/pages/web-login/web-login' }); },
   onMcp() { wx.navigateTo({ url: '/pages/mcp/mcp' }); },
   onExport() {
     if (this.data.working) return;

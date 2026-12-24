@@ -1,9 +1,13 @@
 <view class="page web-login-page">
   <view class="login-mark">予己</view>
   <view class="login-title">{{state === 'confirmed' ? '电脑已获准登录' : state === 'cancelled' ? '已取消电脑登录' : '在电脑上，继续写自己'}}</view>
-  <view wx:if="loading" class="login-description">正在核对登录请求…</view>
-  <view wx:elif="error" class="login-error" role="alert">{{error}}</view>
-  <block wx:elif="state === 'waiting'">
+  <view wx:if="{{loading}}" class="login-description">正在核对登录请求…</view>
+  <view wx:elif="{{error}}" class="login-error" role="alert">{{error}}</view>
+  <block wx:elif="{{state === 'scan'}}">
+    <view class="login-description">先在电脑打开一万字日记网页并生成登录二维码，再用这里的相机扫描。</view>
+    <button class="login-confirm" bindtap="onScan" loading="{{working}}" disabled="{{working}}">扫描电脑二维码</button>
+  </block>
+  <block wx:elif="{{state === 'waiting'}}">
     <view class="login-description">你正在允许以下网站访问你的云端日记与 Moments。</view>
     <view class="login-origin">{{origin}}</view>
     <view class="login-description">请确认这是你本人打开的电脑页面。此操作不会自动开启手机端的云同步，也不会上传手机上仅本地保存的记录。</view>
@@ -11,5 +15,6 @@
     <button class="login-cancel" bindtap="onCancel" disabled="{{working}}">取消登录</button>
   </block>
   <view wx:else class="login-description">{{state === 'confirmed' ? '请回到电脑页面。公用电脑使用后，记得退出登录。' : '电脑无法访问你的记录。你可以关闭此页面。'}}</view>
-  <button wx:if="state !== 'waiting' || error" class="login-cancel" bindtap="onHome">回到日记本</button>
+  <button wx:if="{{error}}" class="login-confirm" bindtap="onScan" loading="{{working}}" disabled="{{working}}">重新扫描</button>
+  <button wx:if="{{state !== 'waiting' || error}}" class="login-cancel" bindtap="onHome">回到日记本</button>
 </view>

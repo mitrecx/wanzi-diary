@@ -6,7 +6,7 @@
 
 | 检查 | 结果 | 证据或命令 |
 | --- | --- | --- |
-| 小程序记录、页面、网络和同步逻辑 | 63 项通过 | `npm test` |
+| 小程序记录、页面、网络和同步逻辑 | 66 项通过 | `npm test` |
 | 原生页面与配置编译 | 8 页通过 | `npm run check` |
 | 后端真实 PostgreSQL 19 | 40 项通过 | `artifacts/server-tests.xml` |
 | 官方 MCP SDK 真实 HTTP | 包含在后端测试中，通过 | `test_official_sdk_over_real_http_keeps_concurrent_accounts_isolated` |

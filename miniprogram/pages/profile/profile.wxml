@@ -6,6 +6,7 @@
   <view class="profile-actions paper"><button class="action-row mcp-settings" bindtap="onMcp"><view><text class="action-title">连接智能体 · MCP</text><text class="action-subtitle">用自己的智能体查阅云端记录</text></view><text class="action-arrow">›</text></button></view>
   <view wx:if="{{error}}" class="error-box profile-error">{{error}}</view>
   <view class="profile-actions paper">
+    <button class="action-row web-login" bindtap="onWebLogin"><view><text class="action-title">电脑登录</text><text class="action-subtitle">扫描电脑网页上的二维码，在大屏继续写</text></view><text class="action-arrow">›</text></button>
     <button class="action-row" bindtap="onCalendar"><view><text class="action-title">回看我的记录</text><text class="action-subtitle">在日历里找到过去的一天</text></view><text class="action-arrow">›</text></button>
     <button class="action-row export-backup" bindtap="onExport" disabled="{{working}}"><view><text class="action-title">导出备份</text><text class="action-subtitle">把日记和片段保存为 JSON 文件</text></view><text class="action-arrow">↗</text></button>
     <button class="action-row import-backup" bindtap="onImport" disabled="{{working}}"><view><text class="action-title">从备份恢复</text><text class="action-subtitle">只添加缺少的记录，不覆盖已有内容</text></view><text class="action-arrow">↙</text></button>
