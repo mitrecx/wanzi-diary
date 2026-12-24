@@ -6,7 +6,7 @@ const STATE_PREFIX = 'wanzi:v1:sync:entry:';
 function copy(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
 function sameContent(first, second) {
   if (!first || !second) return !first && !second;
-  return ['id', 'type', 'date', 'title', 'content', 'mood', 'place', 'weather'].every(field => (first[field] || '') === (second[field] || ''));
+  return ['id', 'type', 'date', 'title', 'content', 'mood', 'place', 'weather'].every(field => (first[field] || '') === (second[field] || '')) && JSON.stringify(first.attachments || []) === JSON.stringify(second.attachments || []);
 }
 
 function validateRemote(remote) {
@@ -18,7 +18,7 @@ function validateRemote(remote) {
   return copy(remote);
 }
 
-function createSyncService({ storage, store, api, isEditing = () => false, now = () => new Date(), createId = () => `mutation-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}` }) {
+function createSyncService({ storage, store, api, media = null, isEditing = () => false, now = () => new Date(), createId = () => `mutation-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}` }) {
   let running = null;
   let error = '';
   let errorCode = '';
@@ -114,12 +114,17 @@ function createSyncService({ storage, store, api, isEditing = () => false, now =
     }
     let remote;
     try {
+      if (media && operation.local && operation.local.attachments && operation.local.attachments.length) await media.ensureUploaded(operation.local.attachments);
       const { local, ...payload } = operation;
       const response = await api.push(payload);
       if (settings().mode !== 'cloud') return;
       ensureNotEditing();
       remote = validateRemote(response.current);
     } catch (failure) {
+      if (failure.code === 'MEDIA_MISSING' && media && operation.local && operation.local.attachments) {
+        operation.local.attachments.forEach(item => media.markPending(item.id));
+        throw new DiaryError('MEDIA_PENDING', '有图片尚未上传完整，已保留在本机并会在稍后重试。');
+      }
       if (failure.code !== 'CONFLICT' || !failure.current) throw failure;
       remote = validateRemote(failure.current);
       if (!sameContent(store.getEntry(id), remote.deleted ? null : remote.entry)) {

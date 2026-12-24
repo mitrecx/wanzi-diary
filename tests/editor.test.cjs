@@ -186,3 +186,82 @@ test('开启设置后今天的日记自动获取地点天气，失败时保持�
   assert.equal(failed.data.showLocation, false);
   failed.onUnload();
 });
+
+test('编辑器支持相册和拍照选择、移除图片，并可只保存图片', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { createMediaFixture, tempImage } = require('./helpers/media.cjs');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-editor-photo-'));
+  const storage = createMemoryStorage();
+  const store = createDiaryStore(storage);
+  const fixture = createMediaFixture(directory, storage);
+  let chooseOptions;
+  const editor = loadPage('pages/editor/editor.js', { getStore: () => store, getMedia: () => fixture.media, globalData: {} }, {
+    chooseMedia(options) {
+      chooseOptions = options;
+      options.success({ tempFiles: [{ tempFilePath: tempImage(directory), width: 120, height: 80 }] });
+    },
+    previewImage() {}
+  });
+  const date = formatDate(new Date());
+  editor.onLoad({ type: 'moment', date });
+  editor.onChoosePhoto();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(Array.from(chooseOptions.mediaType), ['image']);
+  assert.deepEqual(Array.from(chooseOptions.sourceType), ['album', 'camera']);
+  assert.equal(editor.data.attachments.length, 1);
+  assert.ok(editor.data.photos[0].src);
+  assert.equal(editor.data.canSave, true);
+  assert.equal(editor.data.dirty, true);
+  editor.onSave();
+  const saved = store.listDay(date).moments[0];
+  assert.equal(saved.content, '');
+  assert.equal(saved.attachments.length, 1);
+  editor.onUnload();
+  fs.rmSync(directory, { recursive: true, force: true });
+});
+
+test('编辑器移除最后一张图片且没有文字时不能保存', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { createMediaFixture, tempImage } = require('./helpers/media.cjs');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-editor-remove-'));
+  const storage = createMemoryStorage();
+  const store = createDiaryStore(storage);
+  const fixture = createMediaFixture(directory, storage);
+  const date = formatDate(new Date());
+  const editor = loadPage('pages/editor/editor.js', { getStore: () => store, getMedia: () => fixture.media, globalData: {} }, {
+    chooseMedia(options) { options.success({ tempFiles: [{ tempFilePath: tempImage(directory), width: 120, height: 80 }] }); }
+  });
+  editor.onLoad({ type: 'diary', date });
+  editor.onChoosePhoto();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(editor.data.attachments.length, 1);
+  editor.onRemovePhoto({ currentTarget: { dataset: { index: 0 } } });
+  assert.equal(editor.data.attachments.length, 0);
+  assert.equal(editor.data.canSave, false);
+  editor.onSave();
+  assert.equal(store.listDay(date).diary, null);
+  editor.onUnload();
+  fs.rmSync(directory, { recursive: true, force: true });
+});
+
+test('选择图片前先确认隐私授权，取消不会调用相机或相册', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  let picked = 0;
+  let privacy;
+  const editor = loadPage('pages/editor/editor.js', { getStore: () => store, globalData: {} }, {
+    getPrivacySetting(options) { privacy = options; options.success({ needAuthorization: true, privacyContractName: '《用户隐私保护指引》' }); },
+    chooseMedia() { picked += 1; }
+  });
+  editor.onLoad({ type: 'diary', date: formatDate(new Date()) });
+  editor.onChoosePhoto();
+  assert.equal(editor.data.showPrivacy, true);
+  assert.equal(editor.data.privacyContractName, '《用户隐私保护指引》');
+  assert.equal(picked, 0);
+  editor.onCancelPrivacy();
+  assert.equal(editor.data.showPrivacy, false);
+  assert.equal(picked, 0);
+  editor.onChoosePhoto();
+  editor.onPrivacyAgreed();
+  assert.equal(picked, 1);
+  editor.onUnload();
+});

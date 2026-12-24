@@ -3,6 +3,8 @@ const { formatDate, isValidDate, shiftDate, countWords } = require('./calendar')
 const RECORD_PREFIX = 'wanzi:v1:record:';
 const MOODS = ['', 'calm', 'happy', 'moved', 'low', 'tired'];
 const LIMITS = { diary: 10000, moment: 1000 };
+const ATTACHMENT_LIMIT = 9;
+const MEDIA_ID = /^[a-zA-Z0-9_-]{16,80}$/;
 
 class DiaryError extends Error {
   constructor(code, message) {
@@ -28,12 +30,24 @@ function validTimestamp(value) {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value;
 }
 
+function normalizeAttachments(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > ATTACHMENT_LIMIT) fail('INVALID_ATTACHMENT', '每篇记录最多添加 9 张图片。');
+  const seen = new Set();
+  return value.map(item => {
+    if (!item || typeof item.id !== 'string' || !MEDIA_ID.test(item.id) || seen.has(item.id) || !Number.isInteger(item.width) || !Number.isInteger(item.height) || item.width < 1 || item.height < 1 || item.width > 10000 || item.height > 10000) fail('INVALID_ATTACHMENT', '图片信息不正确，请重新添加。');
+    seen.add(item.id);
+    return { id: item.id, width: item.width, height: item.height };
+  });
+}
+
 function normalizeInput(input, allowEmpty = false) {
   if (!input || !Object.prototype.hasOwnProperty.call(LIMITS, input.type)) fail('INVALID_TYPE', '请选择日记或片段。');
   if (!isValidDate(input.date)) fail('INVALID_DATE', '请选择有效日期。');
-  if (typeof input.content !== 'string') fail('EMPTY_CONTENT', '写一点内容再保存吧。');
+  if (typeof input.content !== 'string') fail('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
   const content = input.content.replace(/\r\n?/g, '\n');
-  if (!allowEmpty && !content.trim()) fail('EMPTY_CONTENT', '写一点内容再保存吧。');
+  const attachments = normalizeAttachments(input.attachments);
+  if (!allowEmpty && !content.trim() && !attachments.length) fail('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
   if (Array.from(content).length > LIMITS[input.type]) fail('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '片段最多一千字，请精简后保存。');
   const title = typeof input.title === 'string' ? input.title.trim() : '';
   if (Array.from(title).length > 40) fail('TITLE_TOO_LONG', '标题最多 40 字。');
@@ -45,7 +59,7 @@ function normalizeInput(input, allowEmpty = false) {
   const place = rawPlace.trim();
   const weather = rawWeather.trim();
   if (Array.from(place).length > 80 || Array.from(weather).length > 60) fail('LOCATION_TOO_LONG', '地点最多 80 字，天气最多 60 字。');
-  return { type: input.type, date: input.date, title: input.type === 'diary' ? title : '', content, mood, place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '' };
+  return { type: input.type, date: input.date, title: input.type === 'diary' ? title : '', content, mood, place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '', attachments };
 }
 
 function validateRecord(record) {
@@ -196,17 +210,21 @@ function createDiaryStore(storage, options = {}) {
     return JSON.stringify({ format: 'wanzi-diary', version: 1, exportedAt: now().toISOString(), entries: listEntries().sort((first, second) => first.id.localeCompare(second.id)) }, null, 2);
   }
 
-  function importBackup(text) {
-    let entries;
+  function validateBackup(text) {
     try {
-      if (typeof text !== 'string' || text.length > 10 * 1024 * 1024) throw new Error('size');
+      if (typeof text !== 'string' || text.length > 50 * 1024 * 1024) throw new Error('size');
       const backup = JSON.parse(text);
       if (!backup || backup.format !== 'wanzi-diary' || backup.version !== 1 || !Array.isArray(backup.entries) || backup.entries.length > 20000) throw new Error('format');
-      entries = backup.entries.map(entry => validateRecord(entry));
+      const entries = backup.entries.map(entry => validateRecord(entry));
       if (new Set(entries.map(entry => entry.id)).size !== entries.length) throw new Error('duplicate');
+      return entries;
     } catch (error) {
       fail('INVALID_BACKUP', '这不是有效的一万字日记备份文件，现有记录没有变化。');
     }
+  }
+
+  function importBackup(text) {
+    const entries = validateBackup(text);
     const additions = entries.filter(entry => !read(RECORD_PREFIX + entry.id));
     const written = [];
     try {
@@ -230,7 +248,7 @@ function createDiaryStore(storage, options = {}) {
     }
   }
 
-  return { saveEntry, getEntry, deleteEntry, listEntries, listDay, listMonth, getStats, exportBackup, importBackup, getCapacity, applyRemote, subscribe };
+  return { saveEntry, getEntry, deleteEntry, listEntries, listDay, listMonth, getStats, exportBackup, validateBackup, importBackup, getCapacity, applyRemote, subscribe };
 }
 
-module.exports = { createDiaryStore, DiaryError, LIMITS, MOODS, validateRecord };
+module.exports = { createDiaryStore, DiaryError, LIMITS, MOODS, ATTACHMENT_LIMIT, MEDIA_ID, validateRecord };

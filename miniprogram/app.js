@@ -1,6 +1,7 @@
 const { createDiaryStore } = require('./lib/diary-store');
 const { createSyncService } = require('./lib/sync-service');
 const { createServerApi } = require('./lib/server-api');
+const { createMediaStore } = require('./lib/media-store');
 const config = require('./config');
 const version = require('./version');
 
@@ -20,7 +21,8 @@ App({
     this.store = createDiaryStore(storage);
     try { wx.getStorageInfoSync().keys.filter(key => key.startsWith('wanzi:v1:draft:')).forEach(key => wx.removeStorageSync(key)); } catch (error) {}
     this.serverApi = createServerApi({ platform: wx, storage, baseUrl: config.apiBaseUrl });
-    this.syncService = createSyncService({ storage, store: this.store, api: this.serverApi, isEditing: () => getCurrentPages().some(page => page.route === 'pages/editor/editor') });
+    this.mediaStore = createMediaStore({ platform: wx, storage, api: this.serverApi });
+    this.syncService = createSyncService({ storage, store: this.store, api: this.serverApi, media: this.mediaStore, isEditing: () => getCurrentPages().some(page => page.route === 'pages/editor/editor') });
     this.store.subscribe(() => this.requestSync());
     this.syncService.subscribe(status => {
       if (!status.syncing) {
@@ -28,6 +30,7 @@ App({
         const current = pages[pages.length - 1];
         if (current && !current.route.includes('/editor/') && current.refresh) current.refresh();
         if (status.mode === 'cloud' && status.pending && !status.error && !status.conflicts) this.requestSync();
+        if (status.errorCode === 'MEDIA_PENDING' && !status.syncing) this.requestSync();
       }
     });
     if (wx.onNetworkStatusChange) wx.onNetworkStatusChange(event => { if (event.isConnected) this.requestSync(); });
@@ -40,5 +43,6 @@ App({
   },
   getStore() { return this.store; },
   getServerApi() { return this.serverApi; },
+  getMedia() { return this.mediaStore; },
   getSync() { return this.syncService; }
 });

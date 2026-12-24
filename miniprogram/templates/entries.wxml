@@ -3,7 +3,8 @@
   <view wx:if="{{diary}}" class="paper diary-card" bindtap="onOpenEntry" data-id="{{diary.id}}" role="button" aria-label="打开这天的日记">
     <view class="entry-head"><text>{{diary.wordLabel}} 字</text></view>
     <view wx:if="{{diary.place || diary.weather}}" class="place-weather">{{diary.place}}{{diary.place && diary.weather ? ' · ' : ''}}{{diary.weather}}</view>
-    <text class="entry-body">{{diary.content}}</text>
+    <text wx:if="{{diary.content}}" class="entry-body">{{diary.content}}</text>
+    <view wx:if="{{diary.photos.length}}" class="entry-photo-grid"><image wx:for="{{diary.photos}}" wx:key="id" class="entry-photo" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="onOpenEntry" data-id="{{diary.id}}" aria-label="日记图片" /></view>
     <view class="entry-foot"><text wx:if="{{diary.moodLabel}}" class="mood-tag">{{diary.moodLabel}}</text><text class="edit-action">编辑 ↗</text></view>
   </view>
   <view wx:else class="paper empty-diary">
@@ -16,7 +17,8 @@
   <view wx:if="{{!moments.length}}" class="empty-moments">不用等到一天结束。<view>有感而发的时候，就记一刻。</view></view>
   <view wx:for="{{moments}}" wx:key="id" class="moment-entry" bindtap="onOpenEntry" data-id="{{item.id}}" role="button" aria-label="打开片段">
     <view class="moment-time"><text>{{item.time}}</text><text wx:if="{{item.moodLabel}}">{{item.moodLabel}}</text></view>
-    <text class="entry-body">{{item.content}}</text>
+    <text wx:if="{{item.content}}" class="entry-body">{{item.content}}</text>
+    <view wx:if="{{item.photos.length}}" class="entry-photo-grid"><image wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" class="entry-photo" src="{{photo.src}}" mode="aspectFill" data-src="{{photo.src}}" bindtap="onOpenEntry" data-id="{{item.id}}" aria-label="片段图片" /></view>
     <view class="entry-foot"><text class="edit-action">编辑 ↗</text></view>
   </view>
 </template>

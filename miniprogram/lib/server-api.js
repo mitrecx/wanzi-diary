@@ -69,10 +69,47 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
   function push(operation) {
     let entry = null;
     if (operation.entry) {
-      const { type, date, title, content, mood, place, weather, createdAt } = operation.entry;
+      const { type, date, title, content, mood, place, weather, createdAt, attachments } = operation.entry;
       entry = { type, date, title, content, mood, place: place || '', weather: weather || '', createdAt };
+      if (Array.isArray(attachments)) entry.attachments = attachments.map(item => ({ id: item.id, width: item.width, height: item.height }));
     }
     return request('/sync/push', 'POST', { mutationId: operation.mutationId, entryId: operation.entryId, baseRevision: operation.baseRevision, deleted: operation.deleted, entry });
+  }
+
+  function uploadMedia(id, bytes, contentType = 'image/jpeg') {
+    return authenticate().then(() => new Promise((resolve, reject) => {
+      const identity = currentSession();
+      if (!address || !identity) { reject(new DiaryError('NOT_CONFIGURED', '云端服务尚未配置。')); return; }
+      platform.request({
+        url: address + `/media/${encodeURIComponent(id)}`, method: 'PUT', data: bytes, timeout: 60000,
+        header: { 'Content-Type': contentType, Authorization: `Bearer ${identity.token}` },
+        success(response) {
+          if (response.statusCode >= 200 && response.statusCode < 300) { resolve(response.data); return; }
+          if (response.statusCode === 401) { session = null; try { storage.remove(SESSION_KEY); } catch (failure) {} }
+          const payload = response.data && typeof response.data === 'object' ? response.data : {};
+          reject(new DiaryError(payload.error && payload.error.code || 'UPLOAD_FAILED', payload.error && payload.error.message || '图片上传失败，稍后会自动重试。'));
+        },
+        fail() { reject(new DiaryError('NETWORK', '暂时无法上传图片，图片仍保存在本机，请检查网络后重试。')); }
+      });
+    }));
+  }
+
+  function downloadMedia(id, variant = 'thumb') {
+    return authenticate().then(() => new Promise((resolve, reject) => {
+      const identity = currentSession();
+      if (!address || !identity) { reject(new DiaryError('NOT_CONFIGURED', '云端服务尚未配置。')); return; }
+      if (!platform.downloadFile) { reject(new DiaryError('DOWNLOAD_UNAVAILABLE', '当前环境不支持读取云端图片。')); return; }
+      platform.downloadFile({
+        url: address + `/media/${encodeURIComponent(id)}?variant=${variant === 'main' ? 'main' : 'thumb'}`,
+        header: { Authorization: `Bearer ${identity.token}` }, timeout: 30000,
+        success(response) {
+          if (response.statusCode >= 200 && response.statusCode < 300) { resolve(response.tempFilePath); return; }
+          if (response.statusCode === 401) { session = null; try { storage.remove(SESSION_KEY); } catch (failure) {} }
+          reject(new DiaryError('MEDIA_DOWNLOAD_FAILED', '图片暂时无法读取，请稍后重试。'));
+        },
+        fail() { reject(new DiaryError('NETWORK', '暂时无法下载图片，请检查网络后重试。')); }
+      });
+    }));
   }
 
   async function scanWebLogin(id) {
@@ -109,7 +146,7 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
     return request(`/mcp/connections/${id}`, 'DELETE');
   }
 
-  return { isConfigured: () => Boolean(address), authenticate, push, scanWebLogin, decideWebLogin, getWeather, listMcpConnections, createMcpConnection, revokeMcpConnection, pull: cursor => request('/sync/pull', 'GET', { after: cursor, limit: 50 }) };
+  return { isConfigured: () => Boolean(address), authenticate, push, uploadMedia, downloadMedia, scanWebLogin, decideWebLogin, getWeather, listMcpConnections, createMcpConnection, revokeMcpConnection, pull: cursor => request('/sync/pull', 'GET', { after: cursor, limit: 50 }) };
 }
 
 module.exports = { createServerApi };

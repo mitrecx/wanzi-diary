@@ -41,3 +41,6 @@ button[disabled] { opacity: .42; }
 .moment-entry .entry-body { margin-top: 7px; -webkit-line-clamp: 6; }
 .private-footnote { margin-top: 28px; padding: 14px 0; text-align: center; color: #7D847B; font-size: 11px; }
 @media (min-width: 600px) { .page { padding-left: 32px; padding-right: 32px; } }
+
+.entry-photo-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.entry-photo { width: 78px; height: 78px; border-radius: 8px; background: #EEEADD; display: block; }

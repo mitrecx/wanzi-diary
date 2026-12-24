@@ -17,8 +17,20 @@ Page({
     try {
       const day = getApp().getStore().listDay(selectedDate);
       this.setData({ cloudMode: Boolean(getApp().getSync && getApp().getSync().status().mode === 'cloud') });
-      this.setData({ today, selectedDate, parts: dateParts(selectedDate), selectedLabel: dateLabel(selectedDate, today), isToday: selectedDate === today, diary: presentEntry(day.diary), moments: day.moments.slice().sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id)).map(presentEntry), error: '' });
+      const media = getApp().getMedia ? getApp().getMedia() : null;
+      const diary = presentEntry(day.diary, media);
+      const moments = day.moments.slice().sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id)).map(entry => presentEntry(entry, media));
+      this.setData({ today, selectedDate, parts: dateParts(selectedDate), selectedLabel: dateLabel(selectedDate, today), isToday: selectedDate === today, diary, moments, error: '' });
+      this.loadPhotos([diary, ...moments]);
     } catch (error) { this.setData({ error: error.message }); }
+  },
+  loadPhotos(entries) {
+    const media = getApp().getMedia && getApp().getMedia();
+    if (!media || this._loadingPhotos) return;
+    const attachments = entries.filter(Boolean).flatMap(entry => entry.attachments || []).filter(item => !media.localPath(item.id, 'thumb') && !media.localPath(item.id, 'main'));
+    if (!attachments.length) return;
+    this._loadingPhotos = true;
+    media.ensureDisplay(attachments, 'thumb').then(changed => { if (changed) this.refresh(); }).catch(() => {}).finally(() => { this._loadingPhotos = false; });
   },
   onPreviousDay() { this.setData({ selectedDate: shiftDate(this.data.selectedDate, -1) }); this.refresh(); },
   onNextDay() { if (this.data.selectedDate < this.data.today) { this.setData({ selectedDate: shiftDate(this.data.selectedDate, 1) }); this.refresh(); } },

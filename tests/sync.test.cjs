@@ -3,10 +3,12 @@ const { test } = require('node:test');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
 const { createSyncService } = require('../miniprogram/lib/sync-service');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
+const { createMediaFixture } = require('./helpers/media.cjs');
 
 function createServer() {
   const entries = new Map();
   const mutations = new Map();
+  const media = new Map();
   let sequence = 0;
   let online = true;
   let userId = 'user-one';
@@ -19,6 +21,7 @@ function createServer() {
   return {
     entries,
     mutations,
+    media,
     setOnline(value) { online = value; },
     setUser(value) { userId = value; },
     loseNextResponse() { loseResponse = true; },
@@ -38,9 +41,17 @@ function createServer() {
         const page = changes.slice(0, 2);
         return { entries: structuredClone(page), cursor: page.length ? page[page.length - 1].sequence : sequence, hasMore: changes.length > page.length };
       },
+      async uploadMedia(id, bytes, mime) {
+        check();
+        if (!media.has(id)) media.set(id, { bytes: Buffer.from(bytes), mime });
+        return { id, width: 120, height: 80 };
+      },
       async push(operation) {
         check();
         if (mutations.has(operation.mutationId)) return structuredClone(mutations.get(operation.mutationId));
+        if (operation.entry && operation.entry.attachments && operation.entry.attachments.some(item => !media.has(item.id))) {
+          throw Object.assign(new Error('图片尚未上传'), { code: 'MEDIA_MISSING' });
+        }
         const existing = entries.get(operation.entryId);
         if ((existing ? existing.revision : 0) !== operation.baseRevision) {
           throw Object.assign(new Error('记录发生冲突'), { code: 'CONFLICT', current: structuredClone(existing) });
@@ -337,4 +348,41 @@ test('小程序地点和天气随日记同步到云端并在另一设备取回',
   await second.sync.sync();
   assert.equal(second.store.listDay('2026-12-23').diary.place, '上海市 黄浦区');
   assert.equal(second.store.listDay('2026-12-23').diary.weather, '晴 20°C');
+});
+
+test('照片先上传再提交记录，离线保存与图片在联网后一起同步', async () => {
+  const server = createServer();
+  server.setOnline(false);
+  const directory = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'wanzi-sync-media-'));
+  const storage = createMemoryStorage();
+  const fixture = createMediaFixture(directory, storage, { api: { uploadMedia: server.api.uploadMedia } });
+  const attachment = await fixture.media.addFromTemp({ tempFilePath: require('./helpers/media.cjs').tempImage(directory), width: 120, height: 80 }, 9);
+  const first = device(server, storage, { media: fixture.media });
+  first.store.saveEntry({ type: 'moment', date: '2026-12-23', content: '', attachments: [attachment] });
+  await first.sync.sync();
+  assert.equal(first.sync.status().pending, 1);
+  assert.equal(server.entries.size, 0);
+  server.setOnline(true);
+  await first.sync.sync();
+  assert.equal(first.sync.status().pending, 0);
+  assert.equal(server.media.size, 1);
+  assert.deepEqual(server.entries.get('moment-device-' + server.entries.size).entry.attachments, [attachment]);
+  const secondStorage = createMemoryStorage();
+  const second = device(server, secondStorage);
+  await second.sync.sync();
+  const synced = second.store.listDay('2026-12-23').moments[0];
+  assert.deepEqual(synced.attachments, [attachment]);
+  assert.equal(synced.content, '');
+  require('node:fs').rmSync(directory, { recursive: true, force: true });
+});
+
+test('纯图片记录可保存，删除图片后空正文记录被拒绝', () => {
+  const storage = createMemoryStorage();
+  const store = createDiaryStore(storage);
+  const attachment = { id: 'photo-1234567890abcdef', width: 120, height: 80 };
+  const saved = store.saveEntry({ type: 'diary', date: '2026-12-23', content: '', attachments: [attachment] });
+  assert.equal(saved.content, '');
+  assert.deepEqual(saved.attachments, [attachment]);
+  assert.throws(() => store.saveEntry({ type: 'diary', date: '2026-12-23', content: '', attachments: [], revision: 1 }), /内容或添加图片/);
+  assert.throws(() => store.saveEntry({ type: 'diary', date: '2026-12-23', content: 'x', attachments: Array.from({ length: 10 }, (_, index) => ({ id: 'photo-' + String(index).padStart(16, '0'), width: 1, height: 1 })), revision: 1 }), /最多添加 9 张/);
 });

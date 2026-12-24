@@ -2,8 +2,26 @@
   <view class="editor-topline"><text>{{dateLabel}}</text><text>{{type === 'diary' ? '每日一篇' : '此刻片段'}}</text></view>
   <view wx:if="{{showLocation}}" class="place-row"><input class="place-input" value="{{place}}" placeholder="地点（选填）" maxlength="80" bindinput="onPlaceInput" disabled="{{saving}}" aria-label="地点" /><input class="place-input" value="{{weather}}" placeholder="天气（选填）" maxlength="60" bindinput="onWeatherInput" disabled="{{saving}}" aria-label="天气" /></view>
   <view wx:if="{{!keyboardOpen}}" class="mood-row"><text class="mood-caption">此刻心情</text><view class="mood-options"><button wx:for="{{moods}}" wx:key="id" class="mood-option {{mood === item.id ? 'chosen' : ''}}" data-mood="{{item.id}}" bindtap="onMood" aria-label="{{item.label}}"><text>{{item.symbol}}</text> {{item.label}}</button></view></view>
+  <scroll-view wx:if="{{ready}}" class="photo-strip" scroll-x="{{true}}" enable-flex="{{true}}" aria-label="图片">
+    <view class="photo-list">
+      <view wx:for="{{photos}}" wx:key="id" class="photo-tile">
+        <image wx:if="{{item.src}}" class="photo-image" src="{{item.src}}" mode="aspectFill" data-id="{{item.id}}" bindtap="onPreviewPhoto" aria-label="查看图片" />
+        <view wx:else class="photo-loading"><text>图片</text></view>
+        <button class="photo-remove" data-index="{{index}}" bindtap="onRemovePhoto" disabled="{{saving}}" aria-label="移除图片">×</button>
+      </view>
+      <button wx:if="{{attachments.length < photoLimit}}" class="photo-add" bindtap="onChoosePhoto" disabled="{{saving}}" aria-label="添加图片或拍照"><text class="photo-add-plus">＋</text><text class="photo-add-label">照片</text></button>
+    </view>
+  </scroll-view>
   <view wx:if="{{ready}}" class="writing-area paper"><textarea class="content-input" value="{{content}}" placeholder="{{placeholder}}" placeholder-class="content-placeholder" maxlength="-1" bindinput="onContentInput" adjust-position="{{false}}" show-confirm-bar="{{false}}" cursor-spacing="16" aria-label="{{type === 'diary' ? '日记正文' : '片段正文'}}" /></view>
   <view class="writing-status"><text class="writing-status-text">{{dirty ? '有未保存的修改' : (type === 'diary' ? '不必写满，写一点也很好。' : '片段也可以是一整天。')}}</text><text class="word-counter {{characterCount > limit ? 'over-limit' : ''}}">{{characterCount}} / {{limit}}</text></view>
   <view wx:if="{{error}}" class="error-box editor-error">{{error}}</view>
   <view class="editor-footer"><button wx:if="{{id}}" class="delete-button" bindtap="onDelete" disabled="{{saving}}">删除</button><button wx:if="{{dirty}}" class="discard-button" bindtap="onDiscard" disabled="{{saving}}">丢弃</button><button class="primary-button save-entry" disabled="{{!canSave || saving || !ready}}" loading="{{saving}}" bindtap="onSave">保存</button></view>
+  <view wx:if="{{showPrivacy}}" class="privacy-mask" catchtouchmove="onPrivacyTouch">
+    <view class="privacy-dialog" role="dialog" aria-label="图片与相册授权">
+      <view class="privacy-dialog-title">添加图片前，请先确认</view>
+      <view class="privacy-dialog-copy">仅在你主动添加图片或拍照时使用相册或相机。图片会压缩后保存到本机，开启云端同步时上传到你的云端空间，服务端会移除 EXIF 等图片元数据。</view>
+      <button class="privacy-contract" bindtap="onPrivacyContract">{{privacyContractName}}</button>
+      <view class="privacy-actions"><button class="secondary-button privacy-cancel" bindtap="onCancelPrivacy">暂不添加</button><button class="primary-button privacy-agree" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="onPrivacyAgreed">同意并继续</button></view>
+    </view>
+  </view>
 </view>

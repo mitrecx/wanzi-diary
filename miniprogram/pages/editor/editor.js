@@ -1,12 +1,13 @@
 const { formatDate, dateParts, countWords } = require('../../lib/calendar');
-const { LIMITS } = require('../../lib/diary-store');
+const { LIMITS, ATTACHMENT_LIMIT } = require('../../lib/diary-store');
 const { MOOD_OPTIONS, protectPage } = require('../../lib/presentation');
 const { isLocationWeatherEnabled } = require('../../lib/preferences');
 
 Page({
-  data: { type: 'diary', date: '', dateLabel: '', id: '', revision: 0, content: '', mood: '', place: '', weather: '', showLocation: false, autoLocation: false, placeholder: '', moods: MOOD_OPTIONS, wordCount: 0, characterCount: 0, limit: 10000, canSave: false, saving: false, dirty: false, error: '', keyboardOpen: false, viewportHeight: 640, ready: false, cloudMode: false },
+  data: { type: 'diary', date: '', dateLabel: '', id: '', revision: 0, content: '', mood: '', place: '', weather: '', attachments: [], photos: [], photoLimit: ATTACHMENT_LIMIT, showLocation: false, autoLocation: false, placeholder: '', moods: MOOD_OPTIONS, wordCount: 0, characterCount: 0, limit: 10000, canSave: false, saving: false, dirty: false, error: '', keyboardOpen: false, viewportHeight: 640, ready: false, cloudMode: false, showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
   onLoad(query = {}) {
     this._store = getApp().getStore();
+    this._media = getApp().getMedia ? getApp().getMedia() : null;
     this.setData({ cloudMode: Boolean(getApp().getSync && getApp().getSync().status().mode === 'cloud') });
     this._saved = false;
     this._loaded = false;
@@ -18,14 +19,16 @@ Page({
       if (query.id && !entry) throw new Error('这条记录已不存在，请返回后重新打开。');
       if (!entry && type === 'diary') entry = this._store.listDay(date).diary;
       if (entry) { date = entry.date; type = entry.type; }
-      const original = entry || { content: '', mood: '', place: '', weather: '', revision: 0, id: '' };
+      const original = entry || { content: '', mood: '', place: '', weather: '', attachments: [], revision: 0, id: '' };
+      const attachments = Array.isArray(original.attachments) ? original.attachments : [];
       const place = original.place || '';
       const weather = original.weather || '';
       const isTodayDiary = type === 'diary' && date === formatDate(new Date());
       const autoLocation = isTodayDiary && isLocationWeatherEnabled();
       const showLocation = type === 'diary' && Boolean(place || weather);
-      this._snapshot = JSON.stringify({ content: original.content, mood: original.mood, place: place.trim(), weather: weather.trim() });
-      this.setData({ type, date, dateLabel: dateParts(date).label, id: original.id, revision: original.revision, content: original.content, mood: original.mood, place, weather, showLocation, autoLocation, placeholder: type === 'diary' ? '今天发生了什么？\n从一件记得的小事开始写吧。' : '不必组织语言，\n记下此时此刻的想法。', wordCount: countWords(original.content), characterCount: Array.from(original.content).length, limit: LIMITS[type], canSave: Boolean(original.content.trim()), dirty: false, viewportHeight: this._baseHeight, ready: true });
+      this._snapshot = JSON.stringify({ content: original.content, mood: original.mood, place: place.trim(), weather: weather.trim(), attachments });
+      this.setData({ type, date, dateLabel: dateParts(date).label, id: original.id, revision: original.revision, content: original.content, mood: original.mood, place, weather, attachments, photos: this.photosOf(attachments), showLocation, autoLocation, placeholder: type === 'diary' ? '今天发生了什么？\n从一件记得的小事开始写吧。' : '不必组织语言，\n记下此时此刻的想法。', wordCount: countWords(original.content), characterCount: Array.from(original.content).length, limit: LIMITS[type], canSave: this.canSave(original.content, attachments, LIMITS[type]), dirty: false, viewportHeight: this._baseHeight, ready: true });
+      if (attachments.length) this.loadPhotoDisplay();
       wx.setNavigationBarTitle({ title: type === 'diary' ? '这一日，写给自己' : '记下这一刻' });
       this._loaded = true;
       if (autoLocation && !place && !weather) this.loadLocationWeather();
@@ -39,10 +42,98 @@ Page({
     } catch (error) { this.setData({ error: error.message }); }
   },
   onShow() { protectPage(); },
+  photosOf(attachments) {
+    return (attachments || []).map(item => ({ ...item, src: this._media ? this._media.localPath(item.id, 'thumb') || this._media.localPath(item.id, 'main') : '' }));
+  },
+  canSave(content, attachments, limit = this.data.limit) {
+    const text = typeof content === 'string' ? content.trim() : '';
+    return (Boolean(text) || Boolean(attachments && attachments.length)) && Array.from(content || '').length <= limit;
+  },
+  refreshPhotos() {
+    const photos = this.photosOf(this.data.attachments);
+    this.setData({ photos, canSave: this.canSave(this.data.content, this.data.attachments) });
+  },
+  loadPhotoDisplay() {
+    if (!this._media || !this.data.attachments.length) return;
+    this._media.ensureDisplay(this.data.attachments, 'thumb').then(changed => { if (changed && !this._saved) this.refreshPhotos(); }).catch(() => {});
+  },
   onContentInput(event) {
     const content = event.detail.value;
-    this.setData({ content, wordCount: countWords(content), characterCount: Array.from(content).length, canSave: Boolean(content.trim()) && Array.from(content).length <= this.data.limit, error: '' });
+    this.setData({ content, wordCount: countWords(content), characterCount: Array.from(content).length, canSave: this.canSave(content, this.data.attachments), error: '' });
     this.updateDirty();
+  },
+  onChoosePhoto() {
+    if (this.data.saving || this._pickingPhoto) return;
+    if (this.data.attachments.length >= ATTACHMENT_LIMIT) { this.setData({ error: '每篇记录最多添加 9 张图片。' }); return; }
+    if (wx.getPrivacySetting) {
+      wx.getPrivacySetting({ success: setting => {
+        if (setting.needAuthorization) this.setData({ showPrivacy: true, privacyContractName: setting.privacyContractName || '《用户隐私保护指引》', error: '' });
+        else this.pickPhoto();
+      }, fail: () => this.pickPhoto() });
+    } else this.pickPhoto();
+  },
+  onPrivacyAgreed() {
+    if (!this.data.showPrivacy) return;
+    this.setData({ showPrivacy: false });
+    this.pickPhoto();
+  },
+  onCancelPrivacy() { this.setData({ showPrivacy: false }); },
+  onPrivacyTouch() {},
+  onPrivacyContract() {
+    if (wx.openPrivacyContract) wx.openPrivacyContract({ fail: () => this.setData({ error: '暂时无法打开隐私指引，请稍后再试。' }) });
+  },
+  pickPhoto() {
+    if (this.data.saving || this._pickingPhoto) return;
+    const remaining = ATTACHMENT_LIMIT - this.data.attachments.length;
+    if (remaining <= 0) { this.setData({ error: '每篇记录最多添加 9 张图片。' }); return; }
+    if (!wx.chooseMedia) { this.setData({ error: '当前微信版本不支持选择图片，请升级微信后重试。' }); return; }
+    this._pickingPhoto = true;
+    wx.chooseMedia({
+      count: remaining, mediaType: ['image'], sourceType: ['album', 'camera'], sizeType: ['compressed'],
+      success: async result => {
+        const files = (result && result.tempFiles) || [];
+        try {
+          for (const file of files) {
+            if (this.data.attachments.length >= ATTACHMENT_LIMIT) break;
+            if (!this._media) throw new Error('图片存储尚未准备好。');
+            const attachment = await this._media.addFromTemp(file, ATTACHMENT_LIMIT - this.data.attachments.length);
+            this.setData({ attachments: [...this.data.attachments, attachment], error: '' });
+          }
+          this.refreshPhotos();
+          this.updateDirty();
+        } catch (error) {
+          this.setData({ error: error.message || '图片读取失败，请重新选择。' });
+          this.refreshPhotos();
+          this.updateDirty();
+        } finally { this._pickingPhoto = false; }
+      },
+      fail: failure => {
+        this._pickingPhoto = false;
+        if (!String(failure && failure.errMsg || '').includes('cancel')) this.setData({ error: '暂时无法选择图片，请检查相机或相册权限后重试。' });
+      }
+    });
+  },
+  onRemovePhoto(event) {
+    if (this.data.saving) return;
+    const index = Number(event.currentTarget.dataset.index);
+    if (!Number.isInteger(index) || index < 0 || index >= this.data.attachments.length) return;
+    const attachments = this.data.attachments.filter((item, position) => position !== index);
+    this.setData({ attachments, error: '' });
+    this.refreshPhotos();
+    this.updateDirty();
+  },
+  async onPreviewPhoto(event) {
+    const id = event.currentTarget.dataset.id;
+    if (!this._media || !id) return;
+    const attachment = this.data.attachments.find(item => item.id === id);
+    if (!attachment) return;
+    try {
+      await this._media.ensureDisplay([attachment], 'main');
+      this.refreshPhotos();
+      const urls = this.data.attachments.map(item => this._media.localPath(item.id, 'main')).filter(Boolean);
+      const current = this._media.localPath(id, 'main');
+      if (urls.length && current && wx.previewImage) wx.previewImage({ urls, current });
+    } catch (error) { this.setData({ error: '图片暂时无法预览，请稍后重试。' }); }
   },
   onMood(event) { const mood = event.currentTarget.dataset.mood; this.setData({ mood: this.data.mood === mood ? '' : mood }); this.updateDirty(); },
   onPlaceInput(event) { this.setData({ place: event.detail.value, error: '' }); this.updateDirty(); },
@@ -65,10 +156,10 @@ Page({
       }).catch(() => {});
     }, fail: () => {} });
   },
-  inputData() { return { type: this.data.type, date: this.data.date, id: this.data.id, revision: this.data.revision, content: this.data.content, mood: this.data.mood, place: this.data.place, weather: this.data.weather }; },
+  inputData() { return { type: this.data.type, date: this.data.date, id: this.data.id, revision: this.data.revision, content: this.data.content, mood: this.data.mood, place: this.data.place, weather: this.data.weather, attachments: this.data.attachments }; },
   updateDirty() {
     if (!this._loaded || this._saved) return;
-    const dirty = JSON.stringify({ content: this.data.content, mood: this.data.mood, place: this.data.place.trim(), weather: this.data.weather.trim() }) !== this._snapshot;
+    const dirty = JSON.stringify({ content: this.data.content, mood: this.data.mood, place: this.data.place.trim(), weather: this.data.weather.trim(), attachments: this.data.attachments }) !== this._snapshot;
     if (dirty === this.data.dirty) return;
     this.setData({ dirty });
     if (dirty) {
@@ -81,7 +172,7 @@ Page({
     try {
       const saved = this._store.saveEntry(this.inputData());
       this._saved = true;
-      this._snapshot = JSON.stringify({ content: this.data.content, mood: this.data.mood, place: this.data.place.trim(), weather: this.data.weather.trim() });
+      this._snapshot = JSON.stringify({ content: this.data.content, mood: this.data.mood, place: this.data.place.trim(), weather: this.data.weather.trim(), attachments: this.data.attachments });
       this.setData({ id: saved.id, revision: saved.revision, saving: false, dirty: false });
       if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
       wx.showToast({ title: '已保存', icon: 'success' });
