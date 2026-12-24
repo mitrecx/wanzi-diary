@@ -77,3 +77,11 @@ test('取消创建和撤销不发请求，确认撤销后清理对应的一次�
   assert.deepEqual(calls[1], ['revoke', identifier]);
   page.onUnload();
 });
+
+test('永久有效的连接显示为永久有效', async () => {
+  const { page, api } = setup();
+  api.listMcpConnections = async () => ({ configured: true, url: 'https://example.com/mcp/', connections: [{ id: identifier, name: '永久连接', createdAt: '2026-12-24T00:00:00.000Z', expiresAt: null, lastUsedAt: null }] });
+  await page.onShow();
+  assert.equal(page.data.connections[0].expiresLabel, '永久有效');
+  page.onUnload();
+});

@@ -1,6 +1,7 @@
 const { protectPage } = require('../../lib/presentation');
 
 function presentConnection(connection) {
+  if (!connection.expiresAt) return { id: connection.id, name: connection.name, expiresLabel: '永久有效' };
   const expires = new Date(connection.expiresAt);
   return { id: connection.id, name: connection.name, expiresLabel: `${expires.getFullYear()}/${String(expires.getMonth() + 1).padStart(2, '0')}/${String(expires.getDate()).padStart(2, '0')} 到期` };
 }

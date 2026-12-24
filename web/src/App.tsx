@@ -94,7 +94,7 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
       finally { setWorking(false); }
     } });
   }
-  const expiry = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')} 到期`; };
+  const expiry = (value: string | null) => { if (!value) return '永久有效'; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')} 到期`; };
   const lastUsed = (value: string | null) => { if (!value) return ''; const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : ` · 最近使用 ${date.toLocaleString('zh-CN')}`; };
   const configText = pending ? JSON.stringify({ mcpServers: { 'wanzi-diary': { url: pending.url, headers: { Authorization: `Bearer ${pending.token}` } } } }, null, 2) : '';
   return <section className="settings-section mcp-section" aria-labelledby="mcp-heading">
@@ -109,7 +109,7 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
       <form className="mcp-create" onSubmit={event => { event.preventDefault(); requestCreate(); }}>
         <label className="mcp-label" htmlFor={inputId}>添加一个连接</label>
         <div className="mcp-create-row"><input id={inputId} value={name} maxLength={64} placeholder="起个名字，例如：我的电脑助手" onChange={event => { setName(event.target.value); setError(''); }} disabled={working} /><button type="submit" className="primary" disabled={working || loading || !name.trim()}>{working ? '创建中…' : '创建连接'}</button></div>
-        <p className="muted mcp-note">密钥默认 90 天到期，最多保留 10 个有效连接。</p>
+        <p className="muted mcp-note">密钥永久有效，最多保留 10 个有效连接。</p>
       </form>
       <div className="mcp-list-heading"><strong>有效连接</strong><span>{connections.length} / 10</span></div>
       {connections.length ? connections.map(connection => <div className="mcp-connection" key={connection.id}><div><div className="mcp-connection-name">{connection.name}</div><div className="mcp-connection-meta">{expiry(connection.expiresAt)}{lastUsed(connection.lastUsedAt)}</div></div><button type="button" className="text-button danger" disabled={working} onClick={() => requestRevoke(connection)}>撤销</button></div>) : <p className="muted">还没有有效连接。创建后，把配置添加到你自己的智能体。</p>}

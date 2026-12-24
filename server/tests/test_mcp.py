@@ -61,7 +61,7 @@ def test_management_requires_login_and_only_returns_a_new_secret_once(remote):
     assert result["url"] == PUBLIC_URL
     assert result["token"].startswith("wzmcp_")
     assert result["connection"]["name"] == "我的测试助手"
-    assert datetime.fromisoformat(result["connection"]["expiresAt"].replace("Z", "+00:00")) > datetime.now(timezone.utc)
+    assert result["connection"]["expiresAt"] is None
     listing = client.get("/v1/mcp/connections", headers=session)
     assert listing.status_code == 200
     assert listing.json()["configured"] is True
@@ -259,3 +259,13 @@ def test_official_sdk_over_real_http_keeps_concurrent_accounts_isolated(environm
         thread.join(timeout=10)
         listener.close()
         assert not thread.is_alive()
+
+def test_connection_accepts_optional_expiry_days(remote):
+    client, database, app = remote
+    session = login(client)
+    response = client.post("/v1/mcp/connections", headers=session, json={"name": "一月有效", "expiresDays": 30})
+    assert response.status_code == 201, response.text
+    expires = datetime.fromisoformat(response.json()["connection"]["expiresAt"].replace("Z", "+00:00"))
+    assert expires > datetime.now(timezone.utc)
+    for payload in [{"name": "invalid", "expiresDays": 0}, {"name": "invalid", "expiresDays": 366}]:
+        assert client.post("/v1/mcp/connections", headers=session, json=payload).status_code == 422

@@ -163,7 +163,7 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
             if owns_database:
                 database.close()
 
-    app = FastAPI(title="一万字日记同步服务", version="0.4.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=131072)
+    app = FastAPI(title="一万字日记同步服务", version="0.4.1", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=131072)
     limiter = LoginLimiter()
     bearer = HTTPBearer(auto_error=False)
 
