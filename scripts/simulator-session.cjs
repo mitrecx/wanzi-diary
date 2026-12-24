@@ -80,6 +80,30 @@ async function chooseTestDate(miniProgram) {
   });
 }
 
+async function enterLocalTestMode(miniProgram) {
+  return miniProgram.evaluate(expectedAppId => {
+    const account = wx.getAccountInfoSync().miniProgram;
+    if (account.appId !== expectedAppId || account.envVersion !== 'develop') throw new Error('验收只允许作用于当前项目开发版。');
+    const key = 'wanzi:v1:sync:settings';
+    const previous = { exists: wx.getStorageInfoSync().keys.includes(key), value: wx.getStorageSync(key) };
+    const app = getApp();
+    clearTimeout(app._syncTimer);
+    app.getSync().disable();
+    return previous;
+  }, configuredAppId());
+}
+
+async function restoreStorageMode(miniProgram, previous) {
+  if (!previous) return;
+  await miniProgram.evaluate(snapshot => {
+    const app = getApp();
+    clearTimeout(app._syncTimer);
+    if (snapshot.exists) wx.setStorageSync('wanzi:v1:sync:settings', snapshot.value);
+    else wx.removeStorageSync('wanzi:v1:sync:settings');
+    if (app.requestSync) app.requestSync();
+  }, previous);
+}
+
 async function cleanTestRecords(miniProgram, date, marker) {
   if (!date) return;
   const result = await miniProgram.evaluate((selectedDate, prefix, expectedAppId) => {
@@ -125,4 +149,4 @@ async function inspectLayout(miniProgram) {
   }));
 }
 
-module.exports = { root, artifacts, connectSimulator, waitPage, inputAndWait, waitForData, selectDate, captureScreenshot, chooseTestDate, cleanTestRecords, inspectLayout };
+module.exports = { root, artifacts, connectSimulator, waitPage, inputAndWait, waitForData, selectDate, captureScreenshot, chooseTestDate, cleanTestRecords, inspectLayout, enterLocalTestMode, restoreStorageMode };

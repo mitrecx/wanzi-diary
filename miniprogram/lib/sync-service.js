@@ -40,7 +40,7 @@ function createSyncService({ storage, store, api, isEditing = () => false, now =
 
   function settings() {
     const value = read(SETTINGS_KEY);
-    if (!value) return { mode: 'local', cursor: 0, userId: '', lastSyncedAt: '' };
+    if (!value) return { mode: 'cloud', cursor: 0, userId: '', lastSyncedAt: '' };
     if (!['local', 'cloud'].includes(value.mode) || !Number.isSafeInteger(value.cursor) || value.cursor < 0 || typeof value.userId !== 'string') throw new DiaryError('SYNC_STORAGE', '同步设置无法读取，请先导出本机备份。');
     return value;
   }
@@ -128,6 +128,7 @@ function createSyncService({ storage, store, api, isEditing = () => false, now =
 
   async function run() {
     if (settings().mode !== 'cloud') return;
+    if (api.isConfigured && !api.isConfigured()) throw new DiaryError('NOT_CONFIGURED', '云端服务尚未配置，记录仍保存在本机缓存。');
     ensureNotEditing();
     await authenticate();
     ensureNotEditing();

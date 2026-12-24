@@ -6,8 +6,8 @@ const { createServerApi } = require('../miniprogram/lib/server-api');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
 
-function setup(api) {
-  const storage = createMemoryStorage();
+function setup(api, mode = 'local') {
+  const storage = createMemoryStorage(mode === 'default' ? {} : { 'wanzi:v1:sync:settings': { mode, cursor: 0, userId: '', lastSyncedAt: '' } });
   const store = createDiaryStore(storage);
   const sync = createSyncService({ storage, store, api });
   let modal;
@@ -15,6 +15,15 @@ function setup(api) {
   page.onShow();
   return { store, sync, page, modal: () => modal };
 }
+
+test('首次进入默认云端，尚未连接时不会显示已保存到云端', () => {
+  const { page, sync } = setup({ async authenticate() { return { userId: 'user-one' }; } }, 'default');
+  assert.equal(sync.status().mode, 'cloud');
+  assert.equal(page.data.mode, 'cloud');
+  assert.equal(page.data.hasSynced, false);
+  assert.match(page.data.syncLabel, /连接|准备/);
+  page.onUnload();
+});
 
 test('云端开启先说明上传范围，取消不会切换模式或请求登录', async () => {
   let authentications = 0;
