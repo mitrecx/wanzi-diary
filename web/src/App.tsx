@@ -342,7 +342,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     }, { timeout: 8000, maximumAge: 300000 });
   }
   function notifyLocation(message: string) { setNotice(message); }
-  function closeEditor() { setEditorTarget(null); editing.current = false; }
+  function closeEditor() { setEditorTarget(null); editing.current = false; void synchronize(); }
   function requestCloseEditor() {
     if (!editing.current) { closeEditor(); return; }
     setConfirm({ title: '有未保存的修改', text: '保存后关闭，或丢弃这次修改。', confirmLabel: '保存', cancelLabel: '丢弃', action: async () => { await editorSave.current?.(); }, onCancel: closeEditor });
@@ -463,13 +463,13 @@ function Editor({ store, id, type, date, item, autoLocation = false, setEditing,
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [showLocationFields, setShowLocationFields] = useState(() => type === 'diary' && Boolean(item?.current?.place || item?.current?.weather));
   const versionRef = useRef(version);
   const composing = useRef(false);
   const inputRef = useRef(input);
   inputRef.current = input;
   const labelId = useId();
   const isTodayDiary = type === 'diary' && date === today();
+  const showLocationFields = type === 'diary' && Boolean(input.place || input.weather || item?.current?.place || item?.current?.weather);
   useEffect(() => { setEditing(dirty); return () => setEditing(false); }, [dirty]);
   useEffect(() => {
     if (!autoLocation || !isTodayDiary || item?.current?.place || item?.current?.weather || !navigator.geolocation) return;
@@ -482,7 +482,6 @@ function Editor({ store, id, type, date, item, autoLocation = false, setEditing,
         const place = previous.place || result.place || '';
         const weather = previous.weather || result.weather || '';
         if (!place && !weather) return;
-        setShowLocationFields(true);
         if (place !== previous.place || weather !== previous.weather) {
           setInput({ ...previous, place, weather }); setDirty(true); setEditing(true);
         }

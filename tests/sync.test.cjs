@@ -325,3 +325,16 @@ test('升级前本机已有记录且没有存储设置时保持仅本地，不�
   await legacy.sync.enable();
   assert.equal(server.entries.size, 1);
 });
+
+test('小程序地点和天气随日记同步到云端并在另一设备取回', async () => {
+  const server = createServer();
+  const first = device(server);
+  first.store.saveEntry({ type: 'diary', date: '2026-12-23', content: '带地点天气的日记', place: '上海市 黄浦区', weather: '晴 20°C' });
+  await first.sync.sync();
+  assert.equal(server.entries.get('diary:2026-12-23').entry.place, '上海市 黄浦区');
+  assert.equal(server.entries.get('diary:2026-12-23').entry.weather, '晴 20°C');
+  const second = device(server);
+  await second.sync.sync();
+  assert.equal(second.store.listDay('2026-12-23').diary.place, '上海市 黄浦区');
+  assert.equal(second.store.listDay('2026-12-23').diary.weather, '晴 20°C');
+});
