@@ -1,7 +1,6 @@
 <view class="editor-page {{keyboardOpen ? 'keyboard-open' : ''}} {{viewportHeight < 420 ? 'compact-editor' : ''}} {{viewportHeight < 190 ? 'tiny-editor' : ''}}" style="height: {{viewportHeight}}px;">
   <view class="editor-topline"><text>{{dateLabel}}</text><text>{{type === 'diary' ? '每日一篇' : '此刻片段'}}</text></view>
   <view wx:if="{{showLocation}}" class="place-row"><input class="place-input" value="{{place}}" placeholder="地点（选填）" maxlength="80" bindinput="onPlaceInput" disabled="{{saving}}" aria-label="地点" /><input class="place-input" value="{{weather}}" placeholder="天气（选填）" maxlength="60" bindinput="onWeatherInput" disabled="{{saving}}" aria-label="天气" /></view>
-  <view wx:if="{{!keyboardOpen}}" class="mood-row"><text class="mood-caption">此刻心情</text><view class="mood-options"><button wx:for="{{moods}}" wx:key="id" class="mood-option {{mood === item.id ? 'chosen' : ''}}" data-mood="{{item.id}}" bindtap="onMood" aria-label="{{item.label}}"><text>{{item.symbol}}</text> {{item.label}}</button></view></view>
   <scroll-view wx:if="{{ready}}" class="photo-strip" scroll-x="{{true}}" enable-flex="{{true}}" aria-label="图片">
     <view class="photo-list">
       <view wx:for="{{photos}}" wx:key="id" class="photo-tile">

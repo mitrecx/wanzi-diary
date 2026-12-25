@@ -1,10 +1,10 @@
 const { formatDate, dateParts, countWords } = require('../../lib/calendar');
 const { LIMITS, ATTACHMENT_LIMIT } = require('../../lib/diary-store');
-const { MOOD_OPTIONS, protectPage } = require('../../lib/presentation');
+const { protectPage } = require('../../lib/presentation');
 const { isLocationWeatherEnabled } = require('../../lib/preferences');
 
 Page({
-  data: { type: 'diary', date: '', dateLabel: '', id: '', revision: 0, content: '', mood: '', place: '', weather: '', attachments: [], photos: [], photoLimit: ATTACHMENT_LIMIT, showLocation: false, autoLocation: false, placeholder: '', moods: MOOD_OPTIONS, wordCount: 0, characterCount: 0, limit: 10000, canSave: false, saving: false, dirty: false, error: '', keyboardOpen: false, viewportHeight: 640, ready: false, cloudMode: false, showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
+  data: { type: 'diary', date: '', dateLabel: '', id: '', revision: 0, content: '', place: '', weather: '', attachments: [], photos: [], photoLimit: ATTACHMENT_LIMIT, showLocation: false, autoLocation: false, placeholder: '', wordCount: 0, characterCount: 0, limit: 10000, canSave: false, saving: false, dirty: false, error: '', keyboardOpen: false, viewportHeight: 640, ready: false, cloudMode: false, showPrivacy: false, privacyContractName: '《用户隐私保护指引》' },
   onLoad(query = {}) {
     this._store = getApp().getStore();
     this._media = getApp().getMedia ? getApp().getMedia() : null;
@@ -19,15 +19,15 @@ Page({
       if (query.id && !entry) throw new Error('这条记录已不存在，请返回后重新打开。');
       if (!entry && type === 'diary') entry = this._store.listDay(date).diary;
       if (entry) { date = entry.date; type = entry.type; }
-      const original = entry || { content: '', mood: '', place: '', weather: '', attachments: [], revision: 0, id: '' };
+      const original = entry || { content: '', place: '', weather: '', attachments: [], revision: 0, id: '' };
       const attachments = Array.isArray(original.attachments) ? original.attachments : [];
       const place = original.place || '';
       const weather = original.weather || '';
       const isTodayDiary = type === 'diary' && date === formatDate(new Date());
       const autoLocation = isTodayDiary && isLocationWeatherEnabled();
       const showLocation = type === 'diary' && Boolean(place || weather);
-      this._snapshot = JSON.stringify({ content: original.content, mood: original.mood, place: place.trim(), weather: weather.trim(), attachments });
-      this.setData({ type, date, dateLabel: dateParts(date).label, id: original.id, revision: original.revision, content: original.content, mood: original.mood, place, weather, attachments, photos: this.photosOf(attachments), showLocation, autoLocation, placeholder: type === 'diary' ? '今天发生了什么？\n从一件记得的小事开始写吧。' : '不必组织语言，\n记下此时此刻的想法。', wordCount: countWords(original.content), characterCount: Array.from(original.content).length, limit: LIMITS[type], canSave: this.canSave(original.content, attachments, LIMITS[type]), dirty: false, viewportHeight: this._baseHeight, ready: true });
+      this._snapshot = JSON.stringify({ content: original.content, place: place.trim(), weather: weather.trim(), attachments });
+      this.setData({ type, date, dateLabel: dateParts(date).label, id: original.id, revision: original.revision, content: original.content, place, weather, attachments, photos: this.photosOf(attachments), showLocation, autoLocation, placeholder: type === 'diary' ? '今天发生了什么？\n从一件记得的小事开始写吧。' : '不必组织语言，\n记下此时此刻的想法。', wordCount: countWords(original.content), characterCount: Array.from(original.content).length, limit: LIMITS[type], canSave: this.canSave(original.content, attachments, LIMITS[type]), dirty: false, viewportHeight: this._baseHeight, ready: true });
       if (attachments.length) this.loadPhotoDisplay();
       wx.setNavigationBarTitle({ title: type === 'diary' ? '这一日，写给自己' : '记下这一刻' });
       this._loaded = true;
@@ -135,7 +135,6 @@ Page({
       if (urls.length && current && wx.previewImage) wx.previewImage({ urls, current });
     } catch (error) { this.setData({ error: '图片暂时无法预览，请稍后重试。' }); }
   },
-  onMood(event) { const mood = event.currentTarget.dataset.mood; this.setData({ mood: this.data.mood === mood ? '' : mood }); this.updateDirty(); },
   onPlaceInput(event) { this.setData({ place: event.detail.value, error: '' }); this.updateDirty(); },
   onWeatherInput(event) { this.setData({ weather: event.detail.value, error: '' }); this.updateDirty(); },
   loadLocationWeather() {
@@ -156,10 +155,10 @@ Page({
       }).catch(() => {});
     }, fail: () => {} });
   },
-  inputData() { return { type: this.data.type, date: this.data.date, id: this.data.id, revision: this.data.revision, content: this.data.content, mood: this.data.mood, place: this.data.place, weather: this.data.weather, attachments: this.data.attachments }; },
+  inputData() { return { type: this.data.type, date: this.data.date, id: this.data.id, revision: this.data.revision, content: this.data.content, place: this.data.place, weather: this.data.weather, attachments: this.data.attachments }; },
   updateDirty() {
     if (!this._loaded || this._saved) return;
-    const dirty = JSON.stringify({ content: this.data.content, mood: this.data.mood, place: this.data.place.trim(), weather: this.data.weather.trim(), attachments: this.data.attachments }) !== this._snapshot;
+    const dirty = JSON.stringify({ content: this.data.content, place: this.data.place.trim(), weather: this.data.weather.trim(), attachments: this.data.attachments }) !== this._snapshot;
     if (dirty === this.data.dirty) return;
     this.setData({ dirty });
     if (dirty) {
@@ -172,7 +171,7 @@ Page({
     try {
       const saved = this._store.saveEntry(this.inputData());
       this._saved = true;
-      this._snapshot = JSON.stringify({ content: this.data.content, mood: this.data.mood, place: this.data.place.trim(), weather: this.data.weather.trim(), attachments: this.data.attachments });
+      this._snapshot = JSON.stringify({ content: this.data.content, place: this.data.place.trim(), weather: this.data.weather.trim(), attachments: this.data.attachments });
       this.setData({ id: saved.id, revision: saved.revision, saving: false, dirty: false });
       if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
       wx.showToast({ title: '已保存', icon: 'success' });

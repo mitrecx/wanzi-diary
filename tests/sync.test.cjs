@@ -74,8 +74,8 @@ let deviceSequence = 0;
 function device(server, storage = createMemoryStorage(), options = {}) {
   const deviceId = ++deviceSequence;
   let sequence = 0;
-  const store = createDiaryStore(storage, { now: () => new Date('2026-12-24T00:00:00.000Z'), createId: () => `moment-device-${++sequence}` });
-  const sync = createSyncService({ storage, store, api: server.api, createId: () => `operation-device-${deviceId}-${++sequence}`, now: () => new Date('2026-12-24T00:00:00.000Z'), ...options });
+  const store = createDiaryStore(storage, { now: () => new Date(2026, 11, 23, 12, 0, 0), createId: () => `moment-device-${++sequence}` });
+  const sync = createSyncService({ storage, store, api: server.api, createId: () => `operation-device-${deviceId}-${++sequence}`, now: () => new Date(2026, 11, 23, 12, 0, 0), ...options });
   return { storage, store, sync };
 }
 
@@ -328,7 +328,7 @@ test('上传在途时关闭同步，不继续发请求；重新开启后可确�
 test('升级前本机已有记录且没有存储设置时保持仅本地，不自动上传', async () => {
   const server = createServer();
   const storage = createMemoryStorage();
-  createDiaryStore(storage).saveEntry({ type: 'diary', date: '2026-12-23', content: '升级前只在本机的记录' });
+  createDiaryStore(storage, { now: () => new Date(2026, 11, 23, 12, 0, 0) }).saveEntry({ type: 'diary', date: '2026-12-23', content: '升级前只在本机的记录' });
   const legacy = device(server, storage);
   assert.equal(legacy.sync.status().mode, 'local');
   await legacy.sync.sync();
@@ -378,7 +378,7 @@ test('照片先上传再提交记录，离线保存与图片在联网后一起�
 
 test('纯图片记录可保存，删除图片后空正文记录被拒绝', () => {
   const storage = createMemoryStorage();
-  const store = createDiaryStore(storage);
+  const store = createDiaryStore(storage, { now: () => new Date(2026, 11, 23, 12, 0, 0) });
   const attachment = { id: 'photo-1234567890abcdef', width: 120, height: 80 };
   const saved = store.saveEntry({ type: 'diary', date: '2026-12-23', content: '', attachments: [attachment] });
   assert.equal(saved.content, '');

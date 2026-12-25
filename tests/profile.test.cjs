@@ -8,6 +8,7 @@ const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
 const { createMediaFixture, tempImage, JPEG } = require('./helpers/media.cjs');
 const { exportArchive, importArchive } = require('../miniprogram/lib/backup');
+const fixedNow = () => new Date(2026, 11, 22, 12, 0, 0);
 
 test('默认云端尚未完成连接时，我的页面不显示已保存成功', () => {
   const store = createDiaryStore(createMemoryStorage());
@@ -21,7 +22,7 @@ test('导出写出可恢复的压缩包，恢复后记录正文完整', async co
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-backup-test-'));
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const storage = createMemoryStorage();
-  const source = createDiaryStore(storage);
+  const source = createDiaryStore(storage, { now: fixedNow });
   source.saveEntry({ type: 'diary', date: '2026-12-22', content: '这份备份里有中文和 emoji 🙂\n第二行。' });
   const fixture = createMediaFixture(directory, storage);
   let exportedPath;
@@ -47,13 +48,13 @@ test('含图片备份和恢复保留图片字节与附件引用', async context 
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const storage = createMemoryStorage();
   const fixture = createMediaFixture(directory, storage);
-  const source = createDiaryStore(storage);
+  const source = createDiaryStore(storage, { now: fixedNow });
   const attachment = await fixture.media.addFromTemp({ tempFilePath: tempImage(directory), width: 120, height: 80 }, 9);
   source.saveEntry({ type: 'moment', date: '2026-12-22', content: '', attachments: [attachment] });
   const exported = await exportArchive(source, fixture.media);
   const targetStorage = createMemoryStorage();
   const targetMedia = createMediaFixture(directory, targetStorage);
-  const target = createDiaryStore(targetStorage);
+  const target = createDiaryStore(targetStorage, { now: fixedNow });
   const summary = importArchive(exported, target, targetMedia.media);
   assert.equal(summary.imported, 1);
   const restored = target.listDay('2026-12-22').moments[0];
@@ -65,11 +66,11 @@ test('含图片备份和恢复保留图片字节与附件引用', async context 
 test('恢复入口读取用户选中的备份文件并更新页面统计', context => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-restore-test-'));
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  const source = createDiaryStore(createMemoryStorage());
+  const source = createDiaryStore(createMemoryStorage(), { now: fixedNow });
   source.saveEntry({ type: 'moment', date: '2026-12-22', content: '恢复这个片段' });
   const filename = path.join(directory, 'backup.json');
   fs.writeFileSync(filename, source.exportBackup());
-  const target = createDiaryStore(createMemoryStorage());
+  const target = createDiaryStore(createMemoryStorage(), { now: fixedNow });
   const media = createMediaFixture(directory, createMemoryStorage());
   const profile = loadPage('pages/profile/profile.js', { getStore: () => target, getMedia: () => media.media, globalData: {} }, {
     getFileSystemManager: () => fs,
@@ -84,11 +85,11 @@ test('恢复入口读取用户选中的备份文件并更新页面统计', conte
 test('读取备份文件前先取得用户隐私同意，取消时不读取或导入文件', context => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-consent-test-'));
   context.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  const source = createDiaryStore(createMemoryStorage());
+  const source = createDiaryStore(createMemoryStorage(), { now: fixedNow });
   source.saveEntry({ type: 'moment', date: '2026-12-22', content: '需要用户主动恢复的片段' });
   const filename = path.join(directory, 'backup.json');
   fs.writeFileSync(filename, source.exportBackup());
-  const target = createDiaryStore(createMemoryStorage());
+  const target = createDiaryStore(createMemoryStorage(), { now: fixedNow });
   const media = createMediaFixture(directory, createMemoryStorage());
   const profile = loadPage('pages/profile/profile.js', { getStore: () => target, getMedia: () => media.media, globalData: {} }, {
     getPrivacySetting(options) { options.success({ needAuthorization: true, privacyContractName: '《一万字日记隐私保护指引》' }); },

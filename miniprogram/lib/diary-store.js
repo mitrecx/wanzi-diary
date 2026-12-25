@@ -1,7 +1,6 @@
 const { formatDate, isValidDate, shiftDate, countWords } = require('./calendar');
 
 const RECORD_PREFIX = 'wanzi:v1:record:';
-const MOODS = ['', 'calm', 'happy', 'moved', 'low', 'tired'];
 const LIMITS = { diary: 10000, moment: 1000 };
 const ATTACHMENT_LIMIT = 9;
 const MEDIA_ID = /^[a-zA-Z0-9_-]{16,80}$/;
@@ -51,15 +50,13 @@ function normalizeInput(input, allowEmpty = false) {
   if (Array.from(content).length > LIMITS[input.type]) fail('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '片段最多一千字，请精简后保存。');
   const title = typeof input.title === 'string' ? input.title.trim() : '';
   if (Array.from(title).length > 40) fail('TITLE_TOO_LONG', '标题最多 40 字。');
-  const mood = input.mood || '';
-  if (!MOODS.includes(mood)) fail('INVALID_MOOD', '请选择一种已有的心情。');
   const rawPlace = input.place === undefined ? '' : input.place;
   const rawWeather = input.weather === undefined ? '' : input.weather;
   if (typeof rawPlace !== 'string' || typeof rawWeather !== 'string') fail('INVALID_LOCATION', '地点或天气格式不正确。');
   const place = rawPlace.trim();
   const weather = rawWeather.trim();
   if (Array.from(place).length > 80 || Array.from(weather).length > 60) fail('LOCATION_TOO_LONG', '地点最多 80 字，天气最多 60 字。');
-  return { type: input.type, date: input.date, title: input.type === 'diary' ? title : '', content, mood, place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '', attachments };
+  return { type: input.type, date: input.date, title: input.type === 'diary' ? title : '', content, place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '', attachments };
 }
 
 function validateRecord(record) {
@@ -139,7 +136,11 @@ function createDiaryStore(storage, options = {}) {
     }
     if (!validId(id) || (normalized.type === 'moment' && !id.startsWith('moment-'))) fail('INVALID_ID', '暂时无法创建记录，请重试。');
     const existing = getEntry(id);
-    if (!existing && normalized.date > today()) fail('FUTURE_DATE', '还不能记录未来的日期。');
+    if (!existing) {
+      const current = today();
+      if (normalized.date > current) fail('FUTURE_DATE', '还不能记录未来的日期。');
+      if (normalized.date < current) fail('PAST_DATE', '只能记录今天的日记或片段。');
+    }
     const revision = input.revision == null ? 0 : input.revision;
     if (!Number.isInteger(revision) || revision < 0 || (existing ? existing.revision !== revision : revision !== 0)) fail('CONFLICT', '这条记录已发生变化，请重新打开后再编辑。');
     if (existing && (existing.type !== normalized.type || existing.date !== normalized.date)) fail('INVALID_DATE', '编辑时不能更换记录日期。');
@@ -251,4 +252,4 @@ function createDiaryStore(storage, options = {}) {
   return { saveEntry, getEntry, deleteEntry, listEntries, listDay, listMonth, getStats, exportBackup, validateBackup, importBackup, getCapacity, applyRemote, subscribe };
 }
 
-module.exports = { createDiaryStore, DiaryError, LIMITS, MOODS, ATTACHMENT_LIMIT, MEDIA_ID, validateRecord };
+module.exports = { createDiaryStore, DiaryError, LIMITS, ATTACHMENT_LIMIT, MEDIA_ID, validateRecord };

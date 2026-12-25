@@ -64,7 +64,7 @@ test('云端图片按缩略图下载缓存，缺图备份在写入记录前整�
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wanzi-media-archive-'));
   const storage = createMemoryStorage();
   const fixture = createMediaFixture(directory, storage);
-  const store = createDiaryStore(storage);
+  const store = createDiaryStore(storage, { now: () => new Date(2026, 11, 23, 12, 0, 0) });
   const id = 'photo-1234567890abcdef';
   const attachment = { id, width: 120, height: 80 };
   const changed = await fixture.media.ensureDisplay([attachment], 'thumb');
