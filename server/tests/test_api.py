@@ -275,3 +275,36 @@ def test_packaged_macos_metadata_is_not_executed_as_a_migration(environment, tmp
     (destination / "migrations" / "._001_initial.sql").write_bytes(b"MacOS archive metadata is not SQL")
     result = subprocess.run([sys.executable, "-m", "server.migrate"], cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(tmp_path), "WANZI_DATABASE_URL": database.address}, text=True, capture_output=True, timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_obsolete_mood_is_ignored_and_stored_empty(environment):
+    client, database = environment
+    headers = login(client)
+    payload = mutation("不再记录心情")
+    payload["entry"]["mood"] = "happy"
+    response = client.post("/v1/sync/push", headers=headers, json=payload)
+    assert response.status_code == 200, response.text
+    assert response.json()["current"]["entry"]["mood"] == ""
+    with database.pool.connection() as connection:
+        assert connection.execute("SELECT mood FROM entries WHERE entry_id=%s", ("diary:2026-12-23",)).fetchone()["mood"] == ""
+
+
+def test_past_entries_cannot_be_created_but_existing_ones_can_be_edited(environment):
+    client, database = environment
+    headers = login(client)
+    payload = mutation("补记过去", entry_id="diary:2020-01-01")
+    payload["entry"]["date"] = "2020-01-01"
+    payload["entry"]["createdAt"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    rejected = client.post("/v1/sync/push", headers=headers, json=payload)
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "PAST_DATE"
+    historical = mutation("历史记录", entry_id="diary:2020-01-01")
+    historical["entry"]["date"] = "2020-01-01"
+    historical["entry"]["createdAt"] = "2020-01-01T00:00:00.000Z"
+    assert client.post("/v1/sync/push", headers=headers, json=historical).status_code == 200
+    edited = mutation("修改历史记录", entry_id="diary:2020-01-01", revision=1)
+    edited["entry"]["date"] = "2020-01-01"
+    edited["entry"]["createdAt"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    response = client.post("/v1/sync/push", headers=headers, json=edited)
+    assert response.status_code == 200
+    assert response.json()["current"]["entry"]["content"] == "修改历史记录"
