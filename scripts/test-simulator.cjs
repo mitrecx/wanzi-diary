@@ -25,88 +25,67 @@ async function run() {
     date = await chooseTestDate(miniProgram);
     report.testDate = date;
     await selectDate(page, date);
-    await page.waitFor('.write-moment');
+    await waitForData(page, data => data.selectedDate === date && !data.diary && !data.moments.length, '过去空日期');
+    assert.equal(await page.$('.write-diary'), null);
+    assert.equal(await page.$('.write-moment'), null);
     await captureScreenshot(miniProgram, 'native-home-empty.png');
+    passed('过去日期没有记录时不显示新增入口');
 
-    await (await page.$('.write-moment')).tap();
-    page = await waitPage(miniProgram, 'pages/editor/editor');
-    assert.equal(await page.data('type'), 'moment');
-    await inputAndWait(page, '.content-input', `${marker}第一条片段\n窗外的阳光很好🙂`);
-    await (await page.$$('.mood-option'))[1].tap();
-    await waitForData(page, data => data.mood === 'happy', '选择心情');
-    await (await page.$('.save-entry')).tap();
+    const diaryContent = `${marker}这一天值得记住的事情。\n` + '日常的小事也值得记录。'.repeat(180);
+    await miniProgram.evaluate((selectedDate, prefix, fullDiary) => {
+      const stamp = '2000-01-01T12:00:00.000Z';
+      const entries = [
+        { id: `diary:${selectedDate}`, type: 'diary', date: selectedDate, title: '', content: fullDiary, place: '上海市 黄浦区', weather: '晴 20°C', attachments: [], revision: 1, createdAt: stamp, updatedAt: stamp },
+        { id: 'moment-sim-one', type: 'moment', date: selectedDate, title: '', content: `${prefix}第一条片段\n窗外的阳光很好🙂`, place: '', weather: '', attachments: [], revision: 1, createdAt: stamp, updatedAt: stamp },
+        { id: 'moment-sim-two', type: 'moment', date: selectedDate, title: '', content: `${prefix}第二条片段`, place: '', weather: '', attachments: [], revision: 1, createdAt: stamp, updatedAt: stamp }
+      ];
+      return getApp().getStore().importBackup(JSON.stringify({ format: 'wanzi-diary', version: 1, entries }));
+    }, date, marker, diaryContent);
+    await miniProgram.reLaunch('/pages/home/home');
     page = await waitPage(miniProgram, 'pages/home/home');
-    assert.equal((await page.data()).diary, null);
-    assert.equal((await page.data('moments')).length, 1);
-    assert.equal((await page.data('moments'))[0].mood, 'happy');
-    passed('无日记时，输入中文换行和 emoji 并保存 Moment');
+    await selectDate(page, date);
+    await waitForData(page, data => data.selectedDate === date && data.diary && data.moments.length === 2, '载入历史验收记录');
+    await captureScreenshot(miniProgram, 'native-home-records.png');
+    passed('历史记录可正常展示');
 
-    await (await page.$('.write-moment')).tap();
+    await (await page.$('.diary-card .edit-action')).tap();
     page = await waitPage(miniProgram, 'pages/editor/editor');
-    await inputAndWait(page, '.content-input', `${marker}第二条片段`);
-    await (await page.$('.save-entry')).tap();
-    page = await waitPage(miniProgram, 'pages/home/home');
-    assert.equal((await page.data('moments')).length, 2);
-    const firstId = (await page.data('moments'))[0].id;
-    const secondId = (await page.data('moments'))[1].id;
-    passed('同一天可保存多条独立 Moment');
-
-    await (await page.$$('.moment-entry'))[0].tap();
-    page = await waitPage(miniProgram, 'pages/editor/editor');
-    await inputAndWait(page, '.content-input', `${marker}修改后的片段\n保留换行🙂`);
-    await (await page.$('.save-entry')).tap();
-    page = await waitPage(miniProgram, 'pages/home/home');
-    assert.equal((await page.data('moments'))[0].id, firstId);
-    assert.equal((await page.data('moments'))[0].content, `${marker}修改后的片段\n保留换行🙂`);
-    passed('可从片段列表打开并编辑已有内容');
-
-    await (await page.$('.write-diary')).tap();
-    page = await waitPage(miniProgram, 'pages/editor/editor');
-    const diaryContent = `${marker}今天值得记住的事情。\n` + '日常的小事也值得记录。'.repeat(180);
-    await inputAndWait(page, '.content-input', diaryContent);
+    assert.equal(await page.data('revision'), 1);
     await captureScreenshot(miniProgram, 'native-editor-long-diary.png');
     const editorLayout = await inspectLayout(miniProgram);
     assert.ok(editorLayout.textareas[0].height >= 72);
     assert.ok(editorLayout.footer.bottom <= editorLayout.window.windowHeight + 2);
-    await (await page.$('.save-entry')).tap();
-    page = await waitPage(miniProgram, 'pages/home/home');
-    assert.equal((await page.data('diary')).content, diaryContent);
-    assert.equal((await page.data('moments')).length, 2);
-    passed('长日记可输入保存，与当天多个 Moments 共存');
-    await captureScreenshot(miniProgram, 'native-home-records.png');
-
-    await (await page.$('.diary-card')).tap();
-    page = await waitPage(miniProgram, 'pages/editor/editor');
-    assert.equal(await page.data('revision'), 1);
     await inputAndWait(page, '.content-input', `${diaryContent}继续补充`);
     await (await page.$('.save-entry')).tap();
     page = await waitPage(miniProgram, 'pages/home/home');
-    assert.equal((await page.data('diary')).revision, 2);
+    await waitForData(page, data => data.diary?.revision === 2, '保存日记修改');
     assert.equal((await page.data('diary')).content, `${diaryContent}继续补充`);
-    passed('已有日记继续编辑，同一天保持一篇');
+    passed('过去已有日记可以继续编辑，同一天保持一篇');
 
-    await (await page.$('.write-moment')).tap();
+    await (await page.$$('.moment-entry .edit-action'))[1].tap();
     page = await waitPage(miniProgram, 'pages/editor/editor');
+    const editedId = await page.data('id');
+    assert.ok(['moment-sim-one', 'moment-sim-two'].includes(editedId));
+    await inputAndWait(page, '.content-input', `${marker}修改后的片段\n保留换行🙂`);
+    await (await page.$('.save-entry')).tap();
+    page = await waitPage(miniProgram, 'pages/home/home');
+    await waitForData(page, data => data.moments.some(entry => entry.id === editedId && entry.content.includes('修改后的片段')), '保存片段修改');
+    passed('可从片段列表打开并编辑已有内容');
+
+    await (await page.$$('.moment-entry .edit-action'))[1].tap();
+    page = await waitPage(miniProgram, 'pages/editor/editor');
+    const discardId = await page.data('id');
     await inputAndWait(page, '.content-input', `${marker}准备丢弃的内容`);
     await miniProgram.mockWxMethod('showModal', { confirm: true, cancel: false });
     await (await page.$('.discard-button')).tap();
     page = await waitPage(miniProgram, 'pages/home/home');
     await miniProgram.restoreWxMethod('showModal');
-    assert.equal((await page.data('moments')).length, 2);
-    await (await page.$('.write-moment')).tap();
-    page = await waitPage(miniProgram, 'pages/editor/editor');
-    assert.equal(await page.data('content'), '');
-    assert.equal(await page.data('dirty'), false);
-    await inputAndWait(page, '.content-input', `${marker}第三条片段`);
-    await (await page.$('.save-entry')).tap();
-    page = await waitPage(miniProgram, 'pages/home/home');
-    assert.equal((await page.data('moments')).length, 3);
-    passed('未保存内容可丢弃，重新打开为空');
+    assert.ok(!(await page.data('moments')).find(entry => entry.id === discardId).content.includes('准备丢弃'));
+    passed('未保存内容可丢弃，原记录保持不变');
 
-    await (await page.$$('.moment-entry'))[1].tap();
+    await (await page.$$('.moment-entry .edit-action'))[0].tap();
     page = await waitPage(miniProgram, 'pages/editor/editor');
     const deletingId = await page.data('id');
-    assert.ok([firstId, secondId].includes(deletingId));
     await miniProgram.mockWxMethod('showModal', { confirm: false, cancel: true });
     await (await page.$('.delete-button')).tap();
     assert.ok(await miniProgram.evaluate(id => Boolean(getApp().getStore().getEntry(id)), deletingId));
@@ -114,30 +93,30 @@ async function run() {
     await (await page.$('.delete-button')).tap();
     page = await waitPage(miniProgram, 'pages/home/home');
     await miniProgram.restoreWxMethod('showModal');
-    assert.equal((await page.data('moments')).length, 2);
+    await waitForData(page, data => data.moments.length === 1, '删除片段');
     assert.ok(!(await page.data('moments')).some(entry => entry.id === deletingId));
     assert.ok(await page.data('diary'));
     passed('取消删除保留记录；确认删除单条 Moment 不影响其他记录');
 
     await miniProgram.evaluate(() => getApp().onLaunch());
-    assert.equal((await miniProgram.evaluate(selectedDate => getApp().getStore().listDay(selectedDate), date)).diary.content, `${diaryContent}继续补充`);
     await miniProgram.reLaunch('/pages/home/home');
     page = await waitPage(miniProgram, 'pages/home/home');
     await selectDate(page, date);
+    await waitForData(page, data => data.selectedDate === date && data.diary, '重开后载入记录');
     assert.equal((await page.data('diary')).content, `${diaryContent}继续补充`);
-    assert.equal((await page.data('moments')).length, 2);
+    assert.equal((await page.data('moments')).length, 1);
     passed('重新初始化 App 后，从真实微信本地存储读回记录');
 
     await miniProgram.switchTab('/pages/calendar/calendar');
     page = await waitPage(miniProgram, 'pages/calendar/calendar');
     await (await page.$('picker')).trigger('change', { value: date.slice(0, 7) });
-    await waitForData(page, data => data.month === date.slice(0, 7) && data.monthLabel === '2000年 1月', '切换月份');
+    await waitForData(page, data => data.month === date.slice(0, 7) && data.monthLabel === `${Number(date.slice(0, 4))}年 ${Number(date.slice(5, 7))}月`, '切换月份');
     const dayIndex = (await page.data('grid')).findIndex(item => item.date === date);
     await (await page.$$('.calendar-day'))[dayIndex].tap();
     await waitForData(page, data => data.selectedDate === date && data.diary && data.diary.id === `diary:${date}`, '选择日历日期');
     const cell = (await page.data('grid')).find(item => item.date === date);
     assert.equal(cell.hasDiary, true);
-    assert.equal(cell.momentCount, 2);
+    assert.equal(cell.momentCount, 1);
     assert.equal((await page.data('diary')).content, `${diaryContent}继续补充`);
     await captureScreenshot(miniProgram, 'native-calendar.png');
     passed('日历可回看日期，日记与片段标记及正文一致');
@@ -145,7 +124,7 @@ async function run() {
     await miniProgram.switchTab('/pages/profile/profile');
     page = await waitPage(miniProgram, 'pages/profile/profile');
     assert.ok((await page.data('stats')).diaryCount >= 1);
-    assert.ok((await page.data('stats')).momentCount >= 2);
+    assert.ok((await page.data('stats')).momentCount >= 1);
     assert.equal((await page.data()).error, '');
     await captureScreenshot(miniProgram, 'native-profile.png');
     await (await page.$('.storage-settings')).tap();

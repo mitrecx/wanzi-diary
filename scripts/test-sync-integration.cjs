@@ -3,6 +3,7 @@ const { createDiaryStore } = require('../miniprogram/lib/diary-store');
 const { createSyncService } = require('../miniprogram/lib/sync-service');
 const { createServerApi } = require('../miniprogram/lib/server-api');
 const { createMemoryStorage } = require('../tests/helpers/storage.cjs');
+const { formatDate } = require('../miniprogram/lib/calendar');
 
 function createDevice(identity) {
   let online = true;
@@ -28,7 +29,7 @@ async function run() {
   const first = createDevice('integration-alice');
   const second = createDevice('integration-alice');
   const stranger = createDevice('integration-bob');
-  const date = '2001-01-01';
+  const date = formatDate(new Date());
   first.store.saveEntry({ type: 'diary', date, content: '真实 HTTP 与 PostgreSQL 往返。\n中文和 emoji 🙂' });
   const moment = first.store.saveEntry({ type: 'moment', date, content: '独立片段' });
   await first.sync.enable();
