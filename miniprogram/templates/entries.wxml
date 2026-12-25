@@ -1,24 +1,25 @@
 <template name="dayEntries">
   <view class="section-heading diary-heading"><view class="section-title">日记</view></view>
-  <view wx:if="{{diary}}" class="paper diary-card" bindtap="onOpenEntry" data-id="{{diary.id}}" role="button" aria-label="打开这天的日记">
-    <view class="entry-head"><text>{{diary.wordLabel}} 字</text></view>
+  <view wx:if="{{diary}}" class="paper diary-card">
+    <view class="entry-head"><text>{{diary.wordLabel}} 字</text><button wx:if="{{diary.content && diary.canCollapse}}" class="collapse-toggle diary-collapse" bindtap="onToggleCollapse" data-id="{{diary.id}}" aria-label="{{diary.collapsed ? '展开日记' : '折叠日记'}}"><text>{{diary.collapsed ? '⌄' : '⌃'}}</text></button></view>
     <view wx:if="{{diary.place || diary.weather}}" class="place-weather">{{diary.place}}{{diary.place && diary.weather ? ' · ' : ''}}{{diary.weather}}</view>
-    <text wx:if="{{diary.content}}" class="entry-body">{{diary.content}}</text>
-    <view wx:if="{{diary.photos.length}}" class="entry-photo-grid"><image wx:for="{{diary.photos}}" wx:key="id" class="entry-photo" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="onOpenEntry" data-id="{{diary.id}}" aria-label="日记图片" /></view>
-    <view class="entry-foot"><text wx:if="{{diary.moodLabel}}" class="mood-tag">{{diary.moodLabel}}</text><text class="edit-action">编辑 ↗</text></view>
+    <text wx:if="{{diary.content}}" data-id="{{diary.id}}" class="entry-body {{diary.collapsed ? 'collapsed' : ''}}">{{diary.content}}</text>
+    <view wx:if="{{diary.photos.length}}" class="entry-photo-grid"><image wx:for="{{diary.photos}}" wx:key="id" class="entry-photo" src="{{item.src}}" mode="aspectFill" data-src="{{item.src}}" bindtap="onPreviewImage" data-id="{{diary.id}}" aria-label="查看日记图片" /></view>
+    <view class="entry-foot"><button class="edit-action diary-edit" bindtap="onOpenEntry" data-id="{{diary.id}}" aria-label="编辑这篇日记">编辑 ↗</button></view>
   </view>
-  <view wx:else class="paper empty-diary">
+  <view wx:elif="{{isToday}}" class="paper empty-diary">
     <view class="entry-kind eyebrow">给自己留一页</view>
-    <view class="empty-diary-title serif">{{isToday ? '今天，过得怎么样？' : '那一天，还记得吗？'}}</view>
-    <view class="empty-diary-copy">{{isToday ? '一件小事，一点心情，都值得写下来。' : '补上这一天的日记，写长写短都可以。'}}</view>
-    <button class="primary-button write-diary" bindtap="onWriteDiary">{{isToday ? '写今天的日记' : '写这天的日记'}} <text>＋</text></button>
+    <view class="empty-diary-title serif">今天，过得怎么样？</view>
+    <view class="empty-diary-copy">一件小事，一点感受，都值得写下来。</view>
+    <button class="primary-button write-diary" bindtap="onWriteDiary">写今天的日记 <text>＋</text></button>
   </view>
-  <view class="section-heading"><view class="section-title">此刻片段<text class="section-meta">{{moments.length}} 则</text></view><button class="text-button write-moment" bindtap="onWriteMoment">＋ 记一刻</button></view>
-  <view wx:if="{{!moments.length}}" class="empty-moments">不用等到一天结束。<view>有感而发的时候，就记一刻。</view></view>
-  <view wx:for="{{moments}}" wx:key="id" class="moment-entry" bindtap="onOpenEntry" data-id="{{item.id}}" role="button" aria-label="打开片段">
-    <view class="moment-time"><text>{{item.time}}</text><text wx:if="{{item.moodLabel}}">{{item.moodLabel}}</text></view>
-    <text wx:if="{{item.content}}" class="entry-body">{{item.content}}</text>
-    <view wx:if="{{item.photos.length}}" class="entry-photo-grid"><image wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" class="entry-photo" src="{{photo.src}}" mode="aspectFill" data-src="{{photo.src}}" bindtap="onOpenEntry" data-id="{{item.id}}" aria-label="片段图片" /></view>
-    <view class="entry-foot"><text class="edit-action">编辑 ↗</text></view>
+  <view wx:else class="paper empty-diary"><view class="empty-diary-title serif">这一天没有日记</view></view>
+  <view class="section-heading"><view class="section-title">此刻片段<text class="section-meta">{{moments.length}} 则</text></view><button wx:if="{{isToday}}" class="text-button write-moment" bindtap="onWriteMoment">＋ 记一刻</button></view>
+  <view wx:if="{{!moments.length}}" class="empty-moments">{{isToday ? '不用等到一天结束。' : '这一天没有片段。'}}<view wx:if="{{isToday}}">有感而发的时候，就记一刻。</view></view>
+  <view wx:for="{{moments}}" wx:key="id" class="moment-entry">
+    <view class="moment-time"><text>{{item.time}}</text><button wx:if="{{item.content && item.canCollapse}}" class="collapse-toggle moment-collapse" bindtap="onToggleCollapse" data-id="{{item.id}}" aria-label="{{item.collapsed ? '展开片段' : '折叠片段'}}"><text>{{item.collapsed ? '⌄' : '⌃'}}</text></button></view>
+    <text wx:if="{{item.content}}" data-id="{{item.id}}" class="entry-body {{item.collapsed ? 'collapsed' : ''}}">{{item.content}}</text>
+    <view wx:if="{{item.photos.length}}" class="entry-photo-grid"><image wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" class="entry-photo" src="{{photo.src}}" mode="aspectFill" data-src="{{photo.src}}" bindtap="onPreviewImage" data-id="{{item.id}}" aria-label="查看片段图片" /></view>
+    <view class="entry-foot"><button class="edit-action moment-edit" bindtap="onOpenEntry" data-id="{{item.id}}" aria-label="编辑片段">编辑 ↗</button></view>
   </view>
 </template>

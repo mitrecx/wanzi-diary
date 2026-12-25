@@ -26,10 +26,13 @@ button[disabled] { opacity: .42; }
 .diary-card::before { content: ""; position: absolute; top: 20px; bottom: 20px; left: 10px; width: 2px; border-radius: 2px; background: #C79A4D; }
 .entry-title { font-size: 21px; font-weight: 600; line-height: 1.45; margin-top: 14px; overflow-wrap: anywhere; }
 .place-weather { margin-top: 8px; color: #7D847B; font-size: 12px; line-height: 1.7; }
-.entry-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 16px; color: #42544A; margin-top: 10px; }
+.entry-body { display: block; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 16px; color: #42544A; margin-top: 10px; }
+.entry-body.collapsed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.collapse-toggle { margin: 0; padding: 0 4px; width: 32px; min-width: 32px; min-height: 28px; background: transparent; border: 0; display: inline-flex; align-items: center; justify-content: center; color: #7D847B; font-size: 15px; line-height: 1; }
+.collapse-toggle::after { border: 0; }
 .entry-foot { margin-top: 17px; color: #7D847B; font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.edit-action { margin-left: auto; }
-.mood-tag { font-size: 11px; border-radius: 20px; color: #61714D; background: #EEF0E4; padding: 2px 9px; }
+.edit-action { margin-left: auto; background: transparent; border: 0; padding: 3px 2px; min-height: 30px; line-height: 1.5; font-size: 12px; color: #214F43; }
+.edit-action::after { border: 0; }
 .empty-diary { padding: 24px; }
 .empty-diary-title { font-size: 20px; margin: 12px 0 6px; font-weight: 600; }
 .empty-diary-copy { color: #7D847B; font-size: 13px; margin-bottom: 18px; }
@@ -38,7 +41,8 @@ button[disabled] { opacity: .42; }
 .moment-entry { position: relative; padding: 0 0 23px 20px; margin-left: 4px; border-left: 1px solid #D7DCD0; }
 .moment-entry::before { content: ""; position: absolute; left: -4px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: #8A9F88; border: 1px solid #F6F1E7; }
 .moment-time { font-size: 12px; color: #7D847B; display: flex; justify-content: space-between; align-items: center; }
-.moment-entry .entry-body { margin-top: 7px; -webkit-line-clamp: 6; }
+.moment-entry .entry-body { margin-top: 7px; }
+.moment-entry .entry-body.collapsed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .private-footnote { margin-top: 28px; padding: 14px 0; text-align: center; color: #7D847B; font-size: 11px; }
 @media (min-width: 600px) { .page { padding-left: 32px; padding-right: 32px; } }
 

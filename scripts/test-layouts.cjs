@@ -101,10 +101,14 @@ async function run() {
         date = await chooseTestDate(miniProgram);
         const ids = await miniProgram.evaluate((selectedDate, prefix) => {
           const store = getApp().getStore();
-          const diary = store.saveEntry({ type: 'diary', date: selectedDate, title: '把平凡的今天，轻轻收好', content: `${prefix}今天的风很轻。\n` + '走过熟悉的街道，看见生活里细小的光。'.repeat(45), mood: 'calm' });
-          const moment = store.saveEntry({ type: 'moment', date: selectedDate, content: `${prefix}一杯热茶，和一点留给自己的时间。\n长长的英文也应该换行：${'rememberthismoment'.repeat(12)}`, mood: 'happy' });
-          store.saveEntry({ type: 'moment', date: selectedDate, content: `${prefix}在忙碌的一天里，给自己留一个小小的停顿。` });
-          return { diary: diary.id, moment: moment.id };
+          const stamp = '2000-01-01T12:00:00.000Z';
+          const entries = [
+            { id: `diary:${selectedDate}`, type: 'diary', date: selectedDate, title: '把平凡的今天，轻轻收好', content: `${prefix}今天的风很轻。\n` + '走过熟悉的街道，看见生活里细小的光。'.repeat(45), place: '', weather: '', attachments: [], revision: 1, createdAt: stamp, updatedAt: stamp },
+            { id: 'moment-layout-one', type: 'moment', date: selectedDate, title: '', content: `${prefix}一杯热茶，和一点留给自己的时间。\n长长的英文也应该换行：${'rememberthismoment'.repeat(12)}`, place: '', weather: '', attachments: [], revision: 1, createdAt: stamp, updatedAt: stamp },
+            { id: 'moment-layout-two', type: 'moment', date: selectedDate, title: '', content: `${prefix}在忙碌的一天里，给自己留一个小小的停顿。`, place: '', weather: '', attachments: [], revision: 1, createdAt: stamp, updatedAt: stamp }
+          ];
+          store.importBackup(JSON.stringify({ format: 'wanzi-diary', version: 1, entries }));
+          return { diary: `diary:${selectedDate}`, moment: 'moment-layout-one' };
         }, date, marker);
 
         async function check(kind, selector, availableHeight) {
@@ -125,7 +129,7 @@ async function run() {
         await miniProgram.switchTab('/pages/calendar/calendar');
         page = await waitPage(miniProgram, 'pages/calendar/calendar');
         await (await page.$('picker')).trigger('change', { value: date.slice(0, 7) });
-        await waitForData(page, data => data.month === date.slice(0, 7) && data.monthLabel === '2000年 1月', '布局验收月份');
+        await waitForData(page, data => data.month === date.slice(0, 7) && data.monthLabel === `${Number(date.slice(0, 4))}年 ${Number(date.slice(5, 7))}月`, '布局验收月份');
         const index = (await page.data('grid')).findIndex(item => item.date === date);
         await (await page.$$('.calendar-day'))[index].tap();
         await waitForData(page, data => data.diary && data.diary.id === ids.diary, '布局验收日历日期');

@@ -39,7 +39,7 @@ test('没有日记时可以保存多个 Moment，且各自可独立编辑与删�
 
 test('编辑保持创建时间，不允许旧版本覆盖或删除新版本', () => {
   const { store, setTime } = setup();
-  const entry = store.saveEntry({ type: 'diary', date: '2026-12-22', content: '最初' });
+  const entry = store.saveEntry({ type: 'diary', date: '2026-12-23', content: '最初' });
   setTime('2026-12-23T10:00:00.000Z');
   const updated = store.saveEntry({ ...entry, content: '后来补充' });
   assert.equal(updated.createdAt, '2026-12-23T09:30:00.000Z');
@@ -69,9 +69,11 @@ test('拒绝空白、超长、非法日期和未来日期，允许换行与 emoj
 });
 
 test('只派生真实记录的日历和统计', () => {
-  const { store } = setup();
+  const { store, setTime } = setup();
+  setTime('2026-12-22T09:30:00.000Z');
   store.saveEntry({ type: 'diary', date: '2026-12-22', content: '两字' });
   store.saveEntry({ type: 'moment', date: '2026-12-22', content: '一' });
+  setTime('2026-12-23T09:30:00.000Z');
   store.saveEntry({ type: 'moment', date: '2026-12-23', content: '三 个字🙂' });
   assert.deepEqual(store.listMonth('2026-12'), [
     { date: '2026-12-22', hasDiary: true, momentCount: 1, wordCount: 3 },
@@ -88,15 +90,26 @@ test('存储写入失败时不报告成功，也不覆盖已有记录', () => {
   assert.equal(store.getEntry(original.id).content, '已有记录');
 });
 
+test('只允许新增当天记录，过去已有记录可以修改和删除', () => {
+  const { store } = setup();
+  assert.throws(() => store.saveEntry({ type: 'diary', date: '2026-12-22', content: '补记过去' }), { code: 'PAST_DATE' });
+  assert.deepEqual(store.importBackup(JSON.stringify({ format: 'wanzi-diary', version: 1, entries: [{ type: 'diary', date: '2026-12-22', id: 'diary:2026-12-22', content: '历史记录', revision: 1, createdAt: '2026-12-22T00:00:00.000Z', updatedAt: '2026-12-22T00:00:00.000Z' }] })), { imported: 1, skipped: 0 });
+  const historical = store.getEntry('diary:2026-12-22');
+  assert.equal(store.saveEntry({ ...historical, content: '过去记录可以修改' }).revision, 2);
+  const updated = store.getEntry('diary:2026-12-22');
+  store.deleteEntry(updated.id, updated.revision);
+  assert.equal(store.getEntry('diary:2026-12-22'), null);
+});
+
 test('导出与恢复可在空沙箱往返，恢复不会覆盖已有记录', () => {
   const first = setup();
-  first.store.saveEntry({ type: 'diary', date: '2026-12-22', content: '备份中的日记' });
+  first.store.saveEntry({ type: 'diary', date: '2026-12-23', content: '备份中的日记' });
   first.store.saveEntry({ type: 'moment', date: '2026-12-23', content: '备份中的片段' });
   const text = first.store.exportBackup();
   const second = setup();
-  second.store.saveEntry({ type: 'diary', date: '2026-12-22', content: '现有日记优先' });
+  second.store.saveEntry({ type: 'diary', date: '2026-12-23', content: '现有日记优先' });
   assert.deepEqual(second.store.importBackup(text), { imported: 1, skipped: 1 });
-  assert.equal(second.store.listDay('2026-12-22').diary.content, '现有日记优先');
+  assert.equal(second.store.listDay('2026-12-23').diary.content, '现有日记优先');
   assert.equal(second.store.listDay('2026-12-23').moments[0].content, '备份中的片段');
   assert.deepEqual(second.store.importBackup(text), { imported: 0, skipped: 2 });
 });
@@ -137,7 +150,9 @@ test('日记一万字边界可保存，超过边界拒绝且不影响原记录',
 
 test('恢复过程遇到写入失败时回滚本次新增，保留原有数据', () => {
   const first = setup();
+  first.setTime('2026-12-21T09:30:00.000Z');
   first.store.saveEntry({ type: 'diary', date: '2026-12-21', content: '第一条' });
+  first.setTime('2026-12-22T09:30:00.000Z');
   first.store.saveEntry({ type: 'diary', date: '2026-12-22', content: '第二条' });
   const second = setup();
   second.store.saveEntry({ type: 'diary', date: '2026-12-23', content: '原有记录' });

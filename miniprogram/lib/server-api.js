@@ -69,8 +69,8 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
   function push(operation) {
     let entry = null;
     if (operation.entry) {
-      const { type, date, title, content, mood, place, weather, createdAt, attachments } = operation.entry;
-      entry = { type, date, title, content, mood, place: place || '', weather: weather || '', createdAt };
+      const { type, date, title, content, place, weather, createdAt, attachments } = operation.entry;
+      entry = { type, date, title, content, place: place || '', weather: weather || '', createdAt };
       if (Array.isArray(attachments)) entry.attachments = attachments.map(item => ({ id: item.id, width: item.width, height: item.height }));
     }
     return request('/sync/push', 'POST', { mutationId: operation.mutationId, entryId: operation.entryId, baseRevision: operation.baseRevision, deleted: operation.deleted, entry });

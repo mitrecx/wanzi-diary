@@ -5,14 +5,15 @@ export interface Item { current: Entry | null; base: Remote | null; version: num
 export interface Account { scope: string; generation: string; closed: boolean; items: Record<string, Item>; cursor: number; complete: boolean; lastSyncedAt: string }
 export const emptyAccount = (scope: string): Account => ({ scope, generation: crypto.randomUUID(), closed: false, items: {}, cursor: 0, complete: false, lastSyncedAt: '' });
 function normalizeEntryInput<T extends EntryInput>(entry: T): T & { attachments: NonNullable<EntryInput['attachments']> } {
+  const copy = { ...entry } as T & { mood?: unknown };
+  delete copy.mood;
   return {
-    ...entry,
-    title: entry.title || '',
-    content: entry.content || '',
-    mood: entry.mood || '',
-    place: entry.place || '',
-    weather: entry.weather || '',
-    attachments: Array.isArray(entry.attachments) ? entry.attachments : [],
+    ...copy,
+    title: copy.title || '',
+    content: copy.content || '',
+    place: copy.place || '',
+    weather: copy.weather || '',
+    attachments: Array.isArray(copy.attachments) ? copy.attachments : [],
   };
 }
 

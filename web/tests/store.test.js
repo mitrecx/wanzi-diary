@@ -1,14 +1,15 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { DiaryError, chars, monthGrid, normalize, words } from '../src/domain';
+import { dateTitle, DiaryError, chars, monthGrid, normalize, words } from '../src/domain';
 import { IndexedRepository } from '../src/repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from '../src/store';
 
 const input = (content = '今天的一点想法🙂', type = 'diary', date = '2026-12-23') => ({ type, date, title: '', content, mood: 'calm' });
 const identity = () => crypto.randomUUID();
+const testNow = () => new Date(2026, 11, 23, 12, 0, 0);
 function local(databaseName = identity(), scope = 'server|alice') {
   const repository = new IndexedRepository(scope, databaseName);
-  return { repository, store: new DiaryStore(repository) };
+  return { repository, store: new DiaryStore(repository, testNow) };
 }
 async function save(store, content, id = 'diary:2026-12-23', type = 'diary') {
   const state = await store.repository.read();
@@ -87,6 +88,17 @@ describe('异步本机存储与账号边界', () => {
     const broken = JSON.parse(backup); broken.entries.push({ ...broken.entries[0], id: 'diary:2026-02-30', date: '2026-02-30' });
     await expect(target.store.importBackup(JSON.stringify(broken))).rejects.toMatchObject({ code: 'INVALID_BACKUP' });
     expect(entriesOf(await target.repository.read())[0].content).toBe('保留现在的文字');
+  });
+  it('只允许新增当天记录，过去已有记录可以修改和删除', async () => {
+    const { store, repository } = local();
+    await expect(store.save(input('补记过去', 'diary', '2026-12-22'), 'diary:2026-12-22', 0)).rejects.toMatchObject({ code: 'PAST_DATE' });
+    const historical = { ...input('过去写下的记录', 'diary', '2026-12-22'), id: 'diary:2026-12-22', revision: 1, createdAt: '2026-12-22T04:00:00.000Z', updatedAt: '2026-12-22T04:00:00.000Z', attachments: [] };
+    await store.importBackup(JSON.stringify({ format: 'wanzi-diary', version: 1, entries: [historical] }));
+    await store.save(input('过去记录可以修改', 'diary', '2026-12-22'), 'diary:2026-12-22', 1);
+    expect((await repository.read()).items['diary:2026-12-22'].current.content).toBe('过去记录可以修改');
+    const latest = (await repository.read()).items['diary:2026-12-22'].version;
+    await store.remove('diary:2026-12-22', latest);
+    expect((await repository.read()).items['diary:2026-12-22'].current).toBeNull();
   });
   it('手机时钟回退后，已保存的历史备份仍能恢复和编辑', async () => {
     const { store, repository } = local();
@@ -215,6 +227,7 @@ describe('跨端的纯文字与日期规则', () => {
     expect(() => normalize(input('想法', 'diary', '2026-02-30'))).toThrow();
     expect(monthGrid('2026-12').slice(0, 3)).toEqual([null, '2026-12-01', '2026-12-02']);
     expect(monthGrid('2024-02').filter(Boolean)).toHaveLength(29);
+    expect(dateTitle('2026-12-24')).toBe('12月24日 星期四');
   });
 });
 

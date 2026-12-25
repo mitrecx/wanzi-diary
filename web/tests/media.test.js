@@ -16,7 +16,7 @@ const setup = (name = crypto.randomUUID(), scope = 'server|alice') => {
     async uploadMedia(id, blob) { uploads.push({ id, blob }); return { id, width: 120, height: 80 }; },
     async mediaBlob() { return new Blob([jpeg], { type: 'image/jpeg' }); }
   };
-  return { repository, store: new DiaryStore(repository), media: new MediaStore(repository, api), uploads, name, scope };
+  return { repository, store: new DiaryStore(repository, () => new Date(2026, 11, 23, 12, 0, 0)), media: new MediaStore(repository, api), uploads, name, scope };
 };
 
 describe('图片附件与媒体存储', () => {

@@ -1,4 +1,4 @@
-import { DiaryError, normalize, same, today, validEntry, validRemote } from './domain';
+import { DiaryError, normalize, same, validEntry, validRemote } from './domain';
 import type { Entry, EntryInput, Mutation, PullPage, Remote } from './domain';
 import type { Account, Item, Repository } from './repository';
 import type { MediaStore } from './media';
@@ -12,7 +12,9 @@ const blankItem = (): Item => ({ current: null, base: null, version: 0, mutation
 export class DiaryStore {
   repository: Repository;
   private listeners = new Set<() => void>();
-  constructor(repository: Repository) { this.repository = repository; }
+  private now: () => Date;
+  constructor(repository: Repository, now: () => Date = () => new Date()) { this.repository = repository; this.now = now; }
+  private today() { const value = this.now(); return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`; }
   subscribe(listener: () => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   notify() { this.listeners.forEach(listener => listener()); }
   async save(input: EntryInput, id: string, expectedVersion: number) {
@@ -20,10 +22,14 @@ export class DiaryStore {
     if (input.type === 'diary' ? id !== `diary:${input.date}` : !/^moment-[a-zA-Z0-9_-]{1,90}$/.test(id)) throw new DiaryError('INVALID_ID', '记录标识不正确。');
     await this.repository.update(state => {
       const item = state.items[id] || blankItem();
-      if (!item.current && !item.base?.entry && input.date > today()) throw new DiaryError('FUTURE_DATE', '还不能记录未来的日期。');
+      if (!item.current && !item.base?.entry) {
+        const current = this.today();
+        if (input.date > current) throw new DiaryError('FUTURE_DATE', '还不能记录未来的日期。');
+        if (input.date < current) throw new DiaryError('PAST_DATE', '只能记录今天的日记或片段。');
+      }
       if (item.version !== expectedVersion) throw new DiaryError('LOCAL_CONFLICT', '这条记录在其他页面发生变化，请重新打开并核对版本。');
       if (item.conflict) throw new DiaryError('CONFLICT', '请先在版本核对中处理这条记录。');
-      const stamp = new Date().toISOString();
+      const stamp = this.now().toISOString();
       item.current = { ...normalized, id, revision: (item.current?.revision || 0) + 1, createdAt: item.current?.createdAt || item.base?.entry?.createdAt || stamp, updatedAt: stamp };
       item.version += 1;
       state.items[id] = item;
@@ -118,7 +124,7 @@ export class SyncEngine {
       if (!item || item.conflict || (!item.mutation && !dirtyItem(item))) return null;
       if (!item.mutation) {
         const entry = item.current;
-        item.mutation = { mutationId: crypto.randomUUID(), entryId: id, baseRevision: item.base?.revision || 0, deleted: !entry, entry: entry ? { type: entry.type, date: entry.date, title: entry.title, content: entry.content, mood: entry.mood, place: entry.place || '', weather: entry.weather || '', attachments: entry.attachments || [], createdAt: entry.createdAt } : null, snapshot: structuredClone(entry) };
+        item.mutation = { mutationId: crypto.randomUUID(), entryId: id, baseRevision: item.base?.revision || 0, deleted: !entry, entry: entry ? { type: entry.type, date: entry.date, title: entry.title, content: entry.content, place: entry.place || '', weather: entry.weather || '', attachments: entry.attachments || [], createdAt: entry.createdAt } : null, snapshot: structuredClone(entry) };
         if (!entry && !item.base) { item.mutation = null; return null; }
       }
       return structuredClone(item.mutation);

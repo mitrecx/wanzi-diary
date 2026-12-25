@@ -1,0 +1,46 @@
+import { validDate } from './domain';
+
+export type View = 'journal' | 'calendar' | 'search' | 'settings' | 'edit';
+export type SettingsTab = 'storage' | 'mcp' | 'logout';
+export type EditorReturn = 'journal' | 'calendar';
+export type EditorTarget =
+  | { type: 'diary'; date: string; returnTo: EditorReturn }
+  | { type: 'moment'; date: string; id: string; returnTo: EditorReturn };
+export type Route = { view: View; settingsTab: SettingsTab; editor: EditorTarget | null };
+
+export function routePath(view: View, tab: SettingsTab = 'storage') {
+  if (view === 'journal') return '/today';
+  if (view === 'calendar') return '/calendar';
+  if (view === 'search') return '/search';
+  if (view === 'edit') return '/today';
+  return `/me/${tab}`;
+}
+
+export function editorPath(target: EditorTarget) {
+  const path = target.type === 'diary'
+    ? `/edit/diary/${target.date}`
+    : `/edit/moment/${target.date}/${target.id}`;
+  return target.returnTo === 'calendar' ? `${path}?from=calendar` : path;
+}
+
+export function canonicalPath(route: Route) {
+  return route.editor ? editorPath(route.editor) : routePath(route.view, route.settingsTab);
+}
+
+export function parseRoute(pathname: string, search = ''): Route {
+  const fromCalendar = new URLSearchParams(search).get('from') === 'calendar';
+  const returnTo: EditorReturn = fromCalendar ? 'calendar' : 'journal';
+  const diary = /^\/edit\/diary\/([^/]+)\/?$/.exec(pathname);
+  if (diary && validDate(diary[1])) {
+    return { view: 'edit', settingsTab: 'storage', editor: { type: 'diary', date: diary[1], returnTo } };
+  }
+  const moment = /^\/edit\/moment\/([^/]+)\/(moment-[a-zA-Z0-9_-]{1,90})\/?$/.exec(pathname);
+  if (moment && validDate(moment[1])) {
+    return { view: 'edit', settingsTab: 'storage', editor: { type: 'moment', date: moment[1], id: moment[2], returnTo } };
+  }
+  if (/^\/calendar\/?$/.test(pathname)) return { view: 'calendar', settingsTab: 'storage', editor: null };
+  if (/^\/search\/?$/.test(pathname)) return { view: 'search', settingsTab: 'storage', editor: null };
+  const settings = /^\/me(?:\/(storage|mcp|logout))?\/?$/.exec(pathname);
+  if (settings) return { view: 'settings', settingsTab: (settings[1] || 'storage') as SettingsTab, editor: null };
+  return { view: 'journal', settingsTab: 'storage', editor: null };
+}

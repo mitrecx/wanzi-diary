@@ -1,7 +1,6 @@
 export type Kind = 'diary' | 'moment';
-export type Mood = '' | 'calm' | 'happy' | 'moved' | 'low' | 'tired';
 export interface Attachment { id: string; width: number; height: number }
-export interface EntryInput { type: Kind; date: string; title: string; content: string; mood: Mood; place: string; weather: string; attachments?: Attachment[] }
+export interface EntryInput { type: Kind; date: string; title: string; content: string; place: string; weather: string; attachments?: Attachment[] }
 export interface Entry extends Omit<EntryInput, 'attachments'> { attachments: Attachment[]; id: string; revision: number; createdAt: string; updatedAt: string }
 export interface Remote { id: string; revision: number; sequence: number; deleted: boolean; entry: Entry | null }
 export interface Mutation { mutationId: string; entryId: string; baseRevision: number; deleted: boolean; entry: (EntryInput & { createdAt: string }) | null }
@@ -14,11 +13,6 @@ export interface PullPage { entries: Remote[]; cursor: number; hasMore: boolean 
 export const limits = { diary: 10000, moment: 1000 };
 export const mediaIdPattern = /^[a-zA-Z0-9_-]{16,80}$/;
 export const attachmentLimit = 9;
-export const moods: { value: Mood; label: string; symbol: string }[] = [
-  { value: '', label: '不标记', symbol: '○' }, { value: 'calm', label: '平静', symbol: '◡' },
-  { value: 'happy', label: '开心', symbol: '☀' }, { value: 'moved', label: '感动', symbol: '♡' },
-  { value: 'low', label: '低落', symbol: '☂' }, { value: 'tired', label: '疲惫', symbol: '☾' },
-];
 
 export class DiaryError extends Error {
   code: string;
@@ -36,7 +30,8 @@ export function validDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '1000-01-01' && !Number.isNaN(Date.parse(value)) && new Date(value + 'T12:00:00Z').toISOString().slice(0, 10) === value;
 }
 export function dateTitle(value: string): string {
-  return new Date(value + 'T12:00:00').toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
+  const parts = dateParts(value);
+  return `${parts.month}月${parts.day}日 ${parts.weekday}`;
 }
 export function shiftDate(value: string, amount: number): string {
   const parsed = new Date(value + 'T12:00:00Z');
@@ -87,14 +82,13 @@ export function normalize(input: EntryInput, allowEmpty = false): EntryInput & {
   if (chars(content) > limits[input.type]) throw new DiaryError('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '片段最多一千字，请精简后保存。');
   const title = (input.title || '').trim();
   if (chars(title) > 40) throw new DiaryError('TITLE_TOO_LONG', '标题最多 40 字。');
-  if (!moods.some(mood => mood.value === input.mood)) throw new DiaryError('INVALID_MOOD', '请选择一种已有的心情。');
   const rawPlace = input.place === undefined ? '' : input.place;
   const rawWeather = input.weather === undefined ? '' : input.weather;
   if (typeof rawPlace !== 'string' || typeof rawWeather !== 'string') throw new DiaryError('INVALID_LOCATION', '地点或天气格式不正确。');
   const place = rawPlace.trim();
   const weather = rawWeather.trim();
   if (chars(place) > 80 || chars(weather) > 60) throw new DiaryError('LOCATION_TOO_LONG', '地点最多 80 字，天气最多 60 字。');
-  return { type: input.type, date: input.date, content, title: input.type === 'diary' ? title : '', mood: input.mood, place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '', attachments };
+  return { type: input.type, date: input.date, content, title: input.type === 'diary' ? title : '', place: input.type === 'diary' ? place : '', weather: input.type === 'diary' ? weather : '', attachments };
 }
 export function validEntry(value: Entry): Entry {
   const normalized = normalize(value);
@@ -108,5 +102,5 @@ export function validRemote(value: Remote): Remote {
 }
 export function same(first: EntryInput | null | undefined, second: EntryInput | null | undefined): boolean {
   if (!first || !second) return !first && !second;
-  return (['type', 'date', 'title', 'content', 'mood', 'place', 'weather'] as const).every(key => (first[key] || '') === (second[key] || '')) && JSON.stringify(first.attachments || []) === JSON.stringify(second.attachments || []);
+  return (['type', 'date', 'title', 'content', 'place', 'weather'] as const).every(key => (first[key] || '') === (second[key] || '')) && JSON.stringify(first.attachments || []) === JSON.stringify(second.attachments || []);
 }

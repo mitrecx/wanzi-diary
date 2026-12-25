@@ -71,10 +71,11 @@ async function chooseTestDate(miniProgram) {
   return miniProgram.evaluate(() => {
     const store = getApp().getStore();
     if (getApp().getSync && getApp().getSync().status().mode !== 'local') throw new Error('原生验收仅允许在本地保存模式运行，避免上传测试记录。');
-    for (let day = 1; day < 28; day += 1) {
-      const date = `2000-01-${String(day).padStart(2, '0')}`;
-      const entries = store.listDay(date);
-      if (!entries.diary && !entries.moments.length) return date;
+    const used = new Set(store.listEntries().map(entry => entry.date));
+    const start = Date.UTC(2000, 0, 1);
+    for (let offset = 0; offset < 366 * 5; offset += 1) {
+      const date = new Date(start + offset * 86400000).toISOString().slice(0, 10);
+      if (!used.has(date)) return date;
     }
     throw new Error('没有找到空闲的自动验收日期，已停止而未覆盖任何记录。');
   });
@@ -132,7 +133,7 @@ async function cleanTestRecords(miniProgram, date, marker) {
 async function inspectLayout(miniProgram) {
   return miniProgram.evaluate(() => new Promise(resolve => {
     const query = wx.createSelectorQuery();
-    query.selectAll('.primary-button, .secondary-button, .text-button, .round-button, .calendar-day, .mood-option, .delete-button, .action-row, .mode-option').boundingClientRect();
+    query.selectAll('.primary-button, .secondary-button, .text-button, .round-button, .calendar-day, .delete-button, .action-row, .mode-option').boundingClientRect();
     query.selectAll('.title-input').boundingClientRect();
     query.selectAll('.content-input').boundingClientRect();
     query.select('.page').boundingClientRect();

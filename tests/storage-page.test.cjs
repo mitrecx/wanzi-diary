@@ -8,7 +8,7 @@ const { loadPage } = require('./helpers/page.cjs');
 
 function setup(api, mode = 'local') {
   const storage = createMemoryStorage(mode === 'default' ? {} : { 'wanzi:v1:sync:settings': { mode, cursor: 0, userId: '', lastSyncedAt: '' } });
-  const store = createDiaryStore(storage);
+  const store = createDiaryStore(storage, { now: () => new Date(2026, 11, 23, 12, 0, 0) });
   const sync = createSyncService({ storage, store, api });
   let modal;
   const page = loadPage('pages/storage/storage.js', { getStore: () => store, getSync: () => sync }, { showModal(options) { modal = options; } });

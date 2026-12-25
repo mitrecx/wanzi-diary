@@ -6,7 +6,7 @@ const STATE_PREFIX = 'wanzi:v1:sync:entry:';
 function copy(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
 function sameContent(first, second) {
   if (!first || !second) return !first && !second;
-  return ['id', 'type', 'date', 'title', 'content', 'mood', 'place', 'weather'].every(field => (first[field] || '') === (second[field] || '')) && JSON.stringify(first.attachments || []) === JSON.stringify(second.attachments || []);
+  return ['id', 'type', 'date', 'title', 'content', 'place', 'weather'].every(field => (first[field] || '') === (second[field] || '')) && JSON.stringify(first.attachments || []) === JSON.stringify(second.attachments || []);
 }
 
 function validateRemote(remote) {

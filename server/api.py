@@ -382,8 +382,13 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
             if entry:
                 if existing and (entry.type != existing["kind"] or entry.date != existing["entry_date"].isoformat()):
                     raise ApiError("INVALID_ENTRY", "编辑时不能更换类型或日期。")
-                if not existing and date.fromisoformat(entry.date) > datetime.now(timezone.utc).date() + timedelta(days=1):
-                    raise ApiError("FUTURE_DATE", "还不能记录未来的日期。")
+                if not existing or existing["deleted"]:
+                    entry_date = date.fromisoformat(entry.date)
+                    created_on = datetime.fromisoformat(entry.createdAt.replace("Z", "+00:00")).astimezone(timezone.utc).date()
+                    if abs((entry_date - created_on).days) > 1:
+                        raise ApiError("PAST_DATE", "只能记录今天的日记或片段，过去的日期不能新增。", 422)
+                    if entry_date > datetime.now(timezone.utc).date() + timedelta(days=1):
+                        raise ApiError("FUTURE_DATE", "还不能记录未来的日期。")
                 if entry.attachments is None:
                     attachments = existing["attachments"] if existing else []
                 else:
@@ -403,7 +408,7 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
             place = "" if payload.deleted else (entry.place if entry.place is not None else (existing["place"] if existing else ""))
             weather = "" if payload.deleted else (entry.weather if entry.weather is not None else (existing["weather"] if existing else ""))
             updated_by = "web" if not can_overwrite else "miniprogram"
-            values = (owner, payload.entryId, existing["kind"] if payload.deleted else entry.type, existing["entry_date"] if payload.deleted else date.fromisoformat(entry.date), "" if payload.deleted else entry.title, "" if payload.deleted else entry.content, "" if payload.deleted else entry.mood, "" if payload.deleted else place, "" if payload.deleted else weather, Jsonb(attachments), revision, sequence, payload.deleted, created, updated_by)
+            values = (owner, payload.entryId, existing["kind"] if payload.deleted else entry.type, existing["entry_date"] if payload.deleted else date.fromisoformat(entry.date), "" if payload.deleted else entry.title, "" if payload.deleted else entry.content, "", "" if payload.deleted else place, "" if payload.deleted else weather, Jsonb(attachments), revision, sequence, payload.deleted, created, updated_by)
             current = connection.execute("INSERT INTO entries(owner_id,entry_id,kind,entry_date,title,content,mood,place,weather,attachments,revision,change_seq,deleted,created_at,updated_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (owner_id,entry_id) DO UPDATE SET title=excluded.title,content=excluded.content,mood=excluded.mood,place=excluded.place,weather=excluded.weather,attachments=excluded.attachments,revision=excluded.revision,change_seq=excluded.change_seq,deleted=excluded.deleted,updated_at=now(),updated_by=excluded.updated_by RETURNING *", values).fetchone()
             connection.execute("UPDATE users SET change_seq=%s WHERE id=%s", (sequence, owner))
             connection.execute("INSERT INTO mutations(owner_id,mutation_id,entry_id,request_digest,result_revision) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (owner_id,mutation_id) DO UPDATE SET request_digest=excluded.request_digest,result_revision=excluded.result_revision", (owner, payload.mutationId, payload.entryId, digest, revision))
