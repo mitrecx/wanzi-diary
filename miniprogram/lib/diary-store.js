@@ -1,4 +1,4 @@
-const { formatDate, isValidDate, shiftDate, countWords } = require('./calendar');
+const { formatDate, isValidDate, shiftDate, countWords, canCreateDate } = require('./calendar');
 
 const RECORD_PREFIX = 'wanzi:v1:record:';
 const LIMITS = { diary: 10000, moment: 1000 };
@@ -139,7 +139,7 @@ function createDiaryStore(storage, options = {}) {
     if (!existing) {
       const current = today();
       if (normalized.date > current) fail('FUTURE_DATE', '还不能记录未来的日期。');
-      if (normalized.date < current) fail('PAST_DATE', '只能记录今天的日记或片段。');
+      if (!canCreateDate(normalized.date, current)) fail('PAST_DATE', '只能记录今天或昨天的日记或片段，更早的日期不能新增。');
     }
     const revision = input.revision == null ? 0 : input.revision;
     if (!Number.isInteger(revision) || revision < 0 || (existing ? existing.revision !== revision : revision !== 0)) fail('CONFLICT', '这条记录已发生变化，请重新打开后再编辑。');

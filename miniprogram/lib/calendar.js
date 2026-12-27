@@ -53,6 +53,10 @@ function dateParts(value) {
   return { year, month, day, dayText: pad(day), weekday: WEEKDAYS[utcDate(value).getUTCDay()], label: `${year}年${month}月${day}日` };
 }
 
+function canCreateDate(value, today = formatDate(new Date())) {
+  return value === today || value === shiftDate(today, -1);
+}
+
 function createMonthGrid(month, today = formatDate(new Date()), summaries = []) {
   const first = utcDate(`${month}-01`);
   const offset = (first.getUTCDay() + 6) % 7;
@@ -76,4 +80,4 @@ function createMonthGrid(month, today = formatDate(new Date()), summaries = []) 
   });
 }
 
-module.exports = { formatDate, isValidDate, shiftDate, shiftMonth, countWords, dateLabel, dateParts, createMonthGrid };
+module.exports = { formatDate, isValidDate, shiftDate, shiftMonth, countWords, dateLabel, dateParts, canCreateDate, createMonthGrid };

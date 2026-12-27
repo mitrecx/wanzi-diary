@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel } = require('../miniprogram/lib/calendar');
+const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel, canCreateDate } = require('../miniprogram/lib/calendar');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
@@ -29,6 +29,11 @@ test('按用户本地日期格式化，字数不计空白且不会把 emoji 拆�
   assert.equal(countWords(' 你好\n世界🙂 '), 5);
   assert.equal(dateLabel('2026-12-23', '2026-12-23'), '今天');
   assert.equal(dateLabel('2026-12-22', '2026-12-23'), '昨天');
+  assert.equal(canCreateDate('2026-12-23', '2026-12-23'), true);
+  assert.equal(canCreateDate('2026-12-22', '2026-12-23'), true);
+  assert.equal(canCreateDate('2026-12-21', '2026-12-23'), false);
+  assert.equal(canCreateDate('2026-12-31', '2027-01-01'), true);
+  assert.equal(canCreateDate('2026-12-30', '2027-01-01'), false);
 });
 
 test('日历页的此刻片段按时间逆序展示，与首页一致', () => {
@@ -47,4 +52,34 @@ test('日历页的此刻片段按时间逆序展示，与首页一致', () => {
   page.onShow();
   assert.equal(page.data.selectedDate, date);
   assert.deepEqual(page.data.moments.map(entry => entry.content), ['晚上第三条', '上午第二条', '早上第一条']);
+});
+
+test('首页和日历页只在今天和昨天显示新增入口', () => {
+  const { formatDate: currentDate, shiftDate } = require('../miniprogram/lib/calendar');
+  const today = currentDate(new Date());
+  const yesterday = shiftDate(today, -1);
+  const earlier = shiftDate(today, -2);
+  const store = createDiaryStore(createMemoryStorage());
+  const home = loadPage('pages/home/home.js', { getStore: () => store, globalData: {} });
+  home.onLoad();
+  home.onShow();
+  assert.equal(home.data.isToday, true);
+  assert.equal(home.data.canCreate, true);
+  home.onPreviousDay();
+  assert.equal(home.data.selectedDate, yesterday);
+  assert.equal(home.data.isToday, false);
+  assert.equal(home.data.canCreate, true);
+  home.onPreviousDay();
+  assert.equal(home.data.selectedDate, earlier);
+  assert.equal(home.data.canCreate, false);
+
+  const calendar = loadPage('pages/calendar/calendar.js', { getStore: () => store, globalData: {} });
+  calendar.onLoad();
+  calendar.onShow();
+  calendar.onSelectDay({ currentTarget: { dataset: { date: yesterday } } });
+  assert.equal(calendar.data.selectedDate, yesterday);
+  assert.equal(calendar.data.canCreate, true);
+  calendar.onSelectDay({ currentTarget: { dataset: { date: earlier } } });
+  assert.equal(calendar.data.selectedDate, earlier);
+  assert.equal(calendar.data.canCreate, false);
 });
