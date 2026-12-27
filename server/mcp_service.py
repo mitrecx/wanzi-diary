@@ -1,11 +1,7 @@
-import base64
-import binascii
 import hashlib
-import json
-import re
 import secrets
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -26,9 +22,9 @@ from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, StrictInt, Strict
 from starlette.middleware.authentication import AuthenticationMiddleware
 
 from server.errors import ApiError
+from server.entry_reader import EntryReader, EntryReadError
 
 
-ENTRY_ID = re.compile(r"^(diary:\d{4}-\d{2}-\d{2}|moment-[a-zA-Z0-9_-]{1,90})$")
 READ_SCOPE = "diary:read"
 
 
@@ -104,87 +100,6 @@ def install_mcp_routes(app, settings, database, identity):
         if not record:
             raise ApiError("NOT_FOUND", "没有找到这个连接。", 404)
         return Response(status_code=204)
-
-
-def parse_date(value):
-    if value is None:
-        return None
-    try:
-        parsed = date.fromisoformat(value)
-        if parsed.isoformat() != value:
-            raise ValueError
-        return parsed
-    except (TypeError, ValueError):
-        raise ToolError("日期必须使用有效的 YYYY-MM-DD 格式。") from None
-
-
-def decode_cursor(value):
-    try:
-        if not isinstance(value, str) or len(value) > 256:
-            raise ValueError
-        payload = json.loads(base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True))
-        if not isinstance(payload, list) or len(payload) != 2 or not isinstance(payload[0], str) or not isinstance(payload[1], str) or not ENTRY_ID.fullmatch(payload[1]):
-            raise ValueError
-        return parse_date(payload[0]), payload[1]
-    except (ValueError, TypeError, binascii.Error, UnicodeDecodeError):
-        raise ToolError("分页位置无效，请从第一页重新查询。") from None
-
-
-def entry_payload(row):
-    return {"id": row["entry_id"], "type": row["kind"], "date": row["entry_date"].isoformat(), "title": row["title"], "content": row["content"], "place": row["place"], "weather": row["weather"], "attachments": row["attachments"], "revision": row["revision"], "createdAt": timestamp(row["created_at"]), "updatedAt": timestamp(row["updated_at"])}
-
-
-class EntryReader:
-    def __init__(self, database):
-        self.database = database
-
-    def listing(self, owner, start_date, end_date, entry_type, limit, cursor, query=None):
-        start = parse_date(start_date)
-        end = parse_date(end_date)
-        if start and end and start > end:
-            raise ToolError("开始日期不能晚于结束日期。")
-        clauses = ["owner_id=%s", "NOT deleted"]
-        values = [owner]
-        if start:
-            clauses.append("entry_date>=%s")
-            values.append(start)
-        if end:
-            clauses.append("entry_date<=%s")
-            values.append(end)
-        if entry_type != "all":
-            clauses.append("kind=%s")
-            values.append(entry_type)
-        if query is not None:
-            if not query.strip():
-                raise ToolError("请输入要查找的文字。")
-            clauses.append("position(lower(%s) in lower(title || E'\\n' || content))>0")
-            values.append(query.strip())
-        if cursor:
-            previous_date, previous_id = decode_cursor(cursor)
-            clauses.append("(entry_date<%s OR (entry_date=%s AND entry_id>%s))")
-            values.extend((previous_date, previous_date, previous_id))
-        with self.database.pool.connection() as connection:
-            records = connection.execute("SELECT entry_id,kind,entry_date,title,content,place,weather,attachments,revision,created_at,updated_at FROM entries WHERE " + " AND ".join(clauses) + " ORDER BY entry_date DESC,entry_id ASC LIMIT %s", (*values, limit + 1)).fetchall()
-        page = records[:limit]
-        has_more = len(records) > limit
-        next_cursor = base64.urlsafe_b64encode(json.dumps([page[-1]["entry_date"].isoformat(), page[-1]["entry_id"]]).encode()).decode().rstrip("=") if has_more else None
-        entries = []
-        for row in page:
-            entry = entry_payload(row)
-            content = entry.pop("content")
-            entries.append({**entry, "photoCount": len(entry["attachments"]), "excerpt": content[:240], "truncated": len(content) > 240})
-        return {"entries": entries, "hasMore": has_more, "nextCursor": next_cursor}
-
-    def get(self, owner, entry_id):
-        if not ENTRY_ID.fullmatch(entry_id):
-            raise ToolError("记录标识不正确。")
-        with self.database.pool.connection() as connection:
-            record = connection.execute("SELECT entry_id,kind,entry_date,title,content,place,weather,attachments,revision,created_at,updated_at FROM entries WHERE owner_id=%s AND entry_id=%s AND NOT deleted", (owner, entry_id)).fetchone()
-        if not record:
-            raise ToolError("记录不存在或已删除。")
-        return {"entry": entry_payload(record)}
-
-
 class ConnectionVerifier:
     def __init__(self, database, address):
         self.database = database
@@ -216,6 +131,8 @@ def create_mcp_service(settings, database):
             raise ToolError("请使用有效的 MCP 连接配置。")
         try:
             return await anyio.to_thread.run_sync(partial(function, uuid.UUID(identity.subject), *arguments))
+        except EntryReadError as error:
+            raise ToolError(str(error)) from None
         except (psycopg.Error, PoolTimeout):
             raise ToolError("记录服务暂时不可用，请稍后重试。") from None
 

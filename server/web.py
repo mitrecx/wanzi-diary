@@ -182,6 +182,11 @@ def install_web_routes(app, settings, database, identity, limiter, qrcode_provid
             if record["expires_at"] <= datetime.now(timezone.utc) or record["state"] != "confirmed" or not record["user_id"]:
                 raise ApiError("LOGIN_NOT_CONFIRMED", "请先在手机确认登录，过期后需要重新扫码。", 409)
             expires = datetime.now(timezone.utc) + timedelta(days=7 if record["remember"] else 1)
+            previous = request.cookies.get("wanzi_session", "")
+            if previous and len(previous) <= 128:
+                previous_hash = digest(previous)
+                connection.execute("UPDATE ai_turns SET cancel_requested=true,state=CASE WHEN state='queued' THEN 'stopped' ELSE state END,version=version+1 WHERE web_session_hash=%s AND state IN ('queued','running')", (previous_hash,))
+                connection.execute("DELETE FROM web_sessions WHERE token_hash=%s", (previous_hash,))
             connection.execute("INSERT INTO web_sessions(token_hash,user_id,csrf_token,expires_at) VALUES (%s,%s,%s,%s)", (digest(token), record["user_id"], csrf, expires))
             connection.execute("UPDATE web_login_requests SET state='consumed',qr_image=NULL WHERE id=%s", (request_id,))
         response.set_cookie("wanzi_session", token, max_age=604800 if record["remember"] else None, secure=settings.web_secure_cookies, httponly=True, samesite="strict", path="/")
