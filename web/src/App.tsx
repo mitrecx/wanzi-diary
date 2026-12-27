@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Api, apiBase } from './api';
 import { exportArchive, importArchive } from './backup';
-import { chars, dateParts, dateTitle, DiaryError, limits, monthGrid, shiftDate, shiftMonth, today, words } from './domain';
+import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, shiftDate, shiftMonth, today, words } from './domain';
 import type { Attachment, Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
 import { MediaStore } from './media';
 import { Assistant } from './Assistant';
@@ -481,6 +481,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const todayDate = today();
   const parts = dateParts(date);
   const isToday = date === todayDate;
+  const canCreate = canCreateDate(date, todayDate);
   const day = entries.filter(entry => entry.date === date);
   const diary = day.find(entry => entry.type === 'diary');
   const moments = day.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
@@ -536,14 +537,19 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
           <div className="empty-diary-title">今天，过得怎么样？</div>
           <div className="empty-diary-copy">一件小事，一点感受，都值得写下来。</div>
           <button className="primary write-diary" onClick={() => openEditor({ type: 'diary', date }, 'journal')}>写今天的日记 <span>＋</span></button>
+        </div> : canCreate ? <div className="paper-card empty-diary">
+          <div className="entry-kind eyebrow">给昨天补一页</div>
+          <div className="empty-diary-title">昨天，过得怎么样？</div>
+          <div className="empty-diary-copy">昨天忘了写？现在还来得及补上。</div>
+          <button className="primary write-diary" onClick={() => openEditor({ type: 'diary', date }, 'journal')}>补写昨天的日记 <span>＋</span></button>
         </div> : <div className="paper-card empty-diary"><div className="empty-diary-title">这一天没有日记</div></div>}
         <section className="moments-pane" aria-label="当天的 Moments">
-          <div className="section-heading"><h2 className="section-title">此刻片段 <span className="section-meta">{moments.length} 则</span></h2>{isToday && <button className="text-button write-moment" onClick={() => openEditor({ type: 'moment', date, id: newMomentId() }, 'journal')}><Icon name="plus" />记一刻</button>}</div>
+          <div className="section-heading"><h2 className="section-title">此刻片段 <span className="section-meta">{moments.length} 则</span></h2>{canCreate && <button className="text-button write-moment" onClick={() => openEditor({ type: 'moment', date, id: newMomentId() }, 'journal')}><Icon name="plus" />记一刻</button>}</div>
           {moments.length ? <div className="moment-list">{moments.map(entry => <article className="moment-entry" key={entry.id}>
             <div className="moment-time"><span>{new Date(entry.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>{entry.content && overflowing[entry.id] && <CollapseToggle collapsed={collapsed.has(entry.id)} onClick={() => toggleCollapsed(entry.id)} entryId={entry.id} />}</div>
             {entry.content && <p className={`entry-body ${collapsed.has(entry.id) ? 'collapsed' : ''}`} data-entry-body={entry.id} data-collapse-lines="6">{entry.content}</p>}
             <div className="entry-foot moment-footer"><span className="moment-actions"><button className="entry-action" onClick={() => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'journal')}>编辑</button><button className="entry-action danger" onClick={() => setConfirm({ title: '删除这个 Moment？', text: '删除会同步到其他设备，不影响当天日记和其他片段。', action: async () => { await store.remove(entry.id, state.items[entry.id].version); await afterSave(); } })}>删除</button></span></div>
-          </article>)}</div> : <div className="empty-moments">{isToday ? <>不用等到一天结束。<div>有感而发的时候，就记一刻。</div></> : '这一天没有片段。'}</div>}
+          </article>)}</div> : <div className="empty-moments">{isToday ? <>不用等到一天结束。<div>有感而发的时候，就记一刻。</div></> : canCreate ? <>昨天没有片段。<div>想起来了，也可以补记一刻。</div></> : '这一天没有片段。'}</div>}
         </section>
       </div>}
       {view === 'calendar' && <Calendar entries={entries} media={media} onPreview={openPhoto} initialDate={calendarInitialDate} onEditDiary={nextDate => openEditor({ type: 'diary', date: nextDate }, 'calendar')} onEditMoment={entry => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'calendar')} />}
@@ -553,13 +559,13 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
         const entryId = editorTarget.type === 'diary' ? `diary:${editorTarget.date}` : editorTarget.id;
         const entry = state.items[entryId];
         const editingDiary = editorTarget.type === 'diary';
-        const pastCreate = !entry?.current && editorTarget.date !== today();
+        const pastCreate = !entry?.current && !canCreateDate(editorTarget.date, today());
         if (pastCreate) return <section className="editor-page" aria-label="不可新增">
           <header className="editor-page-header">
             <button type="button" className="text-button editor-back" onClick={requestCloseEditor}>← 返回</button>
             <h1 className="editor-page-date">{dateTitle(editorTarget.date)}</h1>
           </header>
-          <p className="muted">只能记录今天，过去的日期不能新增。</p>
+          <p className="muted">只能记录今天或昨天的日记或片段，更早的日期不能新增。</p>
         </section>;
         return <section className="editor-page" aria-label={editingDiary ? '编辑日记' : '编辑片段'}>
           <header className="editor-page-header">
@@ -638,6 +644,8 @@ function Editor({ store, media, id, type, date, item, autoLocation = false, setE
   inputRef.current = input;
   const labelId = useId();
   const isTodayDiary = type === 'diary' && date === today();
+  const writingDay = date === today() ? '今天' : date === shiftDate(today(), -1) ? '昨天' : '那一天';
+  const placeholder = type === 'diary' ? `${writingDay}有什么想写给自己？\n\n不必写得完整，从一句话开始。` : date === today() ? '此时此刻，有什么想留下？' : '那时有什么想留下的？';
   const showLocationFields = type === 'diary' && Boolean(input.place || input.weather || item?.current?.place || item?.current?.weather);
   const attachments = input.attachments || [];
   useEffect(() => { setEditing(dirty); return () => setEditing(false); }, [dirty]);
@@ -708,7 +716,7 @@ function Editor({ store, media, id, type, date, item, autoLocation = false, setE
       <input aria-label="天气（选填）" placeholder="天气（选填）" value={input.weather} maxLength={60} disabled={saving} onChange={event => change({ ...input, weather: event.target.value })} autoComplete="off" />
     </div>}
     <label htmlFor={labelId} className="sr-only">{type === 'diary' ? '日记正文' : 'Moment 正文'}</label>
-    <textarea id={labelId} className="writing-area" value={input.content} disabled={saving} placeholder={type === 'diary' ? '今天有什么想写给自己？\n\n不必写得完整，从一句话开始。' : '此时此刻，有什么想留下？'} onChange={event => change({ ...input, content: event.target.value })} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} spellCheck={false} />
+    <textarea id={labelId} className="writing-area" value={input.content} disabled={saving} placeholder={placeholder} onChange={event => change({ ...input, content: event.target.value })} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} spellCheck={false} />
     <div className="editor-photos">
       {attachments.map((attachment, index) => <PhotoTile key={attachment.id} media={media} attachment={attachment} onPreview={onPreviewPhoto ? () => onPreviewPhoto(attachments, index) : undefined}>
         <button type="button" className="photo-remove" aria-label="移除图片" disabled={saving || photoWorking} onClick={event => { event.stopPropagation(); removePhoto(index); }}>×</button>

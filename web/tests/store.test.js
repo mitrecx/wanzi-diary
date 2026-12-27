@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { dateTitle, DiaryError, chars, monthGrid, normalize, words } from '../src/domain';
+import { canCreateDate, dateTitle, DiaryError, chars, monthGrid, normalize, words } from '../src/domain';
 import { IndexedRepository } from '../src/repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from '../src/store';
 
@@ -89,16 +89,25 @@ describe('异步本机存储与账号边界', () => {
     await expect(target.store.importBackup(JSON.stringify(broken))).rejects.toMatchObject({ code: 'INVALID_BACKUP' });
     expect(entriesOf(await target.repository.read())[0].content).toBe('保留现在的文字');
   });
-  it('只允许新增当天记录，过去已有记录可以修改和删除', async () => {
+  it('只能新增今天和昨天的记录，更早日期不能新增但已有记录可以修改和删除', async () => {
     const { store, repository } = local();
-    await expect(store.save(input('补记过去', 'diary', '2026-12-22'), 'diary:2026-12-22', 0)).rejects.toMatchObject({ code: 'PAST_DATE' });
-    const historical = { ...input('过去写下的记录', 'diary', '2026-12-22'), id: 'diary:2026-12-22', revision: 1, createdAt: '2026-12-22T04:00:00.000Z', updatedAt: '2026-12-22T04:00:00.000Z', attachments: [] };
+    await store.save(input('补记昨天', 'diary', '2026-12-22'), 'diary:2026-12-22', 0);
+    expect((await repository.read()).items['diary:2026-12-22'].current.content).toBe('补记昨天');
+    await store.save(input('昨天的片段', 'moment', '2026-12-22'), 'moment-yesterday', 0);
+    expect((await repository.read()).items['moment-yesterday'].current.date).toBe('2026-12-22');
+    await expect(store.save(input('补记前天', 'diary', '2026-12-21'), 'diary:2026-12-21', 0)).rejects.toMatchObject({ code: 'PAST_DATE' });
+    const historical = { ...input('过去写下的记录', 'diary', '2026-12-20'), id: 'diary:2026-12-20', revision: 1, createdAt: '2026-12-20T04:00:00.000Z', updatedAt: '2026-12-20T04:00:00.000Z', attachments: [] };
     await store.importBackup(JSON.stringify({ format: 'wanzi-diary', version: 1, entries: [historical] }));
-    await store.save(input('过去记录可以修改', 'diary', '2026-12-22'), 'diary:2026-12-22', 1);
-    expect((await repository.read()).items['diary:2026-12-22'].current.content).toBe('过去记录可以修改');
-    const latest = (await repository.read()).items['diary:2026-12-22'].version;
-    await store.remove('diary:2026-12-22', latest);
-    expect((await repository.read()).items['diary:2026-12-22'].current).toBeNull();
+    await store.save(input('过去记录可以修改', 'diary', '2026-12-20'), 'diary:2026-12-20', 1);
+    expect((await repository.read()).items['diary:2026-12-20'].current.content).toBe('过去记录可以修改');
+    const latest = (await repository.read()).items['diary:2026-12-20'].version;
+    await store.remove('diary:2026-12-20', latest);
+    expect((await repository.read()).items['diary:2026-12-20'].current).toBeNull();
+    expect(canCreateDate('2026-12-23', '2026-12-23')).toBe(true);
+    expect(canCreateDate('2026-12-22', '2026-12-23')).toBe(true);
+    expect(canCreateDate('2026-12-21', '2026-12-23')).toBe(false);
+    expect(canCreateDate('2026-12-31', '2027-01-01')).toBe(true);
+    expect(canCreateDate('2026-12-30', '2027-01-01')).toBe(false);
   });
   it('手机时钟回退后，已保存的历史备份仍能恢复和编辑', async () => {
     const { store, repository } = local();
