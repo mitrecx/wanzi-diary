@@ -43,12 +43,12 @@ function fixture(context, migrations = [1, 2, 3, 4]) {
     fs.writeFileSync(path.join(directory, 'guard', command), '#!/usr/bin/env bash\nprintf triggered >> "$WANZI_DEPLOY_GUARD_LOG"\nexit 97\n', { mode: 0o700 });
   }
   const args = ['1.2.3', path.join(directory, 'server.tar.gz'), path.join(directory, 'web.tar.gz'), nginx];
-  function run({ check = true, config = undefined, extra = [], cwd = os.tmpdir() } = {}) {
+  function run({ check = true, config = undefined, aiConfig = '', extra = [], cwd = os.tmpdir() } = {}) {
     const result = spawnSync('bash', [copiedScript, ...(check ? ['--check'] : []), ...args, ...(config ? [config] : []), ...extra], {
       cwd,
       encoding: 'utf8',
       timeout: 15000,
-      env: { ...process.env, PATH: path.join(directory, 'guard') + path.delimiter + process.env.PATH, WANZI_DEPLOY_GUARD_LOG: guardLog, WANZI_DEPLOY_ENV_FILE: '' }
+      env: { ...process.env, PATH: path.join(directory, 'guard') + path.delimiter + process.env.PATH, WANZI_DEPLOY_GUARD_LOG: guardLog, WANZI_DEPLOY_ENV_FILE: '', WANZI_DEPLOY_AI_ENV_FILE: aiConfig }
     });
     assert.ifError(result.error);
     assert.equal(fs.existsSync(guardLog), false, '检查或无效配置触发了部署命令');
@@ -77,6 +77,36 @@ test('部署检查兼容新增迁移，不把数据库版本固定为某次发�
   const workspace = fixture(context, [1, 2, 3, 4, 5]);
   const result = workspace.run();
   assert.equal(result.status, 0, result.output);
+});
+
+test('AI 私有配置只读检查通过且不输出凭据', shellTest, context => {
+  const workspace = fixture(context);
+  const aiConfig = path.join(workspace.directory, '.env.ai');
+  fs.writeFileSync(aiConfig, 'WANZI_AI_ENABLED=1\nWANZI_AI_LIMITS_VERIFIED=1\nWANZI_AI_BASE_URL=https://relay.test/v1\nWANZI_AI_API_KEY=PRIVATE_AI_CANARY\nWANZI_AI_MODEL=test-model\nWANZI_AI_INPUT_OVERHEAD=4096\n', { mode: 0o600 });
+  const result = workspace.run({ aiConfig });
+  assert.equal(result.status, 0, result.output);
+  assert.doesNotMatch(result.output, /PRIVATE_AI_CANARY|relay\.test/);
+});
+
+test('AI 未验证、宽松权限和未知字段在部署前被拒绝且不泄密', shellTest, context => {
+  const workspace = fixture(context);
+  const aiConfig = path.join(workspace.directory, '.env.ai');
+  const configurations = [
+    'WANZI_AI_ENABLED=1\nWANZI_AI_LIMITS_VERIFIED=0\nWANZI_AI_API_KEY=PRIVATE_AI_CANARY\n',
+    'WANZI_AI_ENABLED=0\nWANZI_AI_LIMITS_VERIFIED=0\nUNKNOWN=PRIVATE_AI_CANARY\n',
+    'WANZI_AI_ENABLED=0\nWANZI_AI_LIMITS_VERIFIED=0\nWANZI_AI_BASE_URL=http://PRIVATE_AI_CANARY.test/v1\n'
+  ];
+  for (const configuration of configurations) {
+    fs.writeFileSync(aiConfig, configuration, { mode: 0o600 });
+    const result = workspace.run({ aiConfig });
+    assert.notEqual(result.status, 0);
+    assert.doesNotMatch(result.output, /PRIVATE_AI_CANARY/);
+  }
+  fs.writeFileSync(aiConfig, 'WANZI_AI_ENABLED=0\nWANZI_AI_LIMITS_VERIFIED=0\n', { mode: 0o600 });
+  fs.chmodSync(aiConfig, 0o644);
+  const result = workspace.run({ aiConfig });
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /0600/);
 });
 
 test('缺少必需迁移 004 的发布包被拒绝', shellTest, context => {
