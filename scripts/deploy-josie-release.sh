@@ -64,6 +64,34 @@ import sys
 import tarfile
 from urllib.parse import urlsplit
 
+ai_environment = os.environ.get("WANZI_DEPLOY_AI_ENV_FILE", "")
+if ai_environment:
+    ai_path = pathlib.Path(ai_environment)
+    if not ai_path.is_file() or ai_path.stat().st_mode & 0o077:
+        raise SystemExit("AI 私有配置文件必须存在且权限为 0600。")
+    allowed = {"WANZI_AI_ENABLED", "WANZI_AI_BASE_URL", "WANZI_AI_API_KEY", "WANZI_AI_MODEL", "WANZI_AI_PROVIDER_NAME", "WANZI_AI_POLICY_URL", "WANZI_AI_LIMITS_VERIFIED", "WANZI_AI_INPUT_OVERHEAD"}
+    ai_values = {}
+    for line in ai_path.read_text().splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key, separator, value = line.partition("=")
+        if not separator or key not in allowed or key in ai_values:
+            raise SystemExit("AI 私有配置含未知、重复或格式错误的字段。")
+        ai_values[key] = value.strip()
+    if ai_values.get("WANZI_AI_ENABLED") not in {"0", "1"} or ai_values.get("WANZI_AI_LIMITS_VERIFIED") not in {"0", "1"}:
+        raise SystemExit("AI 开关和计量验证状态必须显式配置。")
+    for key in ("WANZI_AI_BASE_URL", "WANZI_AI_POLICY_URL"):
+        if not ai_values.get(key):
+            continue
+        address = urlsplit(ai_values[key])
+        if address.scheme != "https" or not address.hostname or address.username or address.password or address.query or address.fragment:
+            raise SystemExit("AI 地址必须使用无凭据、无查询参数的 HTTPS 地址。")
+    if ai_values["WANZI_AI_ENABLED"] == "1" and (not all(ai_values.get(key) for key in ("WANZI_AI_BASE_URL", "WANZI_AI_API_KEY", "WANZI_AI_MODEL")) or ai_values["WANZI_AI_LIMITS_VERIFIED"] != "1"):
+        raise SystemExit("正式启用 AI 前必须填写服务配置并完成计量验证。")
+    overhead = ai_values.get("WANZI_AI_INPUT_OVERHEAD", "4096")
+    if not overhead.isdigit() or int(overhead) < 1024:
+        raise SystemExit("AI 输入预占额外预算必须至少为 1024。")
+
 origin = os.environ.get("WANZI_DEPLOY_ORIGIN", "")
 try:
     parsed = urlsplit(origin)
@@ -236,6 +264,12 @@ updates = {
     "WANZI_MCP_URL": os.environ["WANZI_DEPLOY_ORIGIN"] + "/wanzi-api/mcp/",
     "WANZI_MEDIA_DIR": "/var/lib/wanzi-diary/media",
 }
+ai_environment = os.environ.get("WANZI_DEPLOY_AI_ENV_FILE", "")
+if ai_environment:
+    for line in pathlib.Path(ai_environment).read_text().splitlines():
+        if line.strip() and not line.lstrip().startswith("#"):
+            key, value = line.split("=", 1)
+            updates[key] = value.strip()
 lines = path.read_text().splitlines()
 result = []
 seen = set()

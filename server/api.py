@@ -27,6 +27,9 @@ from server.mcp_service import create_mcp_service, install_mcp_routes
 from server.media import MAX_ATTACHMENTS, MAX_UPLOAD_BYTES, MEDIA_ID, install_media_routes
 from server.weather import install_weather_routes
 from server.web import install_web_routes, web_identity
+from server.ai_agent import Agent
+from server.ai_provider import AISettings
+from server.ai_routes import install_ai_routes
 
 
 @dataclass
@@ -40,6 +43,7 @@ class Settings:
     qr_environment: str = "release"
     mcp_url: str = ""
     media_dir: str = "/var/lib/wanzi-diary/media"
+    ai: AISettings = field(default_factory=AISettings)
 
     @classmethod
     def from_environment(cls):
@@ -51,7 +55,8 @@ class Settings:
                    web_secure_cookies=os.environ.get("WANZI_WEB_LOCAL_HTTP", "") != "1",
                    qr_environment=os.environ.get("WANZI_WECHAT_QR_ENV", "release"),
                    mcp_url=os.environ.get("WANZI_MCP_URL", ""),
-                   media_dir=os.environ.get("WANZI_MEDIA_DIR", "/var/lib/wanzi-diary/media"))
+                   media_dir=os.environ.get("WANZI_MEDIA_DIR", "/var/lib/wanzi-diary/media"),
+                   ai=AISettings.from_environment())
 
 
 class LoginInput(BaseModel):
@@ -241,10 +246,12 @@ class LoginLimiter:
                 self.clients.popitem(last=False)
 
 
-def create_app(settings, database=None, exchange_code=None, qrcode_provider=None, weather_provider=None):
+def create_app(settings, database=None, exchange_code=None, qrcode_provider=None, weather_provider=None, ai_provider=None):
     owns_database = database is None
     database = database or Database(settings.database_url)
     mcp_server, mcp_application = create_mcp_service(settings, database)
+    settings.ai.validate()
+    agent = Agent(settings.ai, database, ai_provider)
 
     @asynccontextmanager
     async def lifespan(application):
@@ -253,16 +260,18 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
         with database.pool.connection() as connection:
             connection.execute("SELECT version FROM schema_migrations WHERE version=1").fetchone()
         try:
+            await agent.start()
             if settings.mcp_url:
                 async with mcp_server.session_manager.run():
                     yield
             else:
                 yield
         finally:
+            await agent.close()
             if owns_database:
                 database.close()
 
-    app = FastAPI(title="一万字日记同步服务", version="0.6.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=MAX_UPLOAD_BYTES + 1024)
+    app = FastAPI(title="一万字日记同步服务", version="0.8.1", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=MAX_UPLOAD_BYTES + 1024)
     app.add_middleware(RequestBoundaryMiddleware)
     limiter = LoginLimiter()
     bearer = HTTPBearer(auto_error=False)
@@ -336,6 +345,9 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
     def logout(session=Depends(identity)):
         with database.pool.connection() as connection:
             table = "web_sessions" if session.get("channel") == "web" else "sessions"
+            if table == "web_sessions":
+                connection.execute("SELECT id FROM users WHERE id=%s FOR UPDATE", (session["user_id"],))
+                connection.execute("UPDATE ai_turns SET cancel_requested=true,state=CASE WHEN state='queued' THEN 'stopped' ELSE state END,version=version+1 WHERE owner_id=%s AND web_session_hash=%s AND state IN ('queued','running')", (session["user_id"], session["token_hash"]))
             connection.execute("DELETE FROM " + table + " WHERE token_hash=%s", (session["token_hash"],))
         response = Response(status_code=204)
         response.delete_cookie("wanzi_session", path="/", secure=settings.web_secure_cookies, httponly=True, samesite="strict")
@@ -418,5 +430,7 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
     install_weather_routes(app, identity, LoginLimiter(), weather_provider)
     install_media_routes(app, settings, database, identity)
     install_mcp_routes(app, settings, database, identity)
+    install_ai_routes(app, settings, agent, identity)
+    app.state.ai_agent = agent
     app.mount("/mcp", mcp_application)
     return app

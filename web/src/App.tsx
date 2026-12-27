@@ -6,6 +6,7 @@ import { exportArchive, importArchive } from './backup';
 import { chars, dateParts, dateTitle, DiaryError, limits, monthGrid, shiftDate, shiftMonth, today, words } from './domain';
 import type { Attachment, Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
 import { MediaStore } from './media';
+import { Assistant } from './Assistant';
 import { IndexedRepository } from './repository';
 import type { Account, Item } from './repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
@@ -24,6 +25,7 @@ function Icon({ name }: { name: string }) {
     book: <><path d="M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4z" /><path d="M20 4h-4a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h3z" /></>,
     calendar: <><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M8 3v4m8-4v4M4 11h16m-12 4h2m4 0h2m-8 3h2" /></>,
     search: <><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></>,
+    assistant: <><path d="M5 4h14v12H9l-4 4z" /><path d="M9 8h6m-6 4h4" /></>,
     settings: <><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></>,
     plus: <path d="M12 5v14M5 12h14" />,
     expand: <path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6" />,
@@ -332,6 +334,8 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const [authNeeded, setAuthNeeded] = useState(false);
   const [syncIssue, setSyncIssue] = useState('');
   const editing = useRef(false);
+  const assistantDraft = useRef(false);
+  const assistantPath = useRef('/assistant');
   const editorSave = useRef<(() => Promise<boolean>) | null>(null);
   const editorTargetRef = useRef(editorTarget);
   editorTargetRef.current = editorTarget;
@@ -367,6 +371,13 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   useEffect(() => {
     const onPopState = () => {
       const route = parseRoute(location.pathname, location.search);
+      if (assistantDraft.current && location.pathname !== assistantPath.current) {
+        if (!window.confirm('有尚未发送的问题，确定丢弃并离开当前对话吗？')) {
+          history.pushState(null, '', assistantPath.current);
+          return;
+        }
+        assistantDraft.current = false;
+      }
       const currentEditor = editorTargetRef.current;
       if (currentEditor && route.view !== 'edit' && editing.current) {
         if (!window.confirm('有未保存的修改，确定丢弃并离开编辑吗？')) {
@@ -401,6 +412,10 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   }
   function navigateTo(nextView: View, nextTab: SettingsTab = settingsTab) {
     if (editorTargetRef.current) return;
+    if (nextView !== 'assistant' && assistantDraft.current) {
+      if (!window.confirm('有尚未发送的问题，确定丢弃并离开当前对话吗？')) return;
+      assistantDraft.current = false;
+    }
     if (nextView === 'settings') setSettingsTab(nextTab);
     setView(nextView); setFocus(false);
     writeRoute(nextView, nextView === 'settings' ? nextTab : settingsTab);
@@ -492,7 +507,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   return <div className={`workspace ${focus ? 'is-focused' : ''} ${view === 'edit' ? 'is-editing' : ''}`}>
     <aside className="sidebar" aria-label="主要导航">
       <button className="brand brand-button" aria-label="万字日记，回到今天" disabled={view === 'edit'} onClick={() => select(today())}><BrandMark /><span>万字日记<span className="brand-version">v{__APP_VERSION__}</span></span></button>
-      <nav>{([{ id: 'journal', label: '今天', icon: 'book' }, { id: 'calendar', label: '日历', icon: 'calendar' }, { id: 'search', label: '搜索', icon: 'search' }] as const).map(item => <button key={item.id} className={`nav-item ${view === item.id ? 'selected' : ''}`} aria-label={item.label} aria-current={view === item.id ? 'page' : undefined} disabled={view === 'edit'} onClick={() => void go(() => navigateTo(item.id))}><Icon name={item.icon} /><span>{item.label}</span></button>)}</nav>
+      <nav>{([{ id: 'journal', label: '今天', icon: 'book' }, { id: 'calendar', label: '日历', icon: 'calendar' }, { id: 'search', label: '搜索', icon: 'search' }, { id: 'assistant', label: 'AI 助手', icon: 'assistant' }] as const).map(item => <button key={item.id} className={`nav-item ${view === item.id ? 'selected' : ''}`} aria-label={item.label} aria-current={view === item.id ? 'page' : undefined} disabled={view === 'edit'} onClick={() => void go(() => navigateTo(item.id))}><Icon name={item.icon} /><span>{item.label}</span></button>)}</nav>
       <div className="sidebar-bottom"><button className={`nav-item ${view === 'settings' ? 'selected' : ''}`} aria-label="我的" disabled={view === 'edit'} onClick={() => void go(() => navigateTo('settings', settingsTab))}><Icon name="settings" /><span>我的</span></button></div>
     </aside>
     <main className={`main-pane ${view !== 'journal' ? 'full-pane' : ''} ${view === 'edit' ? 'editor-pane' : ''}`}>
@@ -533,6 +548,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       </div>}
       {view === 'calendar' && <Calendar entries={entries} media={media} onPreview={openPhoto} initialDate={calendarInitialDate} onEditDiary={nextDate => openEditor({ type: 'diary', date: nextDate }, 'calendar')} onEditMoment={entry => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'calendar')} />}
       {view === 'search' && <Search state={state} select={async (entry) => { await synchronize(); select(entry.date); }} />}
+      {view === 'assistant' && <Assistant api={api} userId={userId} confirm={options => setConfirm(options)} draftChanged={(dirty, path) => { assistantDraft.current = dirty; assistantPath.current = path; }} />}
       {view === 'edit' && editorTarget && (() => {
         const entryId = editorTarget.type === 'diary' ? `diary:${editorTarget.date}` : editorTarget.id;
         const entry = state.items[entryId];
