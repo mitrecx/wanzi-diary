@@ -7,5 +7,5 @@
     <view class="day-switch"><button class="round-button previous-day" bindtap="onPreviousDay" aria-label="前一天">‹</button><button class="round-button next-day" bindtap="onNextDay" disabled="{{isToday}}" aria-label="后一天">›</button></view>
   </view>
   <view wx:if="{{error}}" class="error-box" bindtap="refresh">{{error}} 点击重试</view>
-  <template wx:else is="dayEntries" data="{{diary, moments, isToday}}" />
+  <template wx:else is="dayEntries" data="{{diary, moments, isToday, canCreate}}" />
 </view>

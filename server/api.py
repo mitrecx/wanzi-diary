@@ -398,7 +398,7 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
                     entry_date = date.fromisoformat(entry.date)
                     created_on = datetime.fromisoformat(entry.createdAt.replace("Z", "+00:00")).astimezone(timezone.utc).date()
                     if abs((entry_date - created_on).days) > 1:
-                        raise ApiError("PAST_DATE", "只能记录今天的日记或片段，过去的日期不能新增。", 422)
+                        raise ApiError("PAST_DATE", "只能记录今天或昨天的日记或片段，更早的日期不能新增。", 422)
                     if entry_date > datetime.now(timezone.utc).date() + timedelta(days=1):
                         raise ApiError("FUTURE_DATE", "还不能记录未来的日期。")
                 if entry.attachments is None:

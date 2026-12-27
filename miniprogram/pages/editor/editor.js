@@ -1,4 +1,4 @@
-const { formatDate, dateParts, countWords } = require('../../lib/calendar');
+const { formatDate, dateParts, countWords, shiftDate } = require('../../lib/calendar');
 const { LIMITS, ATTACHMENT_LIMIT } = require('../../lib/diary-store');
 const { protectPage } = require('../../lib/presentation');
 const { isLocationWeatherEnabled } = require('../../lib/preferences');
@@ -23,11 +23,14 @@ Page({
       const attachments = Array.isArray(original.attachments) ? original.attachments : [];
       const place = original.place || '';
       const weather = original.weather || '';
-      const isTodayDiary = type === 'diary' && date === formatDate(new Date());
+      const today = formatDate(new Date());
+      const isTodayDiary = type === 'diary' && date === today;
       const autoLocation = isTodayDiary && isLocationWeatherEnabled();
       const showLocation = type === 'diary' && Boolean(place || weather);
+      const writingDay = date === today ? '今天' : date === shiftDate(today, -1) ? '昨天' : '那一天';
+      const placeholder = type === 'diary' ? `${writingDay}发生了什么？\n从一件记得的小事开始写吧。` : date === today ? '不必组织语言，\n记下此时此刻的想法。' : '不必组织语言，\n记下当时的一点想法。';
       this._snapshot = JSON.stringify({ content: original.content, place: place.trim(), weather: weather.trim(), attachments });
-      this.setData({ type, date, dateLabel: dateParts(date).label, id: original.id, revision: original.revision, content: original.content, place, weather, attachments, photos: this.photosOf(attachments), showLocation, autoLocation, placeholder: type === 'diary' ? '今天发生了什么？\n从一件记得的小事开始写吧。' : '不必组织语言，\n记下此时此刻的想法。', wordCount: countWords(original.content), characterCount: Array.from(original.content).length, limit: LIMITS[type], canSave: this.canSave(original.content, attachments, LIMITS[type]), dirty: false, viewportHeight: this._baseHeight, ready: true });
+      this.setData({ type, date, dateLabel: dateParts(date).label, id: original.id, revision: original.revision, content: original.content, place, weather, attachments, photos: this.photosOf(attachments), showLocation, autoLocation, placeholder, wordCount: countWords(original.content), characterCount: Array.from(original.content).length, limit: LIMITS[type], canSave: this.canSave(original.content, attachments, LIMITS[type]), dirty: false, viewportHeight: this._baseHeight, ready: true });
       if (attachments.length) this.loadPhotoDisplay();
       wx.setNavigationBarTitle({ title: type === 'diary' ? '这一日，写给自己' : '记下这一刻' });
       this._loaded = true;

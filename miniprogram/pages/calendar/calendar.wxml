@@ -9,5 +9,5 @@
   </view>
   <view class="selected-date-caption"><text>{{selectedLongLabel}}</text><text>{{selectedLabel}}</text></view>
   <view wx:if="{{error}}" class="error-box" bindtap="refresh">{{error}} 点击重试</view>
-  <template wx:else is="dayEntries" data="{{diary, moments, isToday}}" />
+  <template wx:else is="dayEntries" data="{{diary, moments, isToday, canCreate}}" />
 </view>

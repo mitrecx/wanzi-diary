@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
-const { formatDate } = require('../miniprogram/lib/calendar');
+const { formatDate, shiftDate } = require('../miniprogram/lib/calendar');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
 
@@ -140,19 +140,29 @@ test('未开启位置共享时不显示地点天气字段，今天的日记成�
   moment.onUnload();
 });
 
-test('补记过去日期不显示地点天气也不请求定位', () => {
+test('补记昨天和更早日期不显示地点天气也不请求定位', () => {
   const store = createDiaryStore(createMemoryStorage());
   let located = 0;
-  const editor = loadPage('pages/editor/editor.js', { getStore: () => store, globalData: {} }, {
+  const options = {
     getStorageSync() { return true; },
     getLocation() { located += 1; }
-  });
-  const past = formatDate(new Date(Date.now() - 86400000));
-  editor.onLoad({ type: 'diary', date: past });
+  };
+  const app = { getStore: () => store, globalData: {} };
+  const today = formatDate(new Date());
+  const editor = loadPage('pages/editor/editor.js', app, options);
+  editor.onLoad({ type: 'diary', date: shiftDate(today, -1) });
   assert.equal(editor.data.showLocation, false);
   assert.equal(editor.data.autoLocation, false);
+  assert.match(editor.data.placeholder, /^昨天发生了什么？/);
   assert.equal(located, 0);
   editor.onUnload();
+  const earlier = loadPage('pages/editor/editor.js', app, options);
+  earlier.onLoad({ type: 'diary', date: shiftDate(today, -2) });
+  assert.equal(earlier.data.showLocation, false);
+  assert.equal(earlier.data.autoLocation, false);
+  assert.match(earlier.data.placeholder, /^那一天发生了什么？/);
+  assert.equal(located, 0);
+  earlier.onUnload();
 });
 
 test('开启设置后今天的日记自动获取地点天气，失败时保持为空', async () => {

@@ -13,9 +13,19 @@
     <view class="empty-diary-copy">一件小事，一点感受，都值得写下来。</view>
     <button class="primary-button write-diary" bindtap="onWriteDiary">写今天的日记 <text>＋</text></button>
   </view>
+  <view wx:elif="{{canCreate}}" class="paper empty-diary">
+    <view class="entry-kind eyebrow">给昨天补一页</view>
+    <view class="empty-diary-title serif">昨天，过得怎么样？</view>
+    <view class="empty-diary-copy">昨天忘了写？现在还来得及补上。</view>
+    <button class="primary-button write-diary" bindtap="onWriteDiary">补写昨天的日记 <text>＋</text></button>
+  </view>
   <view wx:else class="paper empty-diary"><view class="empty-diary-title serif">这一天没有日记</view></view>
-  <view class="section-heading"><view class="section-title">此刻片段<text class="section-meta">{{moments.length}} 则</text></view><button wx:if="{{isToday}}" class="text-button write-moment" bindtap="onWriteMoment">＋ 记一刻</button></view>
-  <view wx:if="{{!moments.length}}" class="empty-moments">{{isToday ? '不用等到一天结束。' : '这一天没有片段。'}}<view wx:if="{{isToday}}">有感而发的时候，就记一刻。</view></view>
+  <view class="section-heading"><view class="section-title">此刻片段<text class="section-meta">{{moments.length}} 则</text></view><button wx:if="{{canCreate}}" class="text-button write-moment" bindtap="onWriteMoment">＋ 记一刻</button></view>
+  <view wx:if="{{!moments.length}}" class="empty-moments">
+    <block wx:if="{{isToday}}">不用等到一天结束。<view>有感而发的时候，就记一刻。</view></block>
+    <block wx:elif="{{canCreate}}">昨天没有片段。<view>想起来了，也可以补记一刻。</view></block>
+    <block wx:else>这一天没有片段。</block>
+  </view>
   <view wx:for="{{moments}}" wx:key="id" class="moment-entry">
     <view class="moment-time"><text>{{item.time}}</text><button wx:if="{{item.content && item.canCollapse}}" class="collapse-toggle moment-collapse" bindtap="onToggleCollapse" data-id="{{item.id}}" aria-label="{{item.collapsed ? '展开片段' : '折叠片段'}}"><text>{{item.collapsed ? '⌄' : '⌃'}}</text></button></view>
     <text wx:if="{{item.content}}" data-id="{{item.id}}" class="entry-body {{item.collapsed ? 'collapsed' : ''}}">{{item.content}}</text>

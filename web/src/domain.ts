@@ -44,6 +44,7 @@ export function dateLabel(value: string, current = today()): string {
   const [, month, day] = value.split('-').map(Number);
   return `${month}月${day}日`;
 }
+export const canCreateDate = (value: string, current = today()) => value === current || value === shiftDate(current, -1);
 export function dateParts(value: string): { year: number; month: number; day: number; dayText: string; weekday: string } {
   const [year, month, day] = value.split('-').map(Number);
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];

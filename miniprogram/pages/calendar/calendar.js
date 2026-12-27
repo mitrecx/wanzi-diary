@@ -1,8 +1,8 @@
-const { formatDate, dateParts, dateLabel, createMonthGrid, shiftMonth } = require('../../lib/calendar');
+const { formatDate, dateParts, dateLabel, createMonthGrid, shiftMonth, canCreateDate } = require('../../lib/calendar');
 const { presentEntry, openEditor, protectPage } = require('../../lib/presentation');
 
 Page({
-  data: { month: '', monthLabel: '', today: '', selectedDate: '', selectedLabel: '', isToday: true, grid: [], weekdays: ['一', '二', '三', '四', '五', '六', '日'], diary: null, moments: [], collapsed: {}, overflowing: {}, recordedDays: 0, canNext: false, error: '' },
+  data: { month: '', monthLabel: '', today: '', selectedDate: '', selectedLabel: '', isToday: true, canCreate: true, grid: [], weekdays: ['一', '二', '三', '四', '五', '六', '日'], diary: null, moments: [], collapsed: {}, overflowing: {}, recordedDays: 0, canNext: false, error: '' },
   onLoad() { const today = formatDate(new Date()); this.setData({ month: today.slice(0, 7), selectedDate: today, today }); },
   onShow() { protectPage(); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
   refresh() {
@@ -21,7 +21,7 @@ Page({
       const decorate = entry => entry ? { ...entry, collapsed: Boolean(collapsed[entry.id]), canCollapse: Boolean(overflowing[entry.id]) } : entry;
       const diary = decorate(presentEntry(day.diary, media));
       const presented = moments.map(entry => decorate(presentEntry(entry, media)));
-      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid: createMonthGrid(month, today, summaries), recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, diary, moments: presented, canNext: month < today.slice(0, 7), error: '' }, () => this.measureOverflow());
+      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid: createMonthGrid(month, today, summaries), recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments: presented, canNext: month < today.slice(0, 7), error: '' }, () => this.measureOverflow());
       this.loadPhotos([diary, ...presented]);
     } catch (error) { this.setData({ error: error.message }); }
   },

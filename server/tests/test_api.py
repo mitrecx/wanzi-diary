@@ -289,6 +289,34 @@ def test_obsolete_mood_is_ignored_and_stored_empty(environment):
         assert connection.execute("SELECT mood FROM entries WHERE entry_id=%s", ("diary:2026-12-23",)).fetchone()["mood"] == ""
 
 
+def test_yesterday_entries_can_be_created_but_earlier_dates_are_rejected(environment):
+    client, database = environment
+    headers = login(client)
+    now = datetime.now(timezone.utc)
+    created_at = now.isoformat().replace("+00:00", "Z")
+    yesterday = (now - timedelta(days=1)).date().isoformat()
+    diary = mutation("补记昨天的日记", entry_id=f"diary:{yesterday}")
+    diary["entry"]["date"] = yesterday
+    diary["entry"]["createdAt"] = created_at
+    response = client.post("/v1/sync/push", headers=headers, json=diary)
+    assert response.status_code == 200, response.text
+    assert response.json()["current"]["entry"]["date"] == yesterday
+    moment = mutation("补记昨天的片段", entry_id="moment-yesterday")
+    moment["entry"]["date"] = yesterday
+    moment["entry"]["createdAt"] = created_at
+    response = client.post("/v1/sync/push", headers=headers, json=moment)
+    assert response.status_code == 200, response.text
+    assert response.json()["current"]["entry"]["date"] == yesterday
+    earlier = (now - timedelta(days=2)).date().isoformat()
+    rejected = mutation("补记前天", entry_id=f"diary:{earlier}")
+    rejected["entry"]["date"] = earlier
+    rejected["entry"]["createdAt"] = created_at
+    response = client.post("/v1/sync/push", headers=headers, json=rejected)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "PAST_DATE"
+    assert response.json()["error"]["message"] == "只能记录今天或昨天的日记或片段，更早的日期不能新增。"
+
+
 def test_past_entries_cannot_be_created_but_existing_ones_can_be_edited(environment):
     client, database = environment
     headers = login(client)
