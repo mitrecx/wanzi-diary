@@ -314,7 +314,7 @@ def test_yesterday_entries_can_be_created_but_earlier_dates_are_rejected(environ
     response = client.post("/v1/sync/push", headers=headers, json=rejected)
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "PAST_DATE"
-    assert response.json()["error"]["message"] == "只能记录今天或昨天的日记或片段，更早的日期不能新增。"
+    assert response.json()["error"]["message"] == "只能记录今天或昨天的日记或此刻动态，更早的日期不能新增。"
 
 
 def test_past_entries_cannot_be_created_but_existing_ones_can_be_edited(environment):

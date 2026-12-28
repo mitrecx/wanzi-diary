@@ -192,7 +192,7 @@ Page({
   },
   onDelete() {
     if (!this.data.id || this.data.saving) return;
-    wx.showModal({ title: this.data.type === 'diary' ? '删除这篇日记？' : '删除这条片段？', content: this.data.cloudMode ? '本机删除后会在下次同步时删除对应云端记录。小程序内无法撤销，已导出的备份文件不受影响。' : '删除后无法在小程序内撤销。已导出的备份文件不受影响。', confirmText: '删除', confirmColor: '#9A4637', success: result => {
+    wx.showModal({ title: this.data.type === 'diary' ? '删除这篇日记？' : '删除这条动态？', content: this.data.cloudMode ? '本机删除后会在下次同步时删除对应云端记录。小程序内无法撤销，已导出的备份文件不受影响。' : '删除后无法在小程序内撤销。已导出的备份文件不受影响。', confirmText: '删除', confirmColor: '#9A4637', success: result => {
       if (!result.confirm) return;
       try {
         this._store.deleteEntry(this.data.id, this.data.revision);

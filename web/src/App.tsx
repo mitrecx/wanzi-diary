@@ -91,7 +91,7 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
   function requestCreate() {
     const value = name.trim();
     if (!value || working || loading || !configured) return;
-    openConfirm({ title: '创建智能体连接？', text: '持有连接配置的智能体可只读查询你存入云端的全部日记和 Moments，不能修改或删除。密钥只展示一次，请妥善保管，可随时撤销。', confirmLabel: '创建连接', action: async () => {
+    openConfirm({ title: '创建智能体连接？', text: '持有连接配置的智能体可只读查询你存入云端的全部日记和此刻动态，不能修改或删除。密钥只展示一次，请妥善保管，可随时撤销。', confirmLabel: '创建连接', action: async () => {
       setWorking(true); setError('');
       try {
         const created = await api.createMcpConnection(value);
@@ -105,7 +105,7 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
   }
   function requestRevoke(connection: McpConnection) {
     if (working) return;
-    openConfirm({ title: '撤销这个连接？', text: '对应智能体将不能继续读取云端记录。已经由外部智能体获取的内容不会随之删除，你的日记和片段也不会删除。', confirmLabel: '撤销连接', action: async () => {
+    openConfirm({ title: '撤销这个连接？', text: '对应智能体将不能继续读取云端记录。已经由外部智能体获取的内容不会随之删除，你的日记和此刻动态也不会删除。', confirmLabel: '撤销连接', action: async () => {
       setWorking(true); setError('');
       try {
         await api.revokeMcpConnection(connection.id);
@@ -324,7 +324,7 @@ function useEntryOverflow(key: string) {
 }
 
 function CollapseToggle({ collapsed, onClick, entryId }: { collapsed: boolean; onClick: () => void; entryId: string }) {
-  return <button type="button" className="entry-toggle" aria-label={`${collapsed ? '展开' : '折叠'}${entryId.startsWith('diary:') ? '日记' : '片段'}`} aria-expanded={!collapsed} onClick={event => { event.stopPropagation(); onClick(); }}>
+  return <button type="button" className="entry-toggle" aria-label={`${collapsed ? '展开' : '折叠'}${entryId.startsWith('diary:') ? '日记' : '此刻动态'}`} aria-expanded={!collapsed} onClick={event => { event.stopPropagation(); onClick(); }}>
     <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} />
   </button>;
 }
@@ -597,13 +597,13 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
           <div className="empty-diary-copy">昨天忘了写？现在还来得及补上。</div>
           <button className="primary write-diary" onClick={() => openEditor({ type: 'diary', date }, 'journal')}>补写昨天的日记 <span>＋</span></button>
         </div> : <div className="paper-card empty-diary"><div className="empty-diary-title">这一天没有日记</div></div>}
-        <section className="moments-pane" aria-label="当天的 Moments">
-          <div className="section-heading"><h2 className="section-title">此刻片段 <span className="section-meta">{moments.length} 则</span></h2>{canCreate && <button className="text-button write-moment" onClick={() => openEditor({ type: 'moment', date, id: newMomentId() }, 'journal')}><Icon name="plus" />记一刻</button>}</div>
+        <section className="moments-pane" aria-label="当天的此刻动态">
+          <div className="section-heading"><h2 className="section-title">此刻动态 <span className="section-meta">{moments.length} 则</span></h2>{canCreate && <button className="text-button write-moment" onClick={() => openEditor({ type: 'moment', date, id: newMomentId() }, 'journal')}><Icon name="plus" />记一刻</button>}</div>
           {moments.length ? <div className="moment-list">{moments.map(entry => <article className="moment-entry" key={entry.id}>
             <div className="moment-time"><span>{new Date(entry.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>{entry.content && overflowing[entry.id] && <CollapseToggle collapsed={collapsed.has(entry.id)} onClick={() => toggleCollapsed(entry.id)} entryId={entry.id} />}</div>
             {entry.content && <p className={`entry-body ${collapsed.has(entry.id) ? 'collapsed' : ''}`} data-entry-body={entry.id} data-collapse-lines="6">{entry.content}</p>}
-            <div className="entry-foot moment-footer"><span className="moment-actions"><button className="entry-action" onClick={() => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'journal')}>编辑</button><button className="entry-action danger" onClick={() => setConfirm({ title: '删除这个 Moment？', text: '删除会同步到其他设备，不影响当天日记和其他片段。', action: async () => { await store.remove(entry.id, state.items[entry.id].version); await afterSave(); } })}>删除</button></span></div>
-          </article>)}</div> : <div className="empty-moments">{isToday ? <>不用等到一天结束。<div>有感而发的时候，就记一刻。</div></> : canCreate ? <>昨天没有片段。<div>想起来了，也可以补记一刻。</div></> : '这一天没有片段。'}</div>}
+            <div className="entry-foot moment-footer"><span className="moment-actions"><button className="entry-action" onClick={() => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'journal')}>编辑</button><button className="entry-action danger" onClick={() => setConfirm({ title: '删除这条动态？', text: '删除会同步到其他设备，不影响当天日记和其他动态。', action: async () => { await store.remove(entry.id, state.items[entry.id].version); await afterSave(); } })}>删除</button></span></div>
+          </article>)}</div> : <div className="empty-moments">{isToday ? <>不用等到一天结束。<div>有感而发的时候，就记一刻。</div></> : canCreate ? <>昨天没有动态。<div>想起来了，也可以补记一刻。</div></> : '这一天没有动态。'}</div>}
         </section>
       </div>}
       {view === 'calendar' && <Calendar entries={entries} goals={goalsOf(state)} media={media} onPreview={openPhoto} initialDate={calendarInitialDate} onEditDiary={nextDate => openEditor({ type: 'diary', date: nextDate }, 'calendar')} onEditMoment={entry => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'calendar')} onOpenGoal={goalId => writeGoalRoute({ goalId, editing: false })} />}
@@ -629,9 +629,9 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
             <button type="button" className="text-button editor-back" onClick={requestCloseEditor}>← 返回</button>
             <h1 className="editor-page-date">{dateTitle(editorTarget.date)}</h1>
           </header>
-          <p className="muted">只能记录今天或昨天的日记或片段，更早的日期不能新增。</p>
+          <p className="muted">只能记录今天或昨天的日记或动态，更早的日期不能新增。</p>
         </section>;
-        return <section className="editor-page" aria-label={editingDiary ? '编辑日记' : '编辑片段'}>
+        return <section className="editor-page" aria-label={editingDiary ? '编辑日记' : '编辑此刻动态'}>
           <header className="editor-page-header">
             <button type="button" className="text-button editor-back" onClick={requestCloseEditor}>← 返回</button>
             <h1 className="editor-page-date">{dateTitle(editorTarget.date)}</h1>
@@ -648,10 +648,10 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
             setEditing={value => { editing.current = value; }}
             registerSave={save => { editorSave.current = save; }}
             onPreviewPhoto={openPhoto}
-            saved={() => finishEditing(editingDiary ? '日记已保存。' : 'Moment 已保存。')}
+            saved={() => finishEditing(editingDiary ? '日记已保存。' : '此刻动态已保存。')}
             remove={editingDiary && entry?.current ? () => setConfirm({
               title: '删除这篇日记？',
-              text: '删除会同步到其他设备。当天的 Moments 会继续保留。',
+              text: '删除会同步到其他设备。当天的动态会继续保留。',
               action: async () => { await store.remove(entryId, entry.version); await finishEditing('日记已删除。'); }
             }) : undefined}
           />
@@ -664,7 +664,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
           </button>)}
         </div>
         {settingsTab === 'storage' && <div className="settings-panel" id="settings-panel-storage" role="tabpanel" aria-labelledby="settings-tab-storage">
-          <section className="settings-section"><h3>云端存储</h3><dl className="storage-facts"><div><dt>日记</dt><dd>{entries.filter(entry => entry.type === 'diary').length} 篇</dd></div><div><dt>Moments</dt><dd>{entries.filter(entry => entry.type === 'moment').length} 则</dd></div><div><dt>写下的字</dt><dd>{entries.reduce((total, entry) => total + words(entry.content), 0).toLocaleString()}</dd></div></dl></section>
+          <section className="settings-section"><h3>云端存储</h3><dl className="storage-facts"><div><dt>日记</dt><dd>{entries.filter(entry => entry.type === 'diary').length} 篇</dd></div><div><dt>此刻动态</dt><dd>{entries.filter(entry => entry.type === 'moment').length} 则</dd></div><div><dt>写下的字</dt><dd>{entries.reduce((total, entry) => total + words(entry.content), 0).toLocaleString()}</dd></div></dl></section>
           <section className="settings-section"><h3>写作设置</h3>
             <label className="setting-toggle"><input type="checkbox" checked={autoLocation} disabled={locationWorking} onChange={event => toggleAutoLocation(event.target.checked)} /><span><strong>自动记录位置与天气</strong><small>开启后，写今天的日记时会自动获取地点和天气，可在日记里手动修改。默认关闭。</small></span></label>
             {locationError && <p className="error" role="alert">{locationError}</p>}
@@ -779,7 +779,7 @@ function Editor({ store, media, id, type, date, item, autoLocation = false, setE
       <input aria-label="地点（选填）" placeholder="地点（选填）" value={input.place} maxLength={80} disabled={saving} onChange={event => change({ ...input, place: event.target.value })} autoComplete="off" />
       <input aria-label="天气（选填）" placeholder="天气（选填）" value={input.weather} maxLength={60} disabled={saving} onChange={event => change({ ...input, weather: event.target.value })} autoComplete="off" />
     </div>}
-    <label htmlFor={labelId} className="sr-only">{type === 'diary' ? '日记正文' : 'Moment 正文'}</label>
+    <label htmlFor={labelId} className="sr-only">{type === 'diary' ? '日记正文' : '此刻动态正文'}</label>
     <textarea id={labelId} className="writing-area" value={input.content} disabled={saving} placeholder={placeholder} onChange={event => change({ ...input, content: event.target.value })} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} spellCheck={false} />
     <div className="editor-photos">
       {attachments.map((attachment, index) => <PhotoTile key={attachment.id} media={media} attachment={attachment} onPreview={onPreviewPhoto ? () => onPreviewPhoto(attachments, index) : undefined}>
@@ -797,7 +797,7 @@ function Editor({ store, media, id, type, date, item, autoLocation = false, setE
     <div className="editor-photo-meta" aria-live="polite">{photoWorking ? '正在处理图片…' : attachments.length ? `已添加 ${attachments.length} / 9 张图片` : '可添加图片或拍照，最多 9 张'}</div>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="editor-meta"><span aria-live="polite">{dirty ? '有未保存的修改' : item?.current ? '已正式保存' : '尚未保存'}</span><span className={over ? 'danger' : ''}>{chars(input.content).toLocaleString()} / {limits[type].toLocaleString()} 字</span></div>
-    <div className="editor-footer"><div>{remove && <button type="button" className="text-button danger" disabled={saving} onClick={remove}>删除日记</button>}</div><div className="save-actions"><button type="submit" className="primary" disabled={saving || photoWorking || over || empty || stale}>{saving ? '保存中…' : type === 'diary' ? item?.current ? '保存修改' : '保存日记' : '保存 Moment'}</button></div></div>
+    <div className="editor-footer"><div>{remove && <button type="button" className="text-button danger" disabled={saving} onClick={remove}>删除日记</button>}</div><div className="save-actions"><button type="submit" className="primary" disabled={saving || photoWorking || over || empty || stale}>{saving ? '保存中…' : type === 'diary' ? item?.current ? '保存修改' : '保存日记' : '保存此刻动态'}</button></div></div>
   </form>;
 }
 function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, onEditMoment, onOpenGoal }: { entries: Entry[]; goals: Goal[]; media: MediaStore; onPreview: (attachments: Attachment[], index: number) => void; initialDate: string; onEditDiary: (date: string) => void; onEditMoment: (entry: Entry) => void; onOpenGoal: (goalId: string) => void }) {
@@ -862,13 +862,13 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
         <EntryImages media={media} attachments={diary.attachments} onPreview={index => onPreview(diary.attachments, index)} />
         <div className="entry-foot"><button type="button" className="entry-action foot-action" onClick={() => onEditDiary(diary.date)}>编辑</button></div>
       </article> : <p className="muted calendar-empty">这一天没有日记</p>}
-      <div className="section-heading calendar-moments-heading"><h2 className="section-title">Moments <span className="section-meta">{moments.length} 则</span></h2></div>
+      <div className="section-heading calendar-moments-heading"><h2 className="section-title">此刻动态 <span className="section-meta">{moments.length} 则</span></h2></div>
       {moments.length ? <div className="moment-list">{moments.map(entry => <article className="moment-entry" key={entry.id}>
         <div className="moment-time"><span>{new Date(entry.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>{entry.content && overflowing[entry.id] && <CollapseToggle collapsed={collapsed.has(entry.id)} onClick={() => toggleCollapsed(entry.id)} entryId={entry.id} />}</div>
         {entry.content && <p className={`entry-body ${collapsed.has(entry.id) ? 'collapsed' : ''}`} data-entry-body={entry.id} data-collapse-lines="6">{entry.content}</p>}
         <EntryImages media={media} attachments={entry.attachments} onPreview={index => onPreview(entry.attachments, index)} />
         <div className="entry-foot"><button type="button" className="entry-action foot-action" onClick={() => onEditMoment(entry)}>编辑</button></div>
-      </article>)}</div> : <p className="muted calendar-empty">这一天没有 Moments</p>}
+      </article>)}</div> : <p className="muted calendar-empty">这一天没有动态</p>}
     </section>
   </section>;
 }
@@ -907,5 +907,5 @@ function Search({ state, select }: { state: Account; select: (entry: Entry) => P
       setWorking(false);
     }
   }
-  return <section className="search-content"><form onSubmit={search} className="search-form"><label className="search-input"><Icon name="search" /><input type="search" aria-label="搜索日记和 Moments" placeholder="搜索正文中的文字" value={query} maxLength={100} onChange={event => setQuery(event.target.value)} /></label><button className="primary" disabled={working || !query.trim()}>{working ? '搜索中…' : '搜索'}</button><label className="search-filter">记录类型<select aria-label="搜索记录类型" value={filter} onChange={event => { setFilter(event.target.value as Kind | 'all'); setResults(null); }}><option value="all">全部记录</option><option value="diary">日记</option><option value="moment">Moments</option></select></label></form>{notice && <p className="notice" role="status">{notice}</p>}{results ? <><p className="search-count" role="status">找到 {results.length} 条记录</p><div className="search-results">{results.map(entry => <button key={entry.id} className="search-result" onClick={() => void select(entry)}><small>{entry.date} · {entry.type === 'diary' ? '日记' : 'Moment'}</small><h3><Highlight text={entry.type === 'diary' ? (entry.title || entry.content.split('\n')[0].slice(0, 30) || '日记') : (entry.title || '那一刻的想法')} query={searched} /></h3><p><Highlight text={entry.content} query={searched} /></p></button>)}</div>{!results.length && <div className="empty-state"><h2>还没找到这句话</h2><p>试试更短的关键词，或换一种记录类型。</p></div>}</> : null}</section>;
+  return <section className="search-content"><form onSubmit={search} className="search-form"><label className="search-input"><Icon name="search" /><input type="search" aria-label="搜索日记和此刻动态" placeholder="搜索正文中的文字" value={query} maxLength={100} onChange={event => setQuery(event.target.value)} /></label><button className="primary" disabled={working || !query.trim()}>{working ? '搜索中…' : '搜索'}</button><label className="search-filter">记录类型<select aria-label="搜索记录类型" value={filter} onChange={event => { setFilter(event.target.value as Kind | 'all'); setResults(null); }}><option value="all">全部记录</option><option value="diary">日记</option><option value="moment">此刻动态</option></select></label></form>{notice && <p className="notice" role="status">{notice}</p>}{results ? <><p className="search-count" role="status">找到 {results.length} 条记录</p><div className="search-results">{results.map(entry => <button key={entry.id} className="search-result" onClick={() => void select(entry)}><small>{entry.date} · {entry.type === 'diary' ? '日记' : '此刻动态'}</small><h3><Highlight text={entry.type === 'diary' ? (entry.title || entry.content.split('\n')[0].slice(0, 30) || '日记') : (entry.title || '那一刻的想法')} query={searched} /></h3><p><Highlight text={entry.content} query={searched} /></p></button>)}</div>{!results.length && <div className="empty-state"><h2>还没找到这句话</h2><p>试试更短的关键词，或换一种记录类型。</p></div>}</> : null}</section>;
 }

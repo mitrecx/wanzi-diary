@@ -97,13 +97,13 @@ export function normalizeAttachments(value: unknown): Attachment[] {
 }
 
 export function normalize(input: EntryInput, allowEmpty = false): EntryInput & { attachments: Attachment[] } {
-  if (!input || !Object.hasOwn(limits, input.type)) throw new DiaryError('INVALID_TYPE', '请选择日记或片段。');
+  if (!input || !Object.hasOwn(limits, input.type)) throw new DiaryError('INVALID_TYPE', '请选择日记或此刻动态。');
   if (!validDate(input.date)) throw new DiaryError('INVALID_DATE', '请选择有效日期。');
   if (typeof input.content !== 'string') throw new DiaryError('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
   const content = input.content.replace(/\r\n?/g, '\n');
   const attachments = normalizeAttachments(input.attachments);
   if (!allowEmpty && !content.trim() && !attachments.length) throw new DiaryError('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
-  if (chars(content) > limits[input.type]) throw new DiaryError('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '片段最多一千字，请精简后保存。');
+  if (chars(content) > limits[input.type]) throw new DiaryError('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '此刻动态最多一千字，请精简后保存。');
   const title = (input.title || '').trim();
   if (chars(title) > 40) throw new DiaryError('TITLE_TOO_LONG', '标题最多 40 字。');
   const rawPlace = input.place === undefined ? '' : input.place;

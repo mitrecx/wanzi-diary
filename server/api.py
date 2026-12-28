@@ -145,7 +145,7 @@ class MutationInput(BaseModel):
             if self.entry.type == "diary" and self.entryId != "diary:" + self.entry.date:
                 raise ValueError("日记标识必须与日期一致")
             if self.entry.type == "moment" and not self.entryId.startswith("moment-"):
-                raise ValueError("片段标识不正确")
+                raise ValueError("动态标识不正确")
         return self
 
 
@@ -399,7 +399,7 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
                     entry_date = date.fromisoformat(entry.date)
                     created_on = datetime.fromisoformat(entry.createdAt.replace("Z", "+00:00")).astimezone(timezone.utc).date()
                     if abs((entry_date - created_on).days) > 1:
-                        raise ApiError("PAST_DATE", "只能记录今天或昨天的日记或片段，更早的日期不能新增。", 422)
+                        raise ApiError("PAST_DATE", "只能记录今天或昨天的日记或此刻动态，更早的日期不能新增。", 422)
                     if entry_date > datetime.now(timezone.utc).date() + timedelta(days=1):
                         raise ApiError("FUTURE_DATE", "还不能记录未来的日期。")
                 if entry.attachments is None:

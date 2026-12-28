@@ -41,13 +41,13 @@ function normalizeAttachments(value) {
 }
 
 function normalizeInput(input, allowEmpty = false) {
-  if (!input || !Object.prototype.hasOwnProperty.call(LIMITS, input.type)) fail('INVALID_TYPE', '请选择日记或片段。');
+  if (!input || !Object.prototype.hasOwnProperty.call(LIMITS, input.type)) fail('INVALID_TYPE', '请选择日记或此刻动态。');
   if (!isValidDate(input.date)) fail('INVALID_DATE', '请选择有效日期。');
   if (typeof input.content !== 'string') fail('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
   const content = input.content.replace(/\r\n?/g, '\n');
   const attachments = normalizeAttachments(input.attachments);
   if (!allowEmpty && !content.trim() && !attachments.length) fail('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
-  if (Array.from(content).length > LIMITS[input.type]) fail('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '片段最多一千字，请精简后保存。');
+  if (Array.from(content).length > LIMITS[input.type]) fail('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '此刻动态最多一千字，请精简后保存。');
   const title = typeof input.title === 'string' ? input.title.trim() : '';
   if (Array.from(title).length > 40) fail('TITLE_TOO_LONG', '标题最多 40 字。');
   const rawPlace = input.place === undefined ? '' : input.place;
@@ -139,7 +139,7 @@ function createDiaryStore(storage, options = {}) {
     if (!existing) {
       const current = today();
       if (normalized.date > current) fail('FUTURE_DATE', '还不能记录未来的日期。');
-      if (!canCreateDate(normalized.date, current)) fail('PAST_DATE', '只能记录今天或昨天的日记或片段，更早的日期不能新增。');
+      if (!canCreateDate(normalized.date, current)) fail('PAST_DATE', '只能记录今天或昨天的日记或此刻动态，更早的日期不能新增。');
     }
     const revision = input.revision == null ? 0 : input.revision;
     if (!Number.isInteger(revision) || revision < 0 || (existing ? existing.revision !== revision : revision !== 0)) fail('CONFLICT', '这条记录已发生变化，请重新打开后再编辑。');

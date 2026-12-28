@@ -41,7 +41,7 @@ Page({
   onMcp() { wx.navigateTo({ url: '/pages/mcp/mcp' }); },
   onExport() {
     if (this.data.working) return;
-    wx.showModal({ title: '导出记录', content: '备份压缩包包含当前全部日记、片段、目标、复盘和图片的明文。生成后，请保存到自己的文件传输助手或妥善保管的位置。', confirmText: '生成备份', confirmColor: '#214F43', success: result => {
+    wx.showModal({ title: '导出记录', content: '备份压缩包包含当前全部日记、此刻动态、目标、复盘和图片的明文。生成后，请保存到自己的文件传输助手或妥善保管的位置。', confirmText: '生成备份', confirmColor: '#214F43', success: result => {
       if (!result.confirm) return;
       this.setData({ working: true, error: '' });
       (async () => {
@@ -88,7 +88,7 @@ Page({
       let data;
       try { data = wx.getFileSystemManager().readFileSync(file.path); }
       catch (error) { this.setData({ error: '文件没有读取成功，请重新选择。' }); return; }
-      wx.showModal({ title: '恢复备份中的记录？', content: '只恢复本机缺少的日记、片段、目标、复盘和图片，已有内容不会被覆盖。若已开启云端同步，恢复后的内容也会同步到云端。请仅使用自己的备份。', confirmText: '恢复记录', confirmColor: '#214F43', success: answer => {
+      wx.showModal({ title: '恢复备份中的记录？', content: '只恢复本机缺少的日记、此刻动态、目标、复盘和图片，已有内容不会被覆盖。若已开启云端同步，恢复后的内容也会同步到云端。请仅使用自己的备份。', confirmText: '恢复记录', confirmColor: '#214F43', success: answer => {
         if (!answer.confirm) return;
         this.setData({ working: true, error: '' });
         try {
