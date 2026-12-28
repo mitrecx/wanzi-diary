@@ -86,7 +86,7 @@ test('日历页的此刻片段按时间逆序展示，与首页一致', () => {
   assert.equal(page.data.grid.some(cell => cell.hasRecord && cell.date !== date), false);
 });
 
-test('日历页展示目标创建、截止与结束事件，支持未来日期与月份并跳转目标', () => {
+test('日历页展示目标截止与结束事件，支持未来日期与月份并跳转目标', () => {
   const { formatDate, shiftMonth, shiftDate } = require('../miniprogram/lib/calendar');
   const { createGoalStore, remainingDays } = require('../miniprogram/lib/goal-store');
   const { festivalsOnDate } = require('../miniprogram/lib/festivals');
@@ -123,11 +123,10 @@ test('日历页展示目标创建、截止与结束事件，支持未来日期�
     assert.deepEqual(page.data.festivals.map(item => item.name), festivalsOnDate(festivalCell.date).map(item => item.name));
     page.onSelectDay({ currentTarget: { dataset: { date: today } } });
   }
-  assert.deepEqual(page.data.goals.map(item => item.tag), ['开始', '开始', '已完成']);
+  assert.deepEqual(page.data.goals.map(item => item.tag), ['已完成']);
   assert.equal(page.data.goals.find(item => item.tag === '已完成').meta, time);
   assert.equal(page.data.relativeLabel, '今天');
   const todayGridCell = page.data.grid.find(cell => cell.date === today);
-  assert.equal(todayGridCell.goalCreated, true);
   assert.equal(todayGridCell.goalDeadline, false);
   assert.equal(todayGridCell.goalEnded, true);
   const plainFuture = shiftDate(today, 1) === futureDeadline ? shiftDate(today, 2) : shiftDate(today, 1);
@@ -138,7 +137,6 @@ test('日历页展示目标创建、截止与结束事件，支持未来日期�
   assert.deepEqual(page.data.goals, []);
   const plainCell = page.data.grid.find(cell => cell.date === plainFuture);
   assert.equal(plainCell.hasGoal, false);
-  assert.equal(plainCell.goalCreated, false);
   assert.equal(plainCell.goalDeadline, false);
   assert.equal(plainCell.goalEnded, false);
   page.onSelectDay({ currentTarget: { dataset: { date: futureDeadline } } });
@@ -148,7 +146,6 @@ test('日历页展示目标创建、截止与结束事件，支持未来日期�
   assert.equal(page.data.goals[0].meta, `剩余 ${remainingDays(futureDeadline, today)} 天`);
   const deadlineCell = page.data.grid.find(cell => cell.date === futureDeadline);
   assert.equal(deadlineCell.goalDeadline, true);
-  assert.equal(deadlineCell.goalCreated, false);
   assert.equal(deadlineCell.goalEnded, false);
   page.onOpenGoal({ currentTarget: { dataset: { id: active.id } } });
   assert.equal(opened, `/pages/goal-detail/goal-detail?id=${encodeURIComponent(active.id)}`);

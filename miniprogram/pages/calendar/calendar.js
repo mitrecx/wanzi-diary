@@ -38,15 +38,13 @@ Page({
         const festivalNames = festivals.map(item => item.name).join('·');
         const dayEvents = eventsByDate[cell.date] || [];
         const goalKinds = dayEvents.map(event => event.kind);
-        const goalCreated = goalKinds.includes('created');
         const goalDeadline = goalKinds.includes('deadline');
         const goalEnded = goalKinds.includes('ended');
         const hasRecord = Boolean(cell.hasDiary || cell.momentCount);
         return {
           ...cell,
           weekend: index % 7 >= 5,
-          hasGoal: goalCreated || goalDeadline || goalEnded,
-          goalCreated,
+          hasGoal: goalDeadline || goalEnded,
           goalDeadline,
           goalEnded,
           hasRecord,

@@ -139,14 +139,12 @@ function localDateOf(value) {
   return formatDate(date);
 }
 
-const EVENT_ORDER = { created: 0, deadline: 1, ended: 2 };
+const EVENT_ORDER = { deadline: 0, ended: 1 };
 
 function goalCalendarEvents(goals = []) {
   const events = [];
   goals.forEach(goal => {
     if (!goal || !goal.id) return;
-    const createdDate = localDateOf(goal.createdAt);
-    if (createdDate) events.push({ key: `${goal.id}:created`, goalId: goal.id, title: goal.title, date: createdDate, kind: 'created', status: goal.status, deadline: goal.deadline, endedAt: null });
     if (goal.status === 'active') events.push({ key: `${goal.id}:deadline`, goalId: goal.id, title: goal.title, date: goal.deadline, kind: 'deadline', status: goal.status, deadline: goal.deadline, endedAt: null });
     const endedDate = localDateOf(goal.endedAt);
     if (endedDate) events.push({ key: `${goal.id}:ended`, goalId: goal.id, title: goal.title, date: endedDate, kind: 'ended', status: goal.status, deadline: goal.deadline, endedAt: goal.endedAt });
@@ -155,7 +153,6 @@ function goalCalendarEvents(goals = []) {
 }
 
 function presentGoalEvent(event, today = formatDate(new Date())) {
-  if (event.kind === 'created') return { ...event, tag: '开始', meta: `截止 ${event.deadline}` };
   if (event.kind === 'deadline') return { ...event, tag: '截止', meta: countdownLabel({ status: 'active', deadline: event.deadline }, today) };
   return { ...event, tag: statusLabel(event.status), meta: formatEndedTime(event.endedAt).slice(11) };
 }

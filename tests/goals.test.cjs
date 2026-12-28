@@ -154,17 +154,16 @@ test('目标保存校验、状态流转与剩余天数计算', () => {
   assert.deepEqual(overdue.listGoals(), []);
 });
 
-test('目标日历事件包含创建、进行中截止与已结束事件', () => {
+test('目标日历事件只包含进行中截止与已结束事件', () => {
   const created = new Date(2026, 11, 20, 9, 30).toISOString();
   const ended = new Date(2026, 11, 25, 18, 5).toISOString();
   const active = { id: 'goal-active', title: '进行中', deadline: '2026-12-28', status: 'active', endedAt: null, revision: 1, createdAt: created, updatedAt: created };
   const completed = { id: 'goal-done', title: '已完成', deadline: '2027-01-01', status: 'completed', endedAt: ended, revision: 2, createdAt: created, updatedAt: ended };
   const events = goalCalendarEvents([active, completed]);
-  assert.deepEqual(events.map(event => `${event.date}:${event.kind}:${event.goalId}`), ['2026-12-20:created:goal-active', '2026-12-20:created:goal-done', '2026-12-25:ended:goal-done', '2026-12-28:deadline:goal-active']);
+  assert.deepEqual(events.map(event => `${event.date}:${event.kind}:${event.goalId}`), ['2026-12-25:ended:goal-done', '2026-12-28:deadline:goal-active']);
   assert.equal(events.some(event => event.kind === 'deadline' && event.goalId === 'goal-done'), false);
-  const day = goalEventsOnDate([active, completed], '2026-12-20', '2026-12-28');
-  assert.deepEqual(day.map(event => event.tag), ['开始', '开始']);
-  assert.deepEqual(day.map(event => event.meta), ['截止 2026-12-28', '截止 2027-01-01']);
+  assert.equal(events.some(event => event.date === '2026-12-20'), false);
+  assert.deepEqual(goalEventsOnDate([active, completed], '2026-12-20', '2026-12-28'), []);
   const deadlineView = presentGoalEvent(events.find(event => event.kind === 'deadline' && event.goalId === 'goal-active'), '2026-12-28');
   assert.equal(deadlineView.tag, '截止');
   assert.equal(deadlineView.meta, '今天截止');

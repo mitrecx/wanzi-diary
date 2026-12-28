@@ -66,10 +66,8 @@
 .selected .record-ring { border-color: #F3E7D0; }
 .day-marks { height: 9px; display: flex; justify-content: center; align-items: center; gap: 3px; }
 .goal-mark { display: inline-block; width: 5px; height: 5px; background: #7C6B9B; transform: rotate(45deg); border-radius: 1px; }
-.goal-mark.created { background: #3F7F5F; }
 .goal-mark.deadline { background: #B5533C; }
 .goal-mark.ended { background: #7C6B9B; }
-.selected .goal-mark.created { background: #A8D5BA; }
 .selected .goal-mark.deadline { background: #F5B7A8; }
 .selected .goal-mark.ended { background: #D8CBF0; }
 .calendar-legend { display: flex; justify-content: space-between; align-items: center; color: #7D847B; font-size: 10px; margin-top: 14px; padding: 11px 7px 0; border-top: 1px solid #E5E4DA; }
@@ -89,7 +87,6 @@
 .calendar-goal-item { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 12px 14px; text-align: left; border-radius: 12px; font-weight: 400; line-height: 1.5; }
 .calendar-goal-item::after { border: 0; }
 .goal-event-tag { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; white-space: nowrap; }
-.goal-event-tag.created { color: #2E6A4E; background: #E3F0E7; }
 .goal-event-tag.deadline { color: #9A4637; background: #FAEDE6; }
 .goal-event-tag.ended { color: #6B5A8E; background: #EFEAF7; }
 .calendar-goal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

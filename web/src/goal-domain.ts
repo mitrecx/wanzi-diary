@@ -184,7 +184,7 @@ export function presentActiveGoals(goals: Goal[], current: string): { id: string
     .map(goal => ({ id: goal.id, title: goal.title, deadline: goal.deadline, countdown: countdownLabel(goal, current), overdue: goal.deadline < current }));
 }
 
-export type GoalCalendarKind = 'created' | 'deadline' | 'ended';
+export type GoalCalendarKind = 'deadline' | 'ended';
 export interface GoalCalendarEvent {
   key: string;
   goalId: string;
@@ -197,7 +197,7 @@ export interface GoalCalendarEvent {
 }
 export interface GoalCalendarEventView extends GoalCalendarEvent { tag: string; meta: string }
 
-const eventOrder: Record<GoalCalendarKind, number> = { created: 0, deadline: 1, ended: 2 };
+const eventOrder: Record<GoalCalendarKind, number> = { deadline: 0, ended: 1 };
 
 function localDateOf(value: string): string {
   if (typeof value !== 'string' || !value) return '';
@@ -209,8 +209,6 @@ function localDateOf(value: string): string {
 export function goalCalendarEvents(goals: Goal[]): GoalCalendarEvent[] {
   const events: GoalCalendarEvent[] = [];
   goals.forEach(goal => {
-    const createdDate = localDateOf(goal.createdAt);
-    if (createdDate) events.push({ key: `${goal.id}:created`, goalId: goal.id, title: goal.title, date: createdDate, kind: 'created', status: goal.status, deadline: goal.deadline, endedAt: null });
     if (goal.status === 'active') events.push({ key: `${goal.id}:deadline`, goalId: goal.id, title: goal.title, date: goal.deadline, kind: 'deadline', status: goal.status, deadline: goal.deadline, endedAt: null });
     const endedDate = localDateOf(goal.endedAt || '');
     if (endedDate) events.push({ key: `${goal.id}:ended`, goalId: goal.id, title: goal.title, date: endedDate, kind: 'ended', status: goal.status, deadline: goal.deadline, endedAt: goal.endedAt });
@@ -219,7 +217,6 @@ export function goalCalendarEvents(goals: Goal[]): GoalCalendarEvent[] {
 }
 
 export function presentGoalEvent(event: GoalCalendarEvent, current: string): GoalCalendarEventView {
-  if (event.kind === 'created') return { ...event, tag: '开始', meta: `截止 ${event.deadline}` };
   if (event.kind === 'deadline') return { ...event, tag: '截止', meta: countdownLabel({ status: 'active', deadline: event.deadline }, current) };
   return { ...event, tag: statusLabel(event.status), meta: formatEndedTime(event.endedAt || '').slice(11) };
 }
