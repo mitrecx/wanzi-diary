@@ -570,7 +570,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       {view === 'journal' ? <header className="workspace-header day-header">
         <div className="day-heading">
           <label className="day-date-picker">
-            <span className="date-lockup"><span className="day-number">{parts.dayText}</span><span className="date-caption"><span>{parts.year}年{parts.month}月</span><span className="weekday">{parts.weekday}</span></span><span className="date-chevron">⌄</span></span>
+            <span className="date-lockup"><span className="day-number">{parts.dayText}</span><span className="date-caption"><span>{parts.year}年{parts.month}月</span><span className="weekday">{parts.weekday}</span></span></span>
             <input type="date" aria-label="选择记录日期" min="1000-01-01" max={todayDate} value={date} onChange={event => { if (event.target.value && event.target.value <= todayDate) select(event.target.value); }} />
           </label>
           <div className="header-actions">
