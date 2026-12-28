@@ -11,7 +11,7 @@ import { IndexedRepository } from './repository';
 import type { Account, Item } from './repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
 import { GoalStore, goalPendingOf, goalsOf } from './goal-store';
-import { goalCalendarEvents, presentGoalEvent } from './goal-domain';
+import { goalCalendarEvents, presentActiveGoals, presentGoalEvent } from './goal-domain';
 import type { Goal } from './goal-domain';
 import { festivalsOnDate } from './festivals';
 import { GoalList, GoalDetail, GoalEditor } from './Goals';
@@ -537,6 +537,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const isToday = date === todayDate;
   const canCreate = canCreateDate(date, todayDate);
   const day = entries.filter(entry => entry.date === date);
+  const activeGoals = isToday ? presentActiveGoals(goalsOf(state), todayDate) : [];
   const diary = day.find(entry => entry.type === 'diary');
   const moments = day.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
   const openPhoto = (attachments: Attachment[], index: number) => setPhotoView({ attachments, index });
@@ -579,6 +580,14 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       </header> : null}
       {(!online || authNeeded || sync.error || syncIssue || error) && <div className="status-banner" role="status">{authNeeded ? '登录需要重新验证。原账号的本机记录仍保留。' : error || syncIssue || sync.error || '当前离线。正式保存的内容会在联网后补传。'}{authNeeded && <button className="text-button" onClick={() => setAuthNeeded(true)}>重新扫码</button>}{(error || syncIssue || sync.error) && !authNeeded && <button className="text-button" onClick={() => { setError(''); void synchronize(); }}>重试</button>}</div>}
       {view === 'journal' && <div className="day-body">
+        {activeGoals.length > 0 && <section className="today-goals" aria-label="进行中的目标">
+          <div className="section-heading"><h2 className="section-title">进行中的目标 <span className="section-meta">{activeGoals.length}</span></h2></div>
+          <div className="today-goal-list">{activeGoals.map(goal => <button key={goal.id} type="button" className={`today-goal-row paper-card ${goal.overdue ? 'overdue' : ''}`} aria-label={`${goal.title}，${goal.countdown}`} onClick={() => writeGoalRoute({ goalId: goal.id, editing: false })}>
+            <span className="today-goal-title">{goal.title}</span>
+            <span className={`today-goal-countdown ${goal.overdue ? 'overdue' : ''}`}>{goal.countdown}</span>
+            <span className="today-goal-arrow" aria-hidden="true">›</span>
+          </button>)}</div>
+        </section>}
         <div className="section-heading diary-heading"><h2 className="section-title">日记</h2></div>
         {diary ? <article className="paper-card diary-card">
           <div className="entry-head"><span>{words(diary.content).toLocaleString()} 字</span>{diary.content && overflowing[diary.id] && <CollapseToggle collapsed={collapsed.has(diary.id)} onClick={() => toggleCollapsed(diary.id)} entryId={diary.id} />}</div>
