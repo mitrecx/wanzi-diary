@@ -8,6 +8,7 @@ from datetime import datetime
 from server.ai_provider import ResponsesProvider, input_bound, normalize_usage
 from server.ai_store import BEIJING, AIStore
 from server.entry_reader import EntryReader, EntryReadError, parse_date
+from server.goal_reader import GoalReader, GoalReadError
 from server.errors import ApiError
 
 
@@ -28,6 +29,12 @@ TOOLS = [
     tool("search_entries", "关键词匹配本人记录标题和正文，不是语义搜索；可尝试相关词，需读取全文确认。", {**SCOPE_PROPERTIES, "query": {"type": "string", "maxLength": 100, "minLength": 1}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}, "cursor": {"type": ["string", "null"]}}),
     tool("get_entry", "读取本人一条记录的完整文字，返回可引用的来源编号；不读取图片。", {"entry_id": {"type": "string", "maxLength": 100}}),
     tool("count_entries", "准确统计指定范围内本人有效记录总数及纯图片记录数，统计数量必须使用此工具。", SCOPE_PROPERTIES),
+    tool("list_goals", "分页列出本人云端阶段目标摘要（标题、截止日期、状态和复盘数量）；可按状态筛选，hasMore 为真时继续翻页。复盘原文用 get_goal 读取。", {
+        "status": {"type": "string", "enum": ["all", "active", "ended"]},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+        "cursor": {"type": ["string", "null"]},
+    }),
+    tool("get_goal", "读取本人一个云端阶段目标及其全部复盘记录原文，返回可引用的来源编号。", {"goal_id": {"type": "string", "maxLength": 100}}),
 ]
 
 
@@ -36,6 +43,7 @@ class Agent:
         self.settings = settings
         self.store = AIStore(database)
         self.reader = EntryReader(database)
+        self.goal_reader = GoalReader(database)
         self.provider = provider
         self.task = None
         self.stopping = False
@@ -104,6 +112,21 @@ class Agent:
     def execute(self, turn, name, arguments, sources):
         if not isinstance(arguments, dict):
             raise EntryReadError("工具参数必须为对象。")
+        if name == "list_goals":
+            return self.goal_reader.listing(turn["owner_id"], arguments.get("status", "all"), arguments.get("limit", 20), arguments.get("cursor"))
+        if name == "get_goal":
+            result = self.goal_reader.get(turn["owner_id"], arguments.get("goal_id"))
+            goal = result["goal"]
+            existing = next((source for source in sources if source.get("kind") == "goal" and source["id"] == goal["id"]), None)
+            source = {"kind": "goal", "id": goal["id"], "title": goal["title"], "deadline": goal["deadline"], "goalStatus": goal["status"], "revision": goal["revision"], "checksum": goal["checksum"], "readThisTurn": True, "hasText": bool(goal["title"].strip())}
+            if existing:
+                existing.update(source)
+                number = sources.index(existing) + 1
+            else:
+                sources.append(source)
+                number = len(sources)
+            goal.pop("checksum", None)
+            return {"goal": goal, "reviews": result["reviews"], "source": number}
         if name == "get_entry":
             entry = self.reader.get(turn["owner_id"], arguments.get("entry_id"))["entry"]
             filters = turn["filters"]
@@ -176,7 +199,7 @@ class Agent:
             await iterator.aclose()
 
     def coverage(self, statistics, sources):
-        read = sum(bool(source.get("readThisTurn") and source.get("hasText")) for source in sources)
+        read = sum(bool(source.get("readThisTurn") and source.get("hasText")) for source in sources if source.get("kind", "entry") == "entry")
         return {"total": statistics["total"], "read": read, "imageOnly": statistics["imageOnly"], "complete": read == statistics["total"] - statistics["imageOnly"]}
 
     async def run(self, turn):
@@ -197,6 +220,7 @@ class Agent:
                     "具体事实必须读取原文，以[来源1]等编号引用。找不到应说本次检索未找到，不代表没有发生。"
                     "月年总结先统计，再分页阅读全文；说明总数、实际阅读数、未读和纯图片数量。"
                     "只有确实阅读全部文字才能说完整覆盖；预算有限时给出部分结果并建议缩小范围。"
+                    "可以读取本人云端阶段目标与复盘记录（list_goals、get_goal），结合日记回答目标进展等问题；目标不受日期、类型硬筛选限制。"
                     "不理解图片，不执行修改，不访问外网。筛选冲突或指代不明时澄清。"
                     "不要输出内部推理，仅输出给用户的回答。"
                 )

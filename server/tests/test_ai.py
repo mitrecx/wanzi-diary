@@ -14,6 +14,7 @@ from server.ai_provider import AISettings, ResponsesProvider, normalize_usage
 from server.ai_store import AIStore, MONTHLY_LIMIT, month_window
 from server.api import Settings, create_app
 from server.tests.test_api import environment, mutation
+from server.tests.test_goals import goal_body, goal_mutation, review_mutation
 from server.tests.test_web import connect, ORIGIN
 
 
@@ -21,6 +22,7 @@ class OfflineProvider:
     def __init__(self):
         self.calls = []
         self.mode = "tools"
+        self.goal_id = "goal-ai"
 
     async def events(self, instructions, messages, tools, maximum_output, final, call_id=""):
         self.calls.append(json.loads(json.dumps(messages)))
@@ -29,8 +31,12 @@ class OfflineProvider:
         output = []
         if len(self.calls) == 1 and self.mode == "tools":
             output = [{"type": "function_call", "name": "get_entry", "arguments": json.dumps({"entry_id": "diary:2026-12-23"}), "call_id": "offline-call"}]
+        elif self.mode == "goal" and len(self.calls) == 1:
+            output = [{"type": "function_call", "name": "list_goals", "arguments": json.dumps({"status": "all", "limit": 20, "cursor": None}), "call_id": "goal-list"}]
+        elif self.mode == "goal" and len(self.calls) == 2:
+            output = [{"type": "function_call", "name": "get_goal", "arguments": json.dumps({"goal_id": self.goal_id}), "call_id": "goal-get"}]
         else:
-            yield {"type": "text", "text": "那次旅行住在测试酒店。[来源1]"}
+            yield {"type": "text", "text": "那次旅行住在测试酒店。[来源1]" if self.mode != "goal" else "目标还在推进，复盘记录也写明了进展。[来源1]"}
         yield {"type": "result", "id": "offline-response-" + str(len(self.calls)), "usage": None if self.mode == "missing" else {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120, "input_tokens_details": {"cached_tokens": 80}}, "output": output, "status": "completed"}
 
 
@@ -354,3 +360,23 @@ def test_restart_keeps_sent_usage_pending_and_releases_only_unsent_reservation(a
     assert remaining == before - 100
     assert states[unsent] == "settled" and states[sent] == "pending"
     assert store.turn(owner, identifier)["state"] == "pending"
+
+
+def test_goal_tools_sources_and_entry_only_coverage(assistant):
+    client, database, app, headers, phone, provider = assistant
+    provider.mode = "goal"
+    provider.goal_id = "goal-ai"
+    assert client.post("/v1/goals/sync/push", headers=phone, json=goal_mutation("goal-ai", goal=goal_body(title="AI 目标"))).status_code == 200
+    assert client.post("/v1/goals/sync/push", headers=phone, json=review_mutation("review-ai", "goal-ai", content="AI 复盘")).status_code == 200
+    response = submit(client, headers, question="我的目标进展怎么样？")
+    assert response.status_code == 202, response.text
+    result = wait_turn(client, headers, response.json()["id"])
+    assert result["state"] == "completed"
+    assert "[来源1]" in result["answer"]
+    assert result["sources"][0]["kind"] == "goal" and result["sources"][0]["id"] == "goal-ai" and result["sources"][0]["status"] == "current"
+    assert result["coverage"] == {"total": 0, "read": 0, "imageOnly": 0, "complete": True}
+    fetched = client.get("/v1/web/ai/sources/goal-ai", headers=headers)
+    assert fetched.status_code == 200 and fetched.json()["goal"]["title"] == "AI 目标" and fetched.json()["reviews"][0]["content"] == "AI 复盘"
+    assert client.post("/v1/goals/sync/push", headers=phone, json=review_mutation("review-ai", "goal-ai", content="AI 复盘更新", revision=1)).status_code == 200
+    again = client.get("/v1/web/ai/turns/" + result["id"], headers=headers).json()
+    assert again["sources"][0]["status"] == "updated"

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr, model_validator
 
 from server.ai_store import public_turn
 from server.entry_reader import EntryReadError, parse_date
+from server.goal_reader import GOAL_ID, GoalReadError
 from server.errors import ApiError
 from server.web import web_identity
 
@@ -96,6 +97,11 @@ def install_ai_routes(app, settings, agent, identity):
 
     @app.get(prefix + "/sources/{identifier}")
     def source(identifier: str, owner=Depends(browser)):
+        if GOAL_ID.fullmatch(identifier):
+            try:
+                return agent.goal_reader.get(owner, identifier)
+            except GoalReadError:
+                raise ApiError("NOT_FOUND", "目标不存在或已删除。", 404) from None
         try:
             return agent.reader.get(owner, identifier)
         except EntryReadError:

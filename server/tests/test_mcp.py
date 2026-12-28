@@ -100,7 +100,7 @@ def test_real_mcp_initialization_and_tool_discovery(remote):
     assert "serverInfo" in initialized["result"]
     response = rpc(client, access, "tools/list")
     tools = response["result"]["tools"]
-    assert {tool["name"] for tool in tools} == {"list_entries", "search_entries", "get_entry"}
+    assert {tool["name"] for tool in tools} == {"list_entries", "search_entries", "get_entry", "list_goals", "get_goal"}
     assert all(tool["annotations"]["readOnlyHint"] is True for tool in tools)
     assert all(tool["annotations"]["destructiveHint"] is False for tool in tools)
 
@@ -227,7 +227,7 @@ def test_official_sdk_over_real_http_keeps_concurrent_accounts_isolated(environm
         async with Client(address + "/mcp/", auth=BearerAuth(first_token)) as first:
             async with Client(address + "/mcp/", auth=BearerAuth(second_token)) as second:
                 tools = await first.list_tools()
-                assert {tool.name for tool in tools.tools} == {"list_entries", "search_entries", "get_entry"}
+                assert {tool.name for tool in tools.tools} == {"list_entries", "search_entries", "get_entry", "list_goals", "get_goal"}
 
                 async def check(client, expected):
                     result = await client.call_tool("get_entry", {"entry_id": "diary:2026-12-23"})
