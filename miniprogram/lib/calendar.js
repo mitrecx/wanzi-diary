@@ -75,6 +75,13 @@ function ringVariant(date, count = 6) {
   return hash % count;
 }
 
+function seasonOfMonth(month) {
+  if (month >= 3 && month <= 5) return 'spring';
+  if (month >= 6 && month <= 8) return 'summer';
+  if (month >= 9 && month <= 11) return 'autumn';
+  return 'winter';
+}
+
 function createMonthGrid(month, today = formatDate(new Date()), summaries = [], goalDates = []) {
   const first = utcDate(`${month}-01`);
   const offset = (first.getUTCDay() + 6) % 7;
@@ -100,4 +107,4 @@ function createMonthGrid(month, today = formatDate(new Date()), summaries = [], 
   });
 }
 
-module.exports = { formatDate, isValidDate, shiftDate, shiftMonth, countWords, dateLabel, dateParts, canCreateDate, relativeDayLabel, ringVariant, createMonthGrid };
+module.exports = { formatDate, isValidDate, shiftDate, shiftMonth, countWords, dateLabel, dateParts, canCreateDate, relativeDayLabel, ringVariant, seasonOfMonth, createMonthGrid };

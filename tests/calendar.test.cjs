@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel, canCreateDate, relativeDayLabel, ringVariant } = require('../miniprogram/lib/calendar');
+const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel, canCreateDate, relativeDayLabel, ringVariant, seasonOfMonth } = require('../miniprogram/lib/calendar');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
@@ -45,6 +45,13 @@ test('手写圈按日期稳定选择不同样式', () => {
   const variants = new Set(Array.from({ length: 31 }, (_, index) => ringVariant(`2026-12-${String(index + 1).padStart(2, '0')}`, 6)));
   assert.equal(variants.size, 6);
   assert.equal(ringVariant('2026-12-28', 8) >= 0 && ringVariant('2026-12-28', 8) < 8, true);
+});
+
+test('月份映射春夏秋冬季节', () => {
+  assert.deepEqual([3, 4, 5].map(seasonOfMonth), ['spring', 'spring', 'spring']);
+  assert.deepEqual([6, 7, 8].map(seasonOfMonth), ['summer', 'summer', 'summer']);
+  assert.deepEqual([9, 10, 11].map(seasonOfMonth), ['autumn', 'autumn', 'autumn']);
+  assert.deepEqual([12, 1, 2].map(seasonOfMonth), ['winter', 'winter', 'winter']);
 });
 
 test('按用户本地日期格式化，字数不计空白且不会把 emoji 拆成两个字', () => {
@@ -99,6 +106,12 @@ test('日历页展示目标创建、截止与结束事件，支持未来日期�
   page.onLoad();
   page.onShow();
   assert.equal(page.data.grid.find(cell => cell.date === today).hasGoal, true);
+  const monthNumber = Number(today.slice(5, 7));
+  assert.equal(page.data.monthNumber, monthNumber);
+  assert.equal(page.data.season, seasonOfMonth(monthNumber));
+  const todayWeekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+  assert.equal(page.data.grid.find(cell => cell.date === today).weekend, todayWeekday === 0 || todayWeekday === 6);
+  assert.equal(page.data.grid.filter(cell => cell.weekend).length % 2, 0);
   const todayFestivals = festivalsOnDate(today);
   const todayCell = page.data.grid.find(cell => cell.date === today);
   assert.equal(todayCell.festivalLabel, todayFestivals.length ? todayFestivals[0].name : '');

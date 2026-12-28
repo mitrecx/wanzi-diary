@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Api, apiBase } from './api';
 import { exportArchive, importArchive } from './backup';
-import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, relativeDayLabel, ringVariant, shiftDate, shiftMonth, today, words } from './domain';
+import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, relativeDayLabel, ringVariant, seasonOfMonth, shiftDate, shiftMonth, today, words } from './domain';
 import type { Attachment, Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
 import { MediaStore } from './media';
 import { Assistant } from './Assistant';
@@ -808,6 +808,8 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
   const toggleCollapsed = (id: string) => setCollapsed(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   useEffect(() => { setSelected(initialDate); setMonth(initialDate.slice(0, 7)); }, [initialDate]);
   const current = today();
+  const monthNumber = Number(month.slice(5, 7));
+  const season = seasonOfMonth(monthNumber);
   const events = goalCalendarEvents(goals);
   const eventsByDate = new Map<string, typeof events>();
   events.forEach(event => { const list = eventsByDate.get(event.date) || []; list.push(event); eventsByDate.set(event.date, list); });
@@ -817,10 +819,12 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
   const diary = dayEntries.find(entry => entry.type === 'diary');
   const moments = dayEntries.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
   return <section className="calendar-content">
-    <div className="calendar-panel">
+    <div className={`calendar-panel season-${season} month-${monthNumber}`}>
+      <div className="season-decor" aria-hidden="true"><i className="decor d1" /><i className="decor d2" /><i className="decor d3" /><i className="decor d4" /><i className="decor d5" /><i className="decor d6" /></div>
       <div className="calendar-heading"><button className="icon-button" aria-label="上个月" disabled={month <= '1000-01'} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button><h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2><button className="icon-button" aria-label="下个月" disabled={month >= '9999-12'} onClick={() => setMonth(shiftMonth(month, 1))}>›</button><button className="text-button" onClick={() => { setMonth(current.slice(0, 7)); setSelected(current); }}>今天</button></div>
-      <div className="calendar-week">{'一二三四五六日'.split('').map(value => <span key={value}>{value}</span>)}</div>
+      <div className="calendar-week">{'一二三四五六日'.split('').map((value, index) => <span key={value} className={index >= 5 ? 'weekend' : ''}>{value}</span>)}</div>
       <div className="calendar-grid">{monthGrid(month).map((date, index) => {
+        const weekend = index % 7 >= 5;
         const hasDiary = entries.some(entry => entry.date === date && entry.type === 'diary');
         const count = entries.filter(entry => entry.date === date && entry.type === 'moment').length;
         const hasRecord = hasDiary || count > 0;
@@ -835,7 +839,7 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
         if (hasRecord) ariaParts.push('有记录');
         if (goalEvents.length) ariaParts.push(`目标${goalEvents.map(event => presentGoalEvent(event, current).tag).join('、')}`);
         if (festivalNames) ariaParts.push(festivalNames);
-        return date ? <button key={date} className={`calendar-day ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={ariaParts.join('，')} aria-pressed={date === selected} onClick={() => setSelected(date)}><span className={`calendar-day-number ${hasRecord ? 'has-record' : ''}`}>{Number(date.slice(8))}{hasRecord && <svg className="record-ring" viewBox="0 0 40 32" style={{ transform: `translate(-50%, -50%) rotate(${RING_TILTS[ring]}deg)` }} aria-hidden="true"><path d={RING_PATHS[ring]} /></svg>}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{goalKinds.has('created') && <i className="goal-dot created" />}{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
+        return date ? <button key={date} className={`calendar-day ${weekend ? 'weekend' : ''} ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={ariaParts.join('，')} aria-pressed={date === selected} onClick={() => setSelected(date)}><span className={`calendar-day-number ${hasRecord ? 'has-record' : ''}`}>{Number(date.slice(8))}{hasRecord && <svg className="record-ring" viewBox="0 0 40 32" style={{ transform: `translate(-50%, -50%) rotate(${RING_TILTS[ring]}deg)` }} aria-hidden="true"><path d={RING_PATHS[ring]} /></svg>}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{goalKinds.has('created') && <i className="goal-dot created" />}{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className={`calendar-blank ${weekend ? 'weekend' : ''}`} key={`blank-${index}`} />;
       })}</div>
       <p className="calendar-legend"><span><i className="legend-ring" /> 有记录</span><span><i className="goal-dot created" /> 开始</span><span><i className="goal-dot deadline" /> 截止</span><span><i className="goal-dot ended" /> 结束</span><span>点选日期，查看当天记录</span></p>
       <p className="calendar-relative" aria-live="polite">{relativeDayLabel(selected, current)}</p>

@@ -61,6 +61,13 @@ export function ringVariant(date: string, count = 8): number {
   }
   return hash % count;
 }
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export function seasonOfMonth(month: number): Season {
+  if (month >= 3 && month <= 5) return 'spring';
+  if (month >= 6 && month <= 8) return 'summer';
+  if (month >= 9 && month <= 11) return 'autumn';
+  return 'winter';
+}
 export function dateParts(value: string): { year: number; month: number; day: number; dayText: string; weekday: string } {
   const [year, month, day] = value.split('-').map(Number);
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];

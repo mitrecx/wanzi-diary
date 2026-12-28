@@ -203,16 +203,56 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .empty-symbol { color: var(--gold); font-size: 60px; line-height: 1; }
 .search-content, .settings-content { width: min(100%, 960px); margin: 0 auto; padding: 32px 42px 60px; }
 .calendar-content { width: min(100%, 1600px); margin: 0 auto; padding: 28px 32px 48px; display: grid; grid-template-columns: minmax(0, 500px) minmax(320px, 1fr); gap: 28px; align-items: start; }
-.calendar-panel { min-width: 0; }
+.calendar-panel { position: relative; overflow: hidden; min-width: 0; padding: 14px 14px 10px; border: 1px solid var(--line); border-radius: 16px; background-color: var(--paper); background-image: radial-gradient(ellipse at var(--wash-pos-a, 14% 12%), var(--wash-a, rgba(240, 219, 148, .26)), transparent 58%), radial-gradient(ellipse at var(--wash-pos-b, 86% 86%), var(--wash-b, rgba(198, 196, 132, .2)), transparent 60%); --wash-a: rgba(240, 219, 148, .26); --wash-b: rgba(198, 196, 132, .2); --weekend-tint: rgba(200, 190, 160, .12); --motif-a: rgba(150, 150, 120, .3); --motif-b: rgba(180, 160, 130, .25); --wash-pos-a: 14% 12%; --wash-pos-b: 86% 86%; }
+.calendar-panel > .calendar-heading, .calendar-panel > .calendar-week, .calendar-panel > .calendar-grid, .calendar-panel > .calendar-legend, .calendar-panel > .calendar-relative { position: relative; z-index: 1; }
+.season-decor { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: .85; }
+.season-decor .decor { position: absolute; display: block; }
+.calendar-panel.month-1 { --wash-a: rgba(167, 198, 221, .28); --wash-b: rgba(220, 232, 242, .35); --weekend-tint: rgba(157, 189, 212, .12); --motif-a: rgba(255, 255, 255, .62); --motif-b: rgba(124, 158, 186, .32); --wash-pos-a: 88% 10%; --wash-pos-b: 10% 86%; }
+.calendar-panel.month-2 { --wash-a: rgba(185, 212, 228, .26); --wash-b: rgba(224, 235, 224, .25); --weekend-tint: rgba(171, 198, 214, .11); --motif-a: rgba(255, 255, 255, .62); --motif-b: rgba(128, 163, 176, .28); --wash-pos-a: 12% 12%; --wash-pos-b: 86% 86%; }
+.calendar-panel.month-3 { --wash-a: rgba(162, 205, 135, .28); --wash-b: rgba(242, 224, 150, .2); --weekend-tint: rgba(146, 190, 125, .12); --motif-a: rgba(96, 153, 96, .36); --motif-b: rgba(236, 170, 165, .32); --wash-pos-a: 10% 8%; --wash-pos-b: 92% 88%; }
+.calendar-panel.month-4 { --wash-a: rgba(240, 198, 196, .3); --wash-b: rgba(174, 211, 148, .22); --weekend-tint: rgba(222, 178, 178, .12); --motif-a: rgba(214, 137, 141, .35); --motif-b: rgba(110, 162, 108, .3); --wash-pos-a: 14% 10%; --wash-pos-b: 88% 84%; }
+.calendar-panel.month-5 { --wash-a: rgba(152, 203, 138, .3); --wash-b: rgba(245, 226, 166, .22); --weekend-tint: rgba(139, 189, 129, .12); --motif-a: rgba(77, 144, 93, .35); --motif-b: rgba(231, 186, 110, .3); --wash-pos-a: 8% 14%; --wash-pos-b: 90% 86%; }
+.calendar-panel.month-6 { --wash-a: rgba(206, 219, 150, .3); --wash-b: rgba(250, 224, 150, .26); --weekend-tint: rgba(224, 207, 130, .12); --motif-a: rgba(236, 176, 74, .34); --motif-b: rgba(226, 120, 84, .26); --wash-pos-a: 86% 6%; --wash-pos-b: 12% 90%; }
+.calendar-panel.month-7 { --wash-a: rgba(250, 216, 132, .34); --wash-b: rgba(244, 177, 122, .24); --weekend-tint: rgba(240, 204, 134, .13); --motif-a: rgba(236, 158, 64, .4); --motif-b: rgba(228, 111, 78, .3); --wash-pos-a: 84% 10%; --wash-pos-b: 10% 88%; }
+.calendar-panel.month-8 { --wash-a: rgba(247, 197, 132, .3); --wash-b: rgba(241, 165, 132, .22); --weekend-tint: rgba(238, 187, 139, .12); --motif-a: rgba(226, 131, 66, .36); --motif-b: rgba(209, 101, 78, .28); --wash-pos-a: 88% 8%; --wash-pos-b: 14% 86%; }
+.calendar-panel.month-9 { --wash-a: rgba(240, 219, 148, .3); --wash-b: rgba(198, 196, 132, .2); --weekend-tint: rgba(226, 201, 142, .12); --motif-a: rgba(204, 152, 61, .36); --motif-b: rgba(171, 132, 68, .28); --wash-pos-a: 12% 8%; --wash-pos-b: 88% 88%; }
+.calendar-panel.month-10 { --wash-a: rgba(242, 193, 125, .3); --wash-b: rgba(209, 139, 92, .22); --weekend-tint: rgba(233, 183, 125, .12); --motif-a: rgba(196, 107, 54, .38); --motif-b: rgba(220, 154, 66, .32); --wash-pos-a: 88% 12%; --wash-pos-b: 12% 84%; }
+.calendar-panel.month-11 { --wash-a: rgba(219, 174, 137, .28); --wash-b: rgba(170, 133, 102, .18); --weekend-tint: rgba(209, 168, 138, .11); --motif-a: rgba(162, 95, 60, .36); --motif-b: rgba(191, 131, 78, .3); --wash-pos-a: 14% 12%; --wash-pos-b: 86% 86%; }
+.calendar-panel.month-12 { --wash-a: rgba(176, 209, 231, .28); --wash-b: rgba(226, 237, 246, .35); --weekend-tint: rgba(165, 198, 220, .11); --motif-a: rgba(255, 255, 255, .65); --motif-b: rgba(138, 175, 204, .3); --wash-pos-a: 12% 8%; --wash-pos-b: 88% 84%; }
+.season-spring .decor.d1 { width: 14px; height: 10px; right: 5%; top: 7%; background: var(--motif-a); border-radius: 100% 0 100% 0; transform: rotate(-24deg); }
+.season-spring .decor.d2 { width: 10px; height: 8px; right: 10%; top: 12%; background: var(--motif-b); border-radius: 0 100% 0 100%; transform: rotate(18deg); }
+.season-spring .decor.d3 { width: 9px; height: 7px; left: 5%; bottom: 11%; background: var(--motif-b); border-radius: 100% 0 100% 0; transform: rotate(35deg); }
+.season-spring .decor.d4 { width: 12px; height: 8px; left: 10%; bottom: 5%; background: var(--motif-a); border-radius: 0 100% 0 100%; transform: rotate(-15deg); }
+.season-spring .decor.d5 { width: 5px; height: 5px; right: 16%; top: 8%; border-radius: 50%; background: var(--motif-b); }
+.season-spring .decor.d6 { width: 4px; height: 4px; left: 15%; bottom: 9%; border-radius: 50%; background: var(--motif-a); }
+.season-summer .decor.d1 { width: 190px; height: 190px; right: -66px; top: -76px; border-radius: 50%; background: radial-gradient(circle, var(--motif-a) 0%, transparent 68%); }
+.season-summer .decor.d2 { width: 8px; height: 8px; right: 8%; top: 12%; border-radius: 50%; background: var(--motif-b); }
+.season-summer .decor.d3 { width: 6px; height: 6px; left: 5%; bottom: 10%; border-radius: 50%; background: var(--motif-b); }
+.season-summer .decor.d4 { width: 4px; height: 4px; left: 10%; bottom: 16%; border-radius: 50%; background: var(--motif-a); }
+.season-summer .decor.d5, .season-summer .decor.d6 { display: none; }
+.season-autumn .decor.d1 { width: 13px; height: 9px; right: 5%; top: 8%; background: var(--motif-a); border-radius: 0 100% 0 100%; transform: rotate(28deg); }
+.season-autumn .decor.d2 { width: 11px; height: 8px; right: 10%; bottom: 18%; background: var(--motif-b); border-radius: 100% 0 100% 0; transform: rotate(-32deg); }
+.season-autumn .decor.d3 { width: 10px; height: 7px; left: 5%; top: 16%; background: var(--motif-b); border-radius: 0 100% 0 100%; transform: rotate(-20deg); }
+.season-autumn .decor.d4 { width: 12px; height: 8px; left: 8%; bottom: 8%; background: var(--motif-a); border-radius: 100% 0 100% 0; transform: rotate(42deg); }
+.season-autumn .decor.d5 { width: 7px; height: 5px; right: 16%; top: 20%; background: var(--motif-a); border-radius: 0 100% 0 100%; transform: rotate(60deg); }
+.season-autumn .decor.d6 { width: 6px; height: 4px; left: 16%; bottom: 15%; background: var(--motif-b); border-radius: 0 100% 0 100%; transform: rotate(-48deg); }
+.season-winter .decor.d1 { width: 150px; height: 150px; left: -50px; bottom: -65px; border-radius: 50%; background: radial-gradient(circle, var(--motif-a) 0%, transparent 68%); }
+.season-winter .decor.d2 { width: 7px; height: 7px; right: 8%; top: 10%; border-radius: 50%; background: var(--motif-a); }
+.season-winter .decor.d3 { width: 5px; height: 5px; right: 14%; top: 20%; border-radius: 50%; background: var(--motif-b); }
+.season-winter .decor.d4 { width: 4px; height: 4px; left: 8%; top: 14%; border-radius: 50%; background: var(--motif-a); }
+.season-winter .decor.d5 { width: 6px; height: 6px; right: 6%; bottom: 12%; border-radius: 50%; background: var(--motif-b); }
+.season-winter .decor.d6 { width: 3px; height: 3px; left: 18%; bottom: 10%; border-radius: 50%; background: var(--motif-a); }
 .calendar-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .calendar-heading h2 { margin: 0; font-size: 20px; }
 .calendar-heading .icon-button { min-width: 36px; min-height: 36px; font-size: 24px; }
 .calendar-heading > .text-button { margin-left: auto; min-height: 36px; }
 .calendar-week, .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .calendar-week > span { padding: 6px 0 10px; text-align: center; font-size: 11px; color: var(--muted); }
+.calendar-week > span.weekend { color: color-mix(in srgb, var(--ink) 68%, var(--muted)); font-weight: 600; }
 .calendar-grid { border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .calendar-day, .calendar-blank { height: 56px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .calendar-day { display: flex; align-items: center; justify-content: center; gap: 3px; flex-direction: column; }
+.calendar-day.weekend, .calendar-blank.weekend { background: var(--weekend-tint); }
 .calendar-festival { max-width: 100%; padding: 0 2px; color: var(--danger); font-size: 10px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .calendar-festival.term { color: var(--term); }
 .calendar-festival.international { color: var(--goal); }

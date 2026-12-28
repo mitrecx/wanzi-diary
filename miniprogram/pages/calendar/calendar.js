@@ -1,11 +1,11 @@
-const { formatDate, dateParts, dateLabel, createMonthGrid, shiftMonth, canCreateDate, relativeDayLabel, ringVariant } = require('../../lib/calendar');
+const { formatDate, dateParts, dateLabel, createMonthGrid, shiftMonth, canCreateDate, relativeDayLabel, ringVariant, seasonOfMonth } = require('../../lib/calendar');
 const { goalCalendarEvents, presentGoalEvent } = require('../../lib/goal-store');
 const { festivalsOnDate } = require('../../lib/festivals');
 const { presentEntry, openEditor, protectPage } = require('../../lib/presentation');
 
 Page({
-  data: { month: '', monthLabel: '', today: '', selectedDate: '', selectedLabel: '', relativeLabel: '', isToday: true, canCreate: true, grid: [], weekdays: ['一', '二', '三', '四', '五', '六', '日'], diary: null, moments: [], goals: [], goalDates: [], festivals: [], collapsed: {}, overflowing: {}, recordedDays: 0, error: '' },
-  onLoad() { const today = formatDate(new Date()); this.setData({ month: today.slice(0, 7), selectedDate: today, today }); },
+  data: { month: '', monthLabel: '', monthNumber: 1, season: 'winter', today: '', selectedDate: '', selectedLabel: '', relativeLabel: '', isToday: true, canCreate: true, grid: [], weekdays: ['一', '二', '三', '四', '五', '六', '日'], diary: null, moments: [], goals: [], goalDates: [], festivals: [], collapsed: {}, overflowing: {}, recordedDays: 0, error: '' },
+  onLoad() { const today = formatDate(new Date()); const monthNumber = Number(today.slice(5, 7)); this.setData({ month: today.slice(0, 7), monthNumber, season: seasonOfMonth(monthNumber), selectedDate: today, today }); },
   onShow() { protectPage(); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
   readGoals() {
     const goalStore = getApp().getGoalStore ? getApp().getGoalStore() : null;
@@ -33,7 +33,7 @@ Page({
       const diary = decorate(presentEntry(day.diary, media));
       const presented = moments.map(entry => decorate(presentEntry(entry, media)));
       const selectedGoals = allEvents.filter(event => event.date === selectedDate);
-      const grid = createMonthGrid(month, today, summaries, goalDates).map(cell => {
+      const grid = createMonthGrid(month, today, summaries, goalDates).map((cell, index) => {
         const festivals = festivalsOnDate(cell.date);
         const festivalNames = festivals.map(item => item.name).join('·');
         const dayEvents = eventsByDate[cell.date] || [];
@@ -44,6 +44,7 @@ Page({
         const hasRecord = Boolean(cell.hasDiary || cell.momentCount);
         return {
           ...cell,
+          weekend: index % 7 >= 5,
           hasGoal: goalCreated || goalDeadline || goalEnded,
           goalCreated,
           goalDeadline,
@@ -55,7 +56,7 @@ Page({
           ariaLabel: `${cell.date}${hasRecord ? '，有记录' : ''}${festivalNames ? `，${festivalNames}` : ''}${dayEvents.length ? `，目标${dayEvents.map(event => event.tag).join('、')}` : ''}`
         };
       });
-      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid, recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), relativeLabel: relativeDayLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments: presented, goals: selectedGoals, festivals: festivalsOnDate(selectedDate), goalDates, error: '' }, () => this.measureOverflow());
+      this.setData({ today, month, monthNumber, season: seasonOfMonth(monthNumber), monthLabel: `${year}年 ${monthNumber}月`, grid, recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), relativeLabel: relativeDayLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments: presented, goals: selectedGoals, festivals: festivalsOnDate(selectedDate), goalDates, error: '' }, () => this.measureOverflow());
       this.loadPhotos([diary, ...presented]);
     } catch (error) { this.setData({ error: error.message }); }
   },
