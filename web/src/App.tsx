@@ -850,6 +850,7 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
           <span className="calendar-goal-arrow" aria-hidden="true">›</span>
         </button>; })}</div>
       </section>}
+      <div className="section-heading calendar-diary-heading"><h2 className="section-title">日记</h2></div>
       {diary ? <article className="paper-card diary-card calendar-detail-card">
         <div className="entry-head"><span>{words(diary.content).toLocaleString()} 字</span>{diary.content && overflowing[diary.id] && <CollapseToggle collapsed={collapsed.has(diary.id)} onClick={() => toggleCollapsed(diary.id)} entryId={diary.id} />}</div>
         {(diary.place || diary.weather) && <div className="diary-place-weather">{[diary.place, diary.weather].filter(Boolean).join(' · ')}</div>}
