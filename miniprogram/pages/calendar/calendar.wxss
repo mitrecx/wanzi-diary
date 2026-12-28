@@ -15,9 +15,26 @@
 .diary-mark, .moment-mark { display: inline-block; width: 5px; height: 5px; border-radius: 50%; }
 .diary-mark { background: #C79A4D; }
 .moment-mark { background: #89A385; }
+.goal-mark { display: inline-block; width: 5px; height: 5px; background: #7C6B9B; transform: rotate(45deg); border-radius: 1px; }
 .selected .moment-mark { background: #E2E7D9; }
+.selected .goal-mark { background: #F3E7D0; }
 .calendar-legend { display: flex; justify-content: space-between; align-items: center; color: #7D847B; font-size: 10px; margin-top: 14px; padding: 11px 7px 0; border-top: 1px solid #E5E4DA; }
 .calendar-legend view { display: flex; align-items: center; gap: 5px; }
 .calendar-legend .moment-mark { margin-left: 8px; }
+.calendar-legend .goal-mark { margin-left: 8px; }
 .selected-date-caption { display: flex; justify-content: space-between; color: #7D847B; font-size: 12px; margin: 26px 1px 13px; }
+.calendar-goals { margin-top: 8px; }
+.calendar-goals .section-heading { margin-top: 0; }
+.calendar-goal-list { display: flex; flex-direction: column; gap: 8px; }
+.calendar-goal-item { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 12px 14px; text-align: left; border-radius: 12px; font-weight: 400; line-height: 1.5; }
+.calendar-goal-item::after { border: 0; }
+.goal-event-tag { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; white-space: nowrap; }
+.goal-event-tag.created { color: #214F43; background: #E9ECE2; }
+.goal-event-tag.deadline { color: #9A6A2F; background: #F6EBD9; }
+.goal-event-tag.ended.completed { color: #214F43; background: #E3ECE5; }
+.goal-event-tag.ended.abandoned { color: #9A4637; background: #FAEDE6; }
+.calendar-goal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.calendar-goal-title { font-size: 15px; font-weight: 600; color: #233E35; overflow-wrap: anywhere; }
+.calendar-goal-meta { font-size: 12px; color: #7D847B; }
+.calendar-goal-arrow { color: #7D847B; font-size: 16px; }
 @media (max-width: 340px) { .calendar-paper { padding-left: 5px; padding-right: 5px; } .calendar-day { height: 44px; } .calendar-heading .page-title { font-size: 22px; } }

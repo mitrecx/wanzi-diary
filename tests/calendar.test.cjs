@@ -61,6 +61,51 @@ test('日历页的此刻片段按时间逆序展示，与首页一致', () => {
   assert.deepEqual(page.data.moments.map(entry => entry.content), ['晚上第三条', '上午第二条', '早上第一条']);
 });
 
+test('日历页展示目标创建、截止与结束事件，支持未来截止月份并跳转目标', () => {
+  const { formatDate, shiftMonth, shiftDate } = require('../miniprogram/lib/calendar');
+  const { createGoalStore, remainingDays } = require('../miniprogram/lib/goal-store');
+  const now = new Date();
+  const today = formatDate(now);
+  const nextMonth = shiftMonth(today.slice(0, 7), 1);
+  const futureDeadline = `${nextMonth}-15`;
+  const diaryStore = createDiaryStore(createMemoryStorage());
+  let goalSeq = 0;
+  const goalStore = createGoalStore(createMemoryStorage(), { now: () => now, createId: () => `goal-calendar-${++goalSeq}` });
+  const active = goalStore.createGoal({ title: '进行中目标', deadline: futureDeadline });
+  const completed = goalStore.createGoal({ title: '已完成目标', deadline: shiftDate(today, 5) });
+  goalStore.setGoalStatus(completed.id, 'completed', 1);
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  let opened = '';
+  const page = loadPage('pages/calendar/calendar.js', { getStore: () => diaryStore, getGoalStore: () => goalStore, globalData: {} }, { navigateTo(options) { opened = options.url; } });
+  page.onLoad();
+  page.onShow();
+  assert.equal(page.data.grid.find(cell => cell.date === today).hasGoal, true);
+  assert.deepEqual(page.data.goals.map(item => item.tag), ['创建', '创建', '已完成']);
+  assert.equal(page.data.goals.find(item => item.tag === '已完成').meta, time);
+  assert.equal(page.data.canNext, true);
+  const plainFuture = shiftDate(today, 1) === futureDeadline ? shiftDate(today, 2) : shiftDate(today, 1);
+  page.onSelectDay({ currentTarget: { dataset: { date: plainFuture } } });
+  assert.equal(page.data.selectedDate, today);
+  page.onSelectDay({ currentTarget: { dataset: { date: futureDeadline } } });
+  assert.equal(page.data.selectedDate, futureDeadline);
+  assert.equal(page.data.month, nextMonth);
+  assert.deepEqual(page.data.goals.map(item => item.tag), ['截止']);
+  assert.equal(page.data.goals[0].meta, `剩余 ${remainingDays(futureDeadline, today)} 天`);
+  assert.equal(page.data.canNext, false);
+  page.onNextMonth();
+  assert.equal(page.data.month, nextMonth);
+  page.onOpenGoal({ currentTarget: { dataset: { id: active.id } } });
+  assert.equal(opened, `/pages/goal-detail/goal-detail?id=${encodeURIComponent(active.id)}`);
+  page.onPreviousMonth();
+  assert.equal(page.data.month, today.slice(0, 7));
+  assert.equal(page.data.selectedDate, today);
+  assert.equal(page.data.canNext, true);
+  page.onNextMonth();
+  assert.equal(page.data.month, nextMonth);
+  assert.equal(page.data.selectedDate, futureDeadline);
+  assert.equal(page.data.canNext, false);
+});
+
 test('首页和日历页只在今天和昨天显示新增入口', () => {
   const { formatDate: currentDate, shiftDate } = require('../miniprogram/lib/calendar');
   const today = currentDate(new Date());
