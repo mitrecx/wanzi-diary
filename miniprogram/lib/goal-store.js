@@ -119,6 +119,19 @@ function countdownLabel(goal, today = formatDate(new Date())) {
   return `已过期 ${Math.abs(days)} 天`;
 }
 
+function presentActiveGoals(goals, today = formatDate(new Date())) {
+  return (goals || [])
+    .filter(goal => goal && goal.status === 'active')
+    .sort((first, second) => first.deadline.localeCompare(second.deadline) || first.createdAt.localeCompare(second.createdAt) || first.id.localeCompare(second.id))
+    .map(goal => ({
+      id: goal.id,
+      title: goal.title,
+      deadline: goal.deadline,
+      countdown: countdownLabel(goal, today),
+      overdue: goal.deadline < today,
+    }));
+}
+
 function localDateOf(value) {
   if (typeof value !== 'string' || !value) return '';
   const date = new Date(value);
@@ -397,4 +410,4 @@ function createGoalStore(storage, options = {}) {
   return { getGoal, getReview, listGoals, listReviews, createGoal, updateGoal, setGoalStatus, deleteGoal, createReview, updateReview, deleteReview, discardReview, applyRemote, exportBackup, validateBackup, validateBackupObject, importData, removeRecords, subscribe };
 }
 
-module.exports = { createGoalStore, DiaryError, validateGoal, validateReview, remainingDays, countdownLabel, statusLabel, formatEndedTime, endedLabel, parseDayCount, deadlineFromDays, goalCalendarEvents, goalEventsOnDate, presentGoalEvent, GOAL_ID, REVIEW_ID, TITLE_LIMIT, REVIEW_LIMIT, DAY_COUNT_LIMIT };
+module.exports = { createGoalStore, DiaryError, validateGoal, validateReview, remainingDays, countdownLabel, presentActiveGoals, statusLabel, formatEndedTime, endedLabel, parseDayCount, deadlineFromDays, goalCalendarEvents, goalEventsOnDate, presentGoalEvent, GOAL_ID, REVIEW_ID, TITLE_LIMIT, REVIEW_LIMIT, DAY_COUNT_LIMIT };

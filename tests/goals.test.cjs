@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
-const { createGoalStore, countdownLabel, remainingDays, endedLabel, formatEndedTime, parseDayCount, deadlineFromDays, goalCalendarEvents, goalEventsOnDate, presentGoalEvent } = require('../miniprogram/lib/goal-store');
+const { createGoalStore, countdownLabel, remainingDays, endedLabel, formatEndedTime, parseDayCount, deadlineFromDays, goalCalendarEvents, goalEventsOnDate, presentGoalEvent, presentActiveGoals } = require('../miniprogram/lib/goal-store');
 const { createSyncService } = require('../miniprogram/lib/sync-service');
 const { exportArchive, importArchive } = require('../miniprogram/lib/backup');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
@@ -490,4 +490,22 @@ test('过期目标编辑保留原截止日期，只改标题可保存，改天�
   assert.equal(next.data.canSave, true);
   next.onSave();
   assert.equal(goalStore.getGoal(goal.id).deadline, shiftDate(realToday, 2));
+});
+
+test('今天页进行中目标筛选、排序与倒计时', () => {
+  const createdAt = '2026-12-20T08:00:00.000Z';
+  const goals = [
+    { id: 'goal-later', title: '后续截止', deadline: '2027-01-10', status: 'active', endedAt: null, revision: 1, createdAt, updatedAt: createdAt },
+    { id: 'goal-today', title: '今天截止', deadline: '2026-12-27', status: 'active', endedAt: null, revision: 1, createdAt: '2026-12-21T08:00:00.000Z', updatedAt: createdAt },
+    { id: 'goal-overdue', title: '已过期', deadline: '2026-12-25', status: 'active', endedAt: null, revision: 1, createdAt, updatedAt: createdAt },
+    { id: 'goal-done', title: '已完成', deadline: '2026-12-26', status: 'completed', endedAt: '2026-12-26T08:00:00.000Z', revision: 2, createdAt, updatedAt: createdAt },
+    { id: 'goal-abandoned', title: '已放弃', deadline: '2026-12-24', status: 'abandoned', endedAt: '2026-12-24T08:00:00.000Z', revision: 2, createdAt, updatedAt: createdAt },
+    { id: 'goal-today-b', title: '同截止后者', deadline: '2026-12-27', status: 'active', endedAt: null, revision: 1, createdAt: '2026-12-22T08:00:00.000Z', updatedAt: createdAt }
+  ];
+  const rows = presentActiveGoals(goals, '2026-12-27');
+  assert.deepEqual(rows.map(row => row.id), ['goal-overdue', 'goal-today', 'goal-today-b', 'goal-later']);
+  assert.deepEqual(rows.map(row => row.countdown), ['已过期 2 天', '今天截止', '今天截止', '剩余 14 天']);
+  assert.deepEqual(rows.map(row => row.overdue), [true, false, false, false]);
+  assert.deepEqual(presentActiveGoals([], '2026-12-27'), []);
+  assert.deepEqual(presentActiveGoals(undefined, '2026-12-27'), []);
 });
