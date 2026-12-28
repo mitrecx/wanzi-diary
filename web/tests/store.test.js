@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { canCreateDate, dateTitle, DiaryError, chars, monthGrid, normalize, relativeDayLabel, ringVariant, seasonOfMonth, words } from '../src/domain';
+import { canCreateDate, dateTitle, DiaryError, chars, monthGrid, normalize, relativeDayLabel, ringVariant, seasonOfMonth, weekLabel, words } from '../src/domain';
 import { IndexedRepository } from '../src/repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from '../src/store';
 
@@ -241,6 +241,12 @@ describe('跨端的纯文字与日期规则', () => {
     expect(relativeDayLabel('2027-02-13', '2026-12-28')).toBe('距离今天还有 47 天');
     expect(relativeDayLabel('2026-12-21', '2026-12-28')).toBe('距离今天已过去 7 天');
     expect(relativeDayLabel('2028-02-28', '2028-03-01')).toBe('距离今天已过去 2 天');
+    expect(weekLabel('2026-12-28')).toBe('2026年第53周');
+    expect(weekLabel('2026-12-29')).toBe('2026年第53周');
+    expect(weekLabel('2027-01-01')).toBe('2026年第53周');
+    expect(weekLabel('2027-01-04')).toBe('2027年第1周');
+    expect(weekLabel('2024-12-30')).toBe('2025年第1周');
+    expect(weekLabel('2026-01-01')).toBe('2026年第1周');
     expect(ringVariant('2026-12-28', 8)).toBe(ringVariant('2026-12-28', 8));
     expect(new Set(Array.from({ length: 31 }, (_, index) => ringVariant(`2026-12-${String(index + 1).padStart(2, '0')}`, 8))).size).toBe(8);
     expect([3, 4, 5].map(seasonOfMonth)).toEqual(['spring', 'spring', 'spring']);

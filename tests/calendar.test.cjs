@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel, canCreateDate, relativeDayLabel, ringVariant, seasonOfMonth } = require('../miniprogram/lib/calendar');
+const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel, canCreateDate, relativeDayLabel, weekLabel, ringVariant, seasonOfMonth } = require('../miniprogram/lib/calendar');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
@@ -38,6 +38,15 @@ test('选中日期显示距离今天的天数', () => {
   assert.equal(relativeDayLabel('2027-01-01', '2026-12-31'), '距离今天还有 1 天');
   assert.equal(relativeDayLabel('2026-12-31', '2027-01-01'), '距离今天已过去 1 天');
   assert.equal(relativeDayLabel('2028-02-28', '2028-03-01'), '距离今天已过去 2 天');
+});
+
+test('按 ISO 周计算日期所在年周数', () => {
+  assert.equal(weekLabel('2026-12-28'), '2026年第53周');
+  assert.equal(weekLabel('2026-12-29'), '2026年第53周');
+  assert.equal(weekLabel('2027-01-01'), '2026年第53周');
+  assert.equal(weekLabel('2027-01-04'), '2027年第1周');
+  assert.equal(weekLabel('2024-12-30'), '2025年第1周');
+  assert.equal(weekLabel('2026-01-01'), '2026年第1周');
 });
 
 test('手写圈按日期稳定选择不同样式', () => {
@@ -126,6 +135,7 @@ test('日历页展示目标截止与结束事件，支持未来日期与月份�
   assert.deepEqual(page.data.goals.map(item => item.tag), ['已完成']);
   assert.equal(page.data.goals.find(item => item.tag === '已完成').meta, time);
   assert.equal(page.data.relativeLabel, '今天');
+  assert.equal(page.data.weekLabel, weekLabel(today));
   const todayGridCell = page.data.grid.find(cell => cell.date === today);
   assert.equal(todayGridCell.goalDeadline, false);
   assert.equal(todayGridCell.goalEnded, true);
@@ -134,6 +144,7 @@ test('日历页展示目标截止与结束事件，支持未来日期与月份�
   assert.equal(page.data.selectedDate, plainFuture);
   assert.equal(page.data.canCreate, false);
   assert.equal(page.data.relativeLabel, relativeDayLabel(plainFuture, today));
+  assert.equal(page.data.weekLabel, weekLabel(plainFuture));
   assert.deepEqual(page.data.goals, []);
   const plainCell = page.data.grid.find(cell => cell.date === plainFuture);
   assert.equal(plainCell.hasGoal, false);

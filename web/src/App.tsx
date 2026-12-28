@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Api, apiBase } from './api';
 import { exportArchive, importArchive } from './backup';
-import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, relativeDayLabel, ringVariant, seasonOfMonth, shiftDate, shiftMonth, today, words } from './domain';
+import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, relativeDayLabel, ringVariant, seasonOfMonth, shiftDate, shiftMonth, today, weekLabel, words } from './domain';
 import type { Attachment, Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
 import { MediaStore } from './media';
 import { Assistant } from './Assistant';
@@ -845,7 +845,7 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
         return date ? <button key={date} className={`calendar-day ${weekend ? 'weekend' : ''} ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={ariaParts.join('，')} aria-pressed={date === selected} onClick={() => setSelected(date)}><span className={`calendar-day-number ${hasRecord ? 'has-record' : ''}`}>{Number(date.slice(8))}{hasRecord && <svg className="record-ring" viewBox="0 0 40 32" style={{ transform: `translate(-50%, -50%) rotate(${RING_TILTS[ring]}deg)` }} aria-hidden="true"><path d={RING_PATHS[ring]} /></svg>}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className={`calendar-blank ${weekend ? 'weekend' : ''}`} key={`blank-${index}`} />;
       })}</div>
       <p className="calendar-legend"><span><i className="legend-ring" /> 有记录</span><span><i className="goal-dot deadline" /> 截止</span><span><i className="goal-dot ended" /> 结束</span></p>
-      <p className="calendar-relative" aria-live="polite">{relativeDayLabel(selected, current)}</p>
+      <p className="calendar-relative" aria-live="polite">{relativeDayLabel(selected, current)} · {weekLabel(selected)}</p>
     </div>
     <section className="calendar-day-detail" aria-live="polite" aria-label={`${selected} 的记录`}>
       <div className="section-heading calendar-detail-heading"><h2 className="section-title">{dateTitle(selected)}</h2>{selectedFestivals.length > 0 && <span className="calendar-detail-festivals">{selectedFestivals.map(item => <span key={item.name} className={`festival-tag ${item.kind}`}>{item.name}</span>)}</span>}</div>
