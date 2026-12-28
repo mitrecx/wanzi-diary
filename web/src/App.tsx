@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Api, apiBase } from './api';
 import { exportArchive, importArchive } from './backup';
-import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, relativeDayLabel, shiftDate, shiftMonth, today, words } from './domain';
+import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, relativeDayLabel, ringVariant, shiftDate, shiftMonth, today, words } from './domain';
 import type { Attachment, Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
 import { MediaStore } from './media';
 import { Assistant } from './Assistant';
@@ -24,6 +24,17 @@ type WorkspaceContext = { userId: string; store: DiaryStore; media: MediaStore; 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请重试。';
 const newMomentId = () => `moment-${crypto.randomUUID()}`;
 const scopeFor = (userId: string) => `${location.origin}${apiBase}|${userId}`;
+const RING_PATHS = [
+  'M15.6 5.8C18.9 6 32 4.9 35 7.2C38.1 9.6 36.7 16.6 34.1 19.8C31.5 23 24.4 26.5 19.3 26.6C14.1 26.6 5.4 23.1 3.2 20.1C0.9 17.1 2.6 10.9 6 8.3C9.4 5.8 20.5 5.4 23.4 4.9',
+  'M7 6.8C9.3 6.4 16.8 4.1 21 4.6C25.2 5.2 29.5 7.3 32.1 9.9C34.7 12.6 37.7 17.4 36.6 20.3C35.6 23.2 29.9 26.1 26 27.5C22.1 28.9 16.4 29.7 13 28.5C9.6 27.3 6.8 23.6 5.6 20.3C4.3 17 3.5 11.4 5.5 8.6C7.4 5.8 15.5 4.4 17.5 3.6',
+  'M23.9 4.8C25.7 5.8 33.1 8.5 35 11.2C36.8 13.9 36.2 18 34.8 20.7C33.4 23.3 30.3 26.2 26.4 27.1C22.5 28.1 15.2 27.9 11.3 26.6C7.4 25.3 4 21.8 3.2 19.1C2.4 16.4 4 12.8 6.5 10.5C8.9 8.2 13.6 6 17.7 5.4C21.8 4.8 28.9 6.6 31.1 6.8',
+  'M14.8 3.5C17.1 3.9 25.1 3.5 28.7 5.7C32.4 8 36.8 13.5 36.5 17.1C36.1 20.8 30.8 25.9 26.6 27.5C22.4 29.1 15.1 28.6 11.4 26.8C7.7 25 4.3 20.5 4.3 16.9C4.2 13.3 7.7 7.1 11.2 5.2C14.7 3.3 22.7 5.3 25 5.3',
+  'M31 6.4C31.7 8.5 36.7 15.2 35.4 18.8C34.1 22.4 28.2 27.5 23.4 28.1C18.6 28.6 9.5 25.2 6.5 22.1C3.5 19 2.8 12.7 5.3 9.5C7.7 6.3 16.3 2.5 21.2 2.9C26.2 3.3 32.6 10.3 34.8 11.8',
+  'M21.8 4.7C24.2 6.1 35 9.6 36 12.7C37.1 15.9 31.9 21.7 27.9 23.7C23.9 25.8 16.3 26.8 12.2 25.1C8.2 23.4 2.9 16.9 3.6 13.5C4.3 10.2 11.5 6.1 16.4 5.2C21.3 4.3 30.3 7.6 33.1 8.1',
+  'M13 4.6C15.3 4.6 23.4 3.1 26.8 4.7C30.2 6.2 32.4 10.5 33.6 13.8C34.9 17.1 36.1 22 34.3 24.5C32.6 27.1 27.2 29 23.2 29.2C19.3 29.5 13.6 28 10.5 26C7.4 24 4.8 20.3 4.5 17.2C4.2 14.1 5.8 9.6 8.7 7.3C11.6 4.9 19.7 3.7 21.9 2.9',
+  'M31 6.6C32 7.9 36.9 11.9 37.1 14.8C37.2 17.6 34.9 21.4 32.2 23.7C29.4 25.9 24.6 28.2 20.6 28.3C16.7 28.5 11.6 26.6 8.6 24.5C5.5 22.5 2.2 18.7 2.4 16C2.6 13.3 6.3 10.2 9.6 8.4C12.8 6.6 17.4 5 21.8 5C26.1 5 33.3 7.8 35.6 8.3'
+];
+const RING_TILTS = [-4, 3, -6, 5, -2, 7, -5, 2];
 
 function Icon({ name }: { name: string }) {
   const paths: Record<string, ReactNode> = {
@@ -813,6 +824,7 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
         const hasDiary = entries.some(entry => entry.date === date && entry.type === 'diary');
         const count = entries.filter(entry => entry.date === date && entry.type === 'moment').length;
         const hasRecord = hasDiary || count > 0;
+        const ring = date && hasRecord ? ringVariant(date, RING_PATHS.length) : 0;
         const goalEvents = date ? eventsByDate.get(date) || [] : [];
         const goalKinds = new Set(goalEvents.map(event => event.kind));
         const festivals = date ? festivalsOnDate(date) : [];
@@ -823,7 +835,7 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
         if (hasRecord) ariaParts.push('有记录');
         if (goalEvents.length) ariaParts.push(`目标${goalEvents.map(event => presentGoalEvent(event, current).tag).join('、')}`);
         if (festivalNames) ariaParts.push(festivalNames);
-        return date ? <button key={date} className={`calendar-day ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={ariaParts.join('，')} aria-pressed={date === selected} onClick={() => setSelected(date)}><span className={`calendar-day-number ${hasRecord ? 'has-record' : ''}`}>{Number(date.slice(8))}{hasRecord && <svg className="record-ring" viewBox="0 0 40 32" aria-hidden="true"><path d="M25.4 3.6C33.6 3.2 37.8 8.4 37.4 15.6c-.5 7.7-8.2 13.4-17.7 13.2C10 28.6 2.9 23.8 3.1 16.5 3.4 8.8 10.4 3.5 20.1 3.2c2.4-.1 4.9.4 6.8 1.4" /></svg>}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{goalKinds.has('created') && <i className="goal-dot created" />}{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
+        return date ? <button key={date} className={`calendar-day ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={ariaParts.join('，')} aria-pressed={date === selected} onClick={() => setSelected(date)}><span className={`calendar-day-number ${hasRecord ? 'has-record' : ''}`}>{Number(date.slice(8))}{hasRecord && <svg className="record-ring" viewBox="0 0 40 32" style={{ transform: `translate(-50%, -50%) rotate(${RING_TILTS[ring]}deg)` }} aria-hidden="true"><path d={RING_PATHS[ring]} /></svg>}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{goalKinds.has('created') && <i className="goal-dot created" />}{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
       })}</div>
       <p className="calendar-legend"><span><i className="legend-ring" /> 有记录</span><span><i className="goal-dot created" /> 开始</span><span><i className="goal-dot deadline" /> 截止</span><span><i className="goal-dot ended" /> 结束</span><span>点选日期，查看当天记录</span></p>
       <p className="calendar-relative" aria-live="polite">{relativeDayLabel(selected, current)}</p>

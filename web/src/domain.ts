@@ -53,6 +53,14 @@ export function relativeDayLabel(value: string, current = today()): string {
   if (days > 0) return `距离今天还有 ${days} 天`;
   return `距离今天已过去 ${Math.abs(days)} 天`;
 }
+export function ringVariant(date: string, count = 8): number {
+  let hash = 2166136261;
+  for (let index = 0; index < date.length; index += 1) {
+    hash ^= date.charCodeAt(index);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash % count;
+}
 export function dateParts(value: string): { year: number; month: number; day: number; dayText: string; weekday: string } {
   const [year, month, day] = value.split('-').map(Number);
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];

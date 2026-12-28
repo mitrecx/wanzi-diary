@@ -66,6 +66,15 @@ function relativeDayLabel(value, today = formatDate(new Date())) {
   return `距离今天已过去 ${Math.abs(days)} 天`;
 }
 
+function ringVariant(date, count = 6) {
+  let hash = 2166136261;
+  for (let index = 0; index < date.length; index += 1) {
+    hash ^= date.charCodeAt(index);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash % count;
+}
+
 function createMonthGrid(month, today = formatDate(new Date()), summaries = [], goalDates = []) {
   const first = utcDate(`${month}-01`);
   const offset = (first.getUTCDay() + 6) % 7;
@@ -91,4 +100,4 @@ function createMonthGrid(month, today = formatDate(new Date()), summaries = [], 
   });
 }
 
-module.exports = { formatDate, isValidDate, shiftDate, shiftMonth, countWords, dateLabel, dateParts, canCreateDate, relativeDayLabel, createMonthGrid };
+module.exports = { formatDate, isValidDate, shiftDate, shiftMonth, countWords, dateLabel, dateParts, canCreateDate, relativeDayLabel, ringVariant, createMonthGrid };

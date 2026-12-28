@@ -89,7 +89,7 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .date-preview { display: block; color: var(--muted); font-size: 12px; margin-top: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .date-meta { min-height: 12px; display: flex; gap: 5px; align-items: center; color: var(--muted); font-size: 10px; margin-top: 13px; }
 .legend-ring { display: inline-block; width: 17px; height: 13px; border: 1.6px solid var(--gold); border-width: 1.8px 1.3px 2px 1.5px; border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transform: rotate(-5deg); flex-shrink: 0; }
-.record-ring { position: absolute; left: 50%; top: 50%; width: 36px; height: 28px; transform: translate(-50%, -50%) rotate(-4deg); fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; overflow: visible; }
+.record-ring { position: absolute; left: 50%; top: 50%; width: 36px; height: 28px; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; overflow: visible; }
 .calendar-day-number { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 22px; font-family: inherit; font-size: 15px; }
 .goal-dot { display: inline-block; width: 6px; height: 6px; background: var(--goal-end); transform: rotate(45deg); border-radius: 1px; flex-shrink: 0; }
 .goal-dot.created { background: var(--goal-start); }

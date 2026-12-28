@@ -16,7 +16,13 @@
 .calendar-day.today { font-weight: 700; }
 .calendar-day.selected { background: #214F43; color: #FFFDF7; }
 .day-number { position: relative; height: 22px; display: flex; align-items: center; justify-content: center; }
-.record-ring { position: absolute; left: 50%; top: 50%; width: 32px; height: 25px; margin-left: -16px; margin-top: -12.5px; border: 2px solid #C79A4D; border-width: 2px 1.6px 2.2px 1.8px; border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transform: rotate(-5deg); pointer-events: none; box-sizing: border-box; }
+.record-ring { position: absolute; left: 50%; top: 50%; border: 2px solid #C79A4D; pointer-events: none; box-sizing: border-box; }
+.record-ring.v0 { width: 32px; height: 25px; margin-left: -16px; margin-top: -12.5px; border-width: 2px 1.6px 2.2px 1.8px; border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transform: rotate(-5deg); }
+.record-ring.v1 { width: 30px; height: 26px; margin-left: -15px; margin-top: -13px; border-width: 1.7px 2.1px 1.8px 2px; border-radius: 48% 52% 47% 53% / 52% 46% 54% 48%; transform: rotate(4deg); }
+.record-ring.v2 { width: 33px; height: 24px; margin-left: -16.5px; margin-top: -12px; border-width: 2.1px 1.7px 1.9px 1.5px; border-radius: 50% 50% 54% 46% / 46% 54% 48% 52%; transform: rotate(-2deg); }
+.record-ring.v3 { width: 31px; height: 27px; margin-left: -15.5px; margin-top: -13.5px; border-width: 1.8px 2px 1.6px 2.2px; border-radius: 54% 46% 49% 51% / 47% 53% 46% 54%; transform: rotate(6deg); }
+.record-ring.v4 { width: 32px; height: 24px; margin-left: -16px; margin-top: -12px; border-width: 2.2px 1.5px 1.9px 2px; border-radius: 47% 53% 52% 48% / 53% 45% 55% 47%; transform: rotate(-7deg); }
+.record-ring.v5 { width: 30px; height: 25px; margin-left: -15px; margin-top: -12.5px; border-width: 1.6px 2.2px 2px 1.7px; border-radius: 53% 47% 46% 54% / 50% 52% 46% 54%; transform: rotate(2deg); }
 .selected .record-ring { border-color: #F3E7D0; }
 .day-marks { height: 9px; display: flex; justify-content: center; align-items: center; gap: 3px; }
 .goal-mark { display: inline-block; width: 5px; height: 5px; background: #7C6B9B; transform: rotate(45deg); border-radius: 1px; }

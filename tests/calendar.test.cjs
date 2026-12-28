@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel, canCreateDate, relativeDayLabel } = require('../miniprogram/lib/calendar');
+const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel, canCreateDate, relativeDayLabel, ringVariant } = require('../miniprogram/lib/calendar');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
@@ -38,6 +38,13 @@ test('选中日期显示距离今天的天数', () => {
   assert.equal(relativeDayLabel('2027-01-01', '2026-12-31'), '距离今天还有 1 天');
   assert.equal(relativeDayLabel('2026-12-31', '2027-01-01'), '距离今天已过去 1 天');
   assert.equal(relativeDayLabel('2028-02-28', '2028-03-01'), '距离今天已过去 2 天');
+});
+
+test('手写圈按日期稳定选择不同样式', () => {
+  assert.equal(ringVariant('2026-12-28', 6), ringVariant('2026-12-28', 6));
+  const variants = new Set(Array.from({ length: 31 }, (_, index) => ringVariant(`2026-12-${String(index + 1).padStart(2, '0')}`, 6)));
+  assert.equal(variants.size, 6);
+  assert.equal(ringVariant('2026-12-28', 8) >= 0 && ringVariant('2026-12-28', 8) < 8, true);
 });
 
 test('按用户本地日期格式化，字数不计空白且不会把 emoji 拆成两个字', () => {

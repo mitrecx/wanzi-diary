@@ -1,4 +1,4 @@
-const { formatDate, dateParts, dateLabel, createMonthGrid, shiftMonth, canCreateDate, relativeDayLabel } = require('../../lib/calendar');
+const { formatDate, dateParts, dateLabel, createMonthGrid, shiftMonth, canCreateDate, relativeDayLabel, ringVariant } = require('../../lib/calendar');
 const { goalCalendarEvents, presentGoalEvent } = require('../../lib/goal-store');
 const { festivalsOnDate } = require('../../lib/festivals');
 const { presentEntry, openEditor, protectPage } = require('../../lib/presentation');
@@ -49,6 +49,7 @@ Page({
           goalDeadline,
           goalEnded,
           hasRecord,
+          ringVariant: ringVariant(cell.date, 6),
           festivalLabel: festivals.length ? festivals[0].name : '',
           festivalKind: festivals.length ? festivals[0].kind : '',
           ariaLabel: `${cell.date}${hasRecord ? '，有记录' : ''}${festivalNames ? `，${festivalNames}` : ''}${dayEvents.length ? `，目标${dayEvents.map(event => event.tag).join('、')}` : ''}`
