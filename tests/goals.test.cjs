@@ -509,3 +509,55 @@ test('今天页进行中目标筛选、排序与倒计时', () => {
   assert.deepEqual(presentActiveGoals([], '2026-12-27'), []);
   assert.deepEqual(presentActiveGoals(undefined, '2026-12-27'), []);
 });
+
+test('今天页显示进行中的目标，切到昨天隐藏，点击进入目标详情', () => {
+  const { formatDate, shiftDate } = require('../miniprogram/lib/calendar');
+  const realToday = formatDate(new Date());
+  const base = new Date();
+  base.setHours(12, 0, 0, 0);
+  let sequence = 0;
+  const goalStore = createGoalStore(createMemoryStorage(), { now: () => base, createId: () => `goal-home-${++sequence}` });
+  const active = goalStore.createGoal({ title: '正在读的书', deadline: shiftDate(realToday, 2) });
+  const finished = goalStore.createGoal({ title: '已结束的目标', deadline: realToday });
+  goalStore.setGoalStatus(finished.id, 'completed', finished.revision);
+  const store = createDiaryStore(createMemoryStorage());
+  const navigations = [];
+  const home = loadPage('pages/home/home.js', {
+    getStore: () => store,
+    getGoalStore: () => goalStore,
+    globalData: {},
+    requestSync() {}
+  }, { navigateTo(options) { navigations.push(options.url); } });
+  home.onLoad();
+  home.onShow();
+  assert.equal(home.data.isToday, true);
+  assert.deepEqual(home.data.activeGoals.map(goal => goal.id), [active.id]);
+  assert.equal(home.data.activeGoals[0].title, '正在读的书');
+  assert.equal(home.data.activeGoals[0].countdown, '剩余 2 天');
+  assert.equal(home.data.activeGoals[0].overdue, false);
+  home.onPreviousDay();
+  assert.equal(home.data.isToday, false);
+  assert.deepEqual(home.data.activeGoals, []);
+  home.onNextDay();
+  assert.equal(home.data.isToday, true);
+  assert.deepEqual(home.data.activeGoals.map(goal => goal.id), [active.id]);
+  home.onOpenGoal({ currentTarget: { dataset: { id: active.id } } });
+  assert.deepEqual(navigations, [`/pages/goal-detail/goal-detail?id=${encodeURIComponent(active.id)}`]);
+});
+
+test('没有进行中目标或缺少目标存储时不显示今天页目标', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  const emptyGoals = createGoalStore(createMemoryStorage(), { now: () => new Date(2026, 11, 27, 12, 0, 0), createId: () => 'goal-empty' });
+  const ended = emptyGoals.createGoal({ title: '已放弃', deadline: '2026-12-27' });
+  emptyGoals.setGoalStatus(ended.id, 'abandoned', ended.revision);
+  for (const app of [
+    { getStore: () => store, getGoalStore: () => emptyGoals, globalData: {}, requestSync() {} },
+    { getStore: () => store, globalData: {}, requestSync() {} }
+  ]) {
+    const home = loadPage('pages/home/home.js', app);
+    home.onLoad();
+    home.onShow();
+    assert.deepEqual(home.data.activeGoals, []);
+    assert.equal(home.data.error, '');
+  }
+});

@@ -6,4 +6,12 @@
 .weekday { color: #233E35; font-size: 15px; }
 .date-chevron { color: #7D847B; align-self: center; font-size: 17px; }
 .day-switch { display: flex; gap: 0; }
+.today-goals { margin-top: 20px; }
+.today-goals .section-heading { margin-top: 0; margin-bottom: 10px; }
+.today-goal-list { display: flex; flex-direction: column; gap: 8px; }
+.today-goal-row { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 11px 14px; border-radius: 12px; text-align: left; font-weight: 400; line-height: 1.5; }
+.today-goal-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: #233E35; }
+.today-goal-countdown { flex-shrink: 0; white-space: nowrap; color: #214F43; font-size: 13px; font-weight: 600; }
+.today-goal-countdown.overdue { color: #9A6A2F; }
+.today-goal-arrow { flex-shrink: 0; color: #7D847B; font-size: 16px; }
 @media (max-width: 340px) { .day-number { font-size: 56px; } .date-caption { font-size: 11px; } .date-lockup { gap: 8px; } .day-switch .round-button { width: 36px; flex-basis: 36px; } }

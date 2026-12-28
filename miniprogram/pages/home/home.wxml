@@ -7,5 +7,17 @@
     <view class="day-switch"><button class="round-button previous-day" bindtap="onPreviousDay" aria-label="前一天">‹</button><button class="round-button next-day" bindtap="onNextDay" disabled="{{isToday}}" aria-label="后一天">›</button></view>
   </view>
   <view wx:if="{{error}}" class="error-box" bindtap="refresh">{{error}} 点击重试</view>
-  <template wx:else is="dayEntries" data="{{diary, moments, isToday, canCreate}}" />
+  <block wx:else>
+    <view wx:if="{{activeGoals.length}}" class="today-goals">
+      <view class="section-heading"><view class="section-title">进行中的目标<text class="section-meta">{{activeGoals.length}}</text></view></view>
+      <view class="today-goal-list">
+        <button wx:for="{{activeGoals}}" wx:key="id" class="today-goal-row paper" data-id="{{item.id}}" bindtap="onOpenGoal" aria-label="{{item.title}}，{{item.countdown}}">
+          <text class="today-goal-title">{{item.title}}</text>
+          <text class="today-goal-countdown {{item.overdue ? 'overdue' : ''}}">{{item.countdown}}</text>
+          <text class="today-goal-arrow">›</text>
+        </button>
+      </view>
+    </view>
+    <template is="dayEntries" data="{{diary, moments, isToday, canCreate}}" />
+  </block>
 </view>
