@@ -199,7 +199,7 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .empty-state p { font-size: 13px; line-height: 2; }
 .empty-symbol { color: var(--gold); font-size: 60px; line-height: 1; }
 .search-content, .settings-content { width: min(100%, 960px); margin: 0 auto; padding: 32px 42px 60px; }
-.calendar-content { width: min(100%, 1120px); margin: 0 auto; padding: 28px 32px 48px; display: grid; grid-template-columns: minmax(0, 500px) minmax(280px, 380px); justify-content: center; gap: 28px; align-items: start; }
+.calendar-content { width: min(100%, 1600px); margin: 0 auto; padding: 28px 32px 48px; display: grid; grid-template-columns: minmax(0, 500px) minmax(320px, 1fr); gap: 28px; align-items: start; }
 .calendar-panel { min-width: 0; }
 .calendar-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .calendar-heading h2 { margin: 0; font-size: 20px; }
@@ -210,7 +210,7 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .calendar-grid { border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .calendar-day, .calendar-blank { height: 56px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .calendar-day { display: flex; align-items: center; justify-content: center; gap: 3px; flex-direction: column; }
-.calendar-day > span { font-family: Georgia, serif; font-size: 15px; }
+.calendar-day > span { font-family: inherit; font-size: 15px; }
 .calendar-day.today { background: var(--soft); }
 .calendar-day.selected { background: var(--paper); box-shadow: inset 0 0 0 2px var(--gold); }
 .calendar-day.today > span { font-weight: 700; }
