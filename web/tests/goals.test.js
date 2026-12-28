@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Api } from '../src/api';
 import { exportArchive, importArchive } from '../src/backup';
 import { DiaryError, normalize } from '../src/domain';
-import { countdownLabel, deadlineFromDays, endedLabel, formatEndedTime, goalCalendarEvents, goalDayCountLimit, goalEventsOnDate, parseDayCount, presentGoalEvent, remainingDays, validGoalRemote } from '../src/goal-domain';
+import { countdownLabel, deadlineFromDays, endedLabel, formatEndedTime, goalCalendarEvents, goalDayCountLimit, goalEventsOnDate, parseDayCount, presentActiveGoals, presentGoalEvent, remainingDays, validGoalRemote } from '../src/goal-domain';
 import { GoalStore, activeGoalsOf, allReviewsOf, endedGoalsOf, goalPendingOf, reviewsOf } from '../src/goal-store';
 import { MediaStore } from '../src/media';
 import { IndexedRepository } from '../src/repository';
@@ -116,6 +116,21 @@ describe('目标路由与领域规则', () => {
     expect(canonicalPath(parseRoute('/goals/goal-reading'))).toBe('/goals/goal-reading');
     expect(routePath('goals')).toBe('/goals');
     expect(parseRoute('/goals/not-a-goal').view).toBe('journal');
+  });
+  it('今天页进行中目标只保留进行中并按截止日期、创建时间排序', () => {
+    const make = (id, deadline, status = 'active', createdAt = '2026-12-20T08:00:00.000Z') => ({ id, title: id, deadline, status, endedAt: status === 'active' ? null : '2026-12-26T08:00:00.000Z', revision: 1, createdAt, updatedAt: createdAt });
+    const goals = [
+      make('goal-later', '2027-01-10'),
+      make('goal-today', '2026-12-27', 'active', '2026-12-21T08:00:00.000Z'),
+      make('goal-overdue', '2026-12-25'),
+      make('goal-done', '2026-12-26', 'completed'),
+      make('goal-today-b', '2026-12-27', 'active', '2026-12-22T08:00:00.000Z')
+    ];
+    const rows = presentActiveGoals(goals, '2026-12-27');
+    expect(rows.map(row => row.id)).toEqual(['goal-overdue', 'goal-today', 'goal-today-b', 'goal-later']);
+    expect(rows.map(row => row.countdown)).toEqual(['已过期 2 天', '今天截止', '今天截止', '剩余 14 天']);
+    expect(rows.map(row => row.overdue)).toEqual([true, false, false, false]);
+    expect(presentActiveGoals([], '2026-12-27')).toEqual([]);
   });
   it('剩余天数与状态标签覆盖今天、跨年和已结束', () => {
     const active = (deadline) => ({ id: 'goal-x', title: '目标', deadline, status: 'active', endedAt: null, revision: 1, createdAt: '2026-12-27T00:00:00.000Z', updatedAt: '2026-12-27T00:00:00.000Z' });

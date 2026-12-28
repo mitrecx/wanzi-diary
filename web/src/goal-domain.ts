@@ -177,6 +177,12 @@ export function countdownLabel(goal: Pick<Goal, 'status' | 'deadline'>, current:
   if (days === 0) return '今天截止';
   return `已过期 ${Math.abs(days)} 天`;
 }
+export function presentActiveGoals(goals: Goal[], current: string): { id: string; title: string; deadline: string; countdown: string; overdue: boolean }[] {
+  return goals
+    .filter(goal => goal.status === 'active')
+    .sort((first, second) => first.deadline.localeCompare(second.deadline) || first.createdAt.localeCompare(second.createdAt) || first.id.localeCompare(second.id))
+    .map(goal => ({ id: goal.id, title: goal.title, deadline: goal.deadline, countdown: countdownLabel(goal, current), overdue: goal.deadline < current }));
+}
 
 export type GoalCalendarKind = 'created' | 'deadline' | 'ended';
 export interface GoalCalendarEvent {
