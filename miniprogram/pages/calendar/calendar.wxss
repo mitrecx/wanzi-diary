@@ -15,21 +15,20 @@
 .outside-month { color: #C1C4B9; }
 .calendar-day.today { font-weight: 700; }
 .calendar-day.selected { background: #214F43; color: #FFFDF7; }
+.day-number { position: relative; height: 22px; display: flex; align-items: center; justify-content: center; }
+.record-ring { position: absolute; left: 50%; top: 50%; width: 32px; height: 25px; margin-left: -16px; margin-top: -12.5px; border: 2px solid #C79A4D; border-width: 2px 1.6px 2.2px 1.8px; border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transform: rotate(-5deg); pointer-events: none; box-sizing: border-box; }
+.selected .record-ring { border-color: #F3E7D0; }
 .day-marks { height: 9px; display: flex; justify-content: center; align-items: center; gap: 3px; }
-.diary-mark, .moment-mark { display: inline-block; width: 5px; height: 5px; border-radius: 50%; }
-.diary-mark { background: #C79A4D; }
-.moment-mark { background: #89A385; }
 .goal-mark { display: inline-block; width: 5px; height: 5px; background: #7C6B9B; transform: rotate(45deg); border-radius: 1px; }
 .goal-mark.created { background: #3F7F5F; }
 .goal-mark.deadline { background: #B5533C; }
 .goal-mark.ended { background: #7C6B9B; }
-.selected .moment-mark { background: #E2E7D9; }
 .selected .goal-mark.created { background: #A8D5BA; }
 .selected .goal-mark.deadline { background: #F5B7A8; }
 .selected .goal-mark.ended { background: #D8CBF0; }
 .calendar-legend { display: flex; justify-content: space-between; align-items: center; color: #7D847B; font-size: 10px; margin-top: 14px; padding: 11px 7px 0; border-top: 1px solid #E5E4DA; }
 .calendar-legend view { display: flex; align-items: center; gap: 5px; }
-.calendar-legend .moment-mark { margin-left: 8px; }
+.legend-ring { display: inline-block; width: 16px; height: 12px; border: 1.5px solid #C79A4D; border-width: 1.6px 1.2px 1.8px 1.4px; border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transform: rotate(-5deg); flex-shrink: 0; }
 .calendar-legend .goal-mark { margin-left: 8px; }
 .calendar-relative { padding: 8px 7px 0; color: #7D847B; font-size: 12px; text-align: center; }
 .selected-date-caption { display: flex; justify-content: space-between; color: #7D847B; font-size: 12px; margin: 26px 1px 13px; }

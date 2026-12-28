@@ -41,15 +41,17 @@ Page({
         const goalCreated = goalKinds.includes('created');
         const goalDeadline = goalKinds.includes('deadline');
         const goalEnded = goalKinds.includes('ended');
+        const hasRecord = Boolean(cell.hasDiary || cell.momentCount);
         return {
           ...cell,
           hasGoal: goalCreated || goalDeadline || goalEnded,
           goalCreated,
           goalDeadline,
           goalEnded,
+          hasRecord,
           festivalLabel: festivals.length ? festivals[0].name : '',
           festivalKind: festivals.length ? festivals[0].kind : '',
-          ariaLabel: `${cell.date}${festivalNames ? `，${festivalNames}` : ''}${dayEvents.length ? `，目标${dayEvents.map(event => event.tag).join('、')}` : ''}`
+          ariaLabel: `${cell.date}${hasRecord ? '，有记录' : ''}${festivalNames ? `，${festivalNames}` : ''}${dayEvents.length ? `，目标${dayEvents.map(event => event.tag).join('、')}` : ''}`
         };
       });
       this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid, recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), relativeLabel: relativeDayLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments: presented, goals: selectedGoals, festivals: festivalsOnDate(selectedDate), goalDates, error: '' }, () => this.measureOverflow());

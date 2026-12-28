@@ -68,6 +68,8 @@ test('日历页的此刻片段按时间逆序展示，与首页一致', () => {
   page.onShow();
   assert.equal(page.data.selectedDate, date);
   assert.deepEqual(page.data.moments.map(entry => entry.content), ['晚上第三条', '上午第二条', '早上第一条']);
+  assert.equal(page.data.grid.find(cell => cell.date === date).hasRecord, true);
+  assert.equal(page.data.grid.some(cell => cell.hasRecord && cell.date !== date), false);
 });
 
 test('日历页展示目标创建、截止与结束事件，支持未来日期与月份并跳转目标', () => {

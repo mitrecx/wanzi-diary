@@ -147,12 +147,11 @@ describe('目标路由与领域规则', () => {
     const active = { id: 'goal-active', title: '进行中', deadline: '2026-12-28', status: 'active', endedAt: null, revision: 1, createdAt: created, updatedAt: created };
     const completed = { id: 'goal-done', title: '已完成', deadline: '2027-01-01', status: 'completed', endedAt: ended, revision: 2, createdAt: created, updatedAt: ended };
     const events = goalCalendarEvents([active, completed]);
-    expect(events.map(event => `${event.date}:${event.kind}:${event.goalId}`)).toEqual(['2026-12-20:created:goal-active', '2026-12-20:created:goal-done', '2026-12-25:ended:goal-done', '2026-12-28:deadline:goal-active', '2027-01-01:deadline:goal-done']);
+    expect(events.map(event => `${event.date}:${event.kind}:${event.goalId}`)).toEqual(['2026-12-20:created:goal-active', '2026-12-20:created:goal-done', '2026-12-25:ended:goal-done', '2026-12-28:deadline:goal-active']);
+    expect(events.some(event => event.kind === 'deadline' && event.goalId === 'goal-done')).toBe(false);
     expect(goalEventsOnDate([active, completed], '2026-12-20', '2026-12-28').map(event => event.tag)).toEqual(['开始', '开始']);
     const deadlineView = presentGoalEvent(events.find(event => event.kind === 'deadline' && event.goalId === 'goal-active'), '2026-12-28');
     expect(deadlineView).toMatchObject({ tag: '截止', meta: '今天截止' });
-    const endedDeadlineView = presentGoalEvent(events.find(event => event.kind === 'deadline' && event.goalId === 'goal-done'), '2026-12-28');
-    expect(endedDeadlineView).toMatchObject({ tag: '截止', meta: '已完成' });
     const endedView = presentGoalEvent(events.find(event => event.kind === 'ended'), '2026-12-28');
     expect(endedView).toMatchObject({ tag: '已完成', meta: '18:05' });
   });

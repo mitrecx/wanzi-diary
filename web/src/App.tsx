@@ -812,17 +812,20 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
       <div className="calendar-grid">{monthGrid(month).map((date, index) => {
         const hasDiary = entries.some(entry => entry.date === date && entry.type === 'diary');
         const count = entries.filter(entry => entry.date === date && entry.type === 'moment').length;
+        const hasRecord = hasDiary || count > 0;
         const goalEvents = date ? eventsByDate.get(date) || [] : [];
-        const hasGoal = goalEvents.length > 0;
         const goalKinds = new Set(goalEvents.map(event => event.kind));
-        const goalText = hasGoal ? `，目标${goalEvents.map(event => presentGoalEvent(event, current).tag).join('、')}` : '';
         const festivals = date ? festivalsOnDate(date) : [];
         const festivalNames = festivals.map(item => item.name).join('·');
         const festivalText = festivals.length ? festivals[0].name : '';
         const festivalKind = festivals.length ? festivals[0].kind : '';
-        return date ? <button key={date} className={`calendar-day ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={`${date}，${hasDiary ? '有日记，' : ''}${count} 个 Moments${goalText}${festivalNames ? `，${festivalNames}` : ''}`} aria-pressed={date === selected} onClick={() => setSelected(date)}><span>{Number(date.slice(8))}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{hasDiary && <i className="diary-dot" />}{count > 0 && <i className="moment-dot" />}{goalKinds.has('created') && <i className="goal-dot created" />}{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
+        const ariaParts = [date];
+        if (hasRecord) ariaParts.push('有记录');
+        if (goalEvents.length) ariaParts.push(`目标${goalEvents.map(event => presentGoalEvent(event, current).tag).join('、')}`);
+        if (festivalNames) ariaParts.push(festivalNames);
+        return date ? <button key={date} className={`calendar-day ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={ariaParts.join('，')} aria-pressed={date === selected} onClick={() => setSelected(date)}><span className={`calendar-day-number ${hasRecord ? 'has-record' : ''}`}>{Number(date.slice(8))}{hasRecord && <svg className="record-ring" viewBox="0 0 40 32" aria-hidden="true"><path d="M25.4 3.6C33.6 3.2 37.8 8.4 37.4 15.6c-.5 7.7-8.2 13.4-17.7 13.2C10 28.6 2.9 23.8 3.1 16.5 3.4 8.8 10.4 3.5 20.1 3.2c2.4-.1 4.9.4 6.8 1.4" /></svg>}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{goalKinds.has('created') && <i className="goal-dot created" />}{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
       })}</div>
-      <p className="calendar-legend"><span><i className="diary-dot" /> 日记</span><span><i className="moment-dot" /> Moments</span><span><i className="goal-dot created" /> 开始</span><span><i className="goal-dot deadline" /> 截止</span><span><i className="goal-dot ended" /> 结束</span><span>点选日期，查看当天记录</span></p>
+      <p className="calendar-legend"><span><i className="legend-ring" /> 有记录</span><span><i className="goal-dot created" /> 开始</span><span><i className="goal-dot deadline" /> 截止</span><span><i className="goal-dot ended" /> 结束</span><span>点选日期，查看当天记录</span></p>
       <p className="calendar-relative" aria-live="polite">{relativeDayLabel(selected, current)}</p>
     </div>
     <section className="calendar-day-detail" aria-live="polite" aria-label={`${selected} 的记录`}>
