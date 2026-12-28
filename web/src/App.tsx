@@ -808,7 +808,7 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
   const moments = dayEntries.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
   return <section className="calendar-content">
     <div className="calendar-panel">
-      <div className="calendar-heading"><button className="icon-button" aria-label="上个月" disabled={month <= '1000-01'} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button><h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2><button className="icon-button" aria-label="下个月" disabled={month >= maxMonth} onClick={() => setMonth(shiftMonth(month, 1))}>›</button><button className="text-button" onClick={() => setMonth(current.slice(0, 7))}>本月</button></div>
+      <div className="calendar-heading"><button className="icon-button" aria-label="上个月" disabled={month <= '1000-01'} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button><h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2><button className="icon-button" aria-label="下个月" disabled={month >= maxMonth} onClick={() => setMonth(shiftMonth(month, 1))}>›</button><button className="text-button" onClick={() => { setMonth(current.slice(0, 7)); setSelected(current); }}>今天</button></div>
       <div className="calendar-week">{'一二三四五六日'.split('').map(value => <span key={value}>{value}</span>)}</div>
       <div className="calendar-grid">{monthGrid(month).map((date, index) => {
         const hasDiary = entries.some(entry => entry.date === date && entry.type === 'diary');
