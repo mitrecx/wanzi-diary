@@ -371,12 +371,14 @@ test('目标列表、详情与编辑页通过实际控件完成新建、复盘�
   detail.onShow();
   assert.equal(detail.data.goal.countdown, '剩余 1 天');
   assert.equal(detail.data.goal.endedLabel, '');
-  assert.equal(detail.data.reviewTotal, 0);
+  assert.equal(detail.data.goal.createdLabel, '2026-12-27 12:00');
+  assert.equal(detail.data.reviewTotal, 1);
   detail.onReviewInput({ detail: { value: '第一次复盘' } });
   assert.equal(detail.data.canSaveReview, true);
   detail.onSaveReview();
   assert.equal(detail.data.reviews.length, 1);
   assert.equal(detail.data.reviews[0].content, '第一次复盘');
+  assert.equal(detail.data.reviewTotal, 2);
   assert.equal(detail.data.reviewDraft, '');
   detail.onStartEdit({ currentTarget: { dataset: { id: detail.data.reviews[0].id } } });
   detail.onEditInput({ detail: { value: '修改后的复盘' } });
@@ -388,7 +390,7 @@ test('目标列表、详情与编辑页通过实际控件完成新建、复盘�
   assert.equal(detail.data.goal.endedLabel, '完成于 2026-12-27 12:00');
   assert.equal(detail.data.goal.statusLabel, '已完成');
   assert.equal(detail.data.reviews.length, 1);
-  assert.equal(detail.data.reviewTotal, 2);
+  assert.equal(detail.data.reviewTotal, 3);
   detail.onStatus({ currentTarget: { dataset: { status: 'active' } } });
   assert.equal(goalStore.getGoal(active.id).status, 'completed');
   assert.match(detail.data.error, /已结束/);
@@ -397,7 +399,7 @@ test('目标列表、详情与编辑页通过实际控件完成新建、复盘�
   assert.equal(goalStore.getGoal(active.id).status, 'completed');
   detail.onDeleteReview({ currentTarget: { dataset: { id: detail.data.reviews[0].id } } });
   assert.equal(detail.data.reviews.length, 0);
-  assert.equal(detail.data.reviewTotal, 1);
+  assert.equal(detail.data.reviewTotal, 2);
   assert.equal(detail.data.goal.endedLabel, '完成于 2026-12-27 12:00');
 
   const edit = loadPage('pages/goal-edit/goal-edit.js', app, { navigateBack() { navigatedBack += 1; } });

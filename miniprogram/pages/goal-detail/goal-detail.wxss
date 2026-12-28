@@ -25,6 +25,10 @@
 .review-entry:last-child { padding-bottom: 8px; }
 .review-entry::before { content: ""; position: absolute; left: -4px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: #8A9F88; border: 1px solid #F6F1E7; }
 .review-entry.review-ended::before { background: #C79A4D; }
+.review-entry.review-created::before { background: #7C6B9B; }
+.review-entry.review-empty::before { display: none; }
+.review-created-text { display: block; line-height: 1.85; font-size: 15px; color: #233E35; margin-top: 2px; }
+.review-empty-text { display: block; color: #7D847B; font-size: 13px; line-height: 1.9; margin-top: 2px; }
 .review-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
 .review-date { color: #7D847B; font-size: 12px; letter-spacing: 1px; }
 .review-actions { display: flex; gap: 4px; }

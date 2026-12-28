@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { chars, shiftDate, today } from './domain';
 import { activeGoalsOf, allReviewsOf, endedGoalsOf, reviewsOf } from './goal-store';
 import type { GoalStore } from './goal-store';
-import { countdownLabel, deadlineFromDays, endedLabel, goalDayCountLimit, goalTitleLimit, parseDayCount, remainingDays, reviewLimit, statusLabel } from './goal-domain';
+import { countdownLabel, deadlineFromDays, endedLabel, formatEndedTime, goalDayCountLimit, goalTitleLimit, parseDayCount, remainingDays, reviewLimit, statusLabel } from './goal-domain';
 import type { Goal, GoalStatus, GoalReview } from './goal-domain';
 import type { Account } from './repository';
 import './goals.css';
@@ -123,15 +123,20 @@ export function GoalDetail({ state, goalStore, goalId, onEdit, onBack, confirm, 
       <div className="review-composer-foot"><small className={chars(draft) > reviewLimit ? 'danger' : ''}>{chars(draft)} / {reviewLimit}</small><button type="submit" className="primary" disabled={working || !draft.trim() || chars(draft) > reviewLimit}>{working ? '保存中…' : '记下复盘'}</button></div>
     </form>}
     <section className="goal-reviews" aria-label="复盘记录">
-      <h2 className="goal-section-title">复盘记录 <span>{reviews.length + (endedText ? 1 : 0)}</span></h2>
-      {!reviews.length && !endedText ? <p className="muted empty-reviews">还没有复盘记录。偶尔写下进展，回看时会更有头绪。</p> : <div className="review-list">{reviews.map(review => <article key={review.id} className="review-entry">
-        <header className="review-head"><time dateTime={review.date}>{review.date}</time>{editId !== review.id && <span className="review-actions"><button type="button" className="text-button" onClick={() => { setEditId(review.id); setEditDraft(review.content); setError(''); }}>编辑</button><button type="button" className="text-button danger" onClick={() => removeReview(review)}>删除</button></span>}</header>
-        {editId === review.id ? <form onSubmit={event => { event.preventDefault(); void saveEdit(review); }}>
-          <label className="sr-only" htmlFor={`edit-${review.id}`}>编辑复盘内容</label>
-          <textarea id={`edit-${review.id}`} value={editDraft} rows={4} onChange={event => setEditDraft(event.target.value)} disabled={working} />
-          <div className="review-composer-foot"><small className={chars(editDraft) > reviewLimit ? 'danger' : ''}>{chars(editDraft)} / {reviewLimit}</small><span className="button-row"><button type="button" className="secondary" onClick={() => { setEditId(''); setEditDraft(''); setError(''); }} disabled={working}>取消</button><button type="submit" className="primary" disabled={working || !editDraft.trim() || chars(editDraft) > reviewLimit}>保存</button></span></div>
-        </form> : <p className="review-content">{review.content}</p>}
-      </article>)}{endedText && <article className="review-entry review-ended"><p className="review-ended-text"><span className={`goal-ended-tag ${goal.status}`}>{statusLabel(goal.status)}</span>{endedText}</p></article>}</div>}
+      <h2 className="goal-section-title">复盘记录 <span>{reviews.length + 1 + (endedText ? 1 : 0)}</span></h2>
+      <div className="review-list">
+        <article className="review-entry review-created"><p className="review-created-text">创建于 {formatEndedTime(goal.createdAt)}</p></article>
+        {reviews.map(review => <article key={review.id} className="review-entry">
+          <header className="review-head"><time dateTime={review.date}>{review.date}</time>{editId !== review.id && <span className="review-actions"><button type="button" className="text-button" onClick={() => { setEditId(review.id); setEditDraft(review.content); setError(''); }}>编辑</button><button type="button" className="text-button danger" onClick={() => removeReview(review)}>删除</button></span>}</header>
+          {editId === review.id ? <form onSubmit={event => { event.preventDefault(); void saveEdit(review); }}>
+            <label className="sr-only" htmlFor={`edit-${review.id}`}>编辑复盘内容</label>
+            <textarea id={`edit-${review.id}`} value={editDraft} rows={4} onChange={event => setEditDraft(event.target.value)} disabled={working} />
+            <div className="review-composer-foot"><small className={chars(editDraft) > reviewLimit ? 'danger' : ''}>{chars(editDraft)} / {reviewLimit}</small><span className="button-row"><button type="button" className="secondary" onClick={() => { setEditId(''); setEditDraft(''); setError(''); }} disabled={working}>取消</button><button type="submit" className="primary" disabled={working || !editDraft.trim() || chars(editDraft) > reviewLimit}>保存</button></span></div>
+          </form> : <p className="review-content">{review.content}</p>}
+        </article>)}
+        {endedText && <article className="review-entry review-ended"><p className="review-ended-text"><span className={`goal-ended-tag ${goal.status}`}>{statusLabel(goal.status)}</span>{endedText}</p></article>}
+        {!reviews.length && !endedText && <article className="review-entry review-empty"><p className="review-empty-text">还没有复盘记录。偶尔写下进展，回看时会更有头绪。</p></article>}
+      </div>
     </section>
   </section>;
 }
