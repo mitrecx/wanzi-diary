@@ -1,9 +1,14 @@
 import { canCreateDate, DiaryError, normalize, same, validEntry, validRemote } from './domain';
+import { blankGoalItem } from './repository';
 import type { Entry, EntryInput, Mutation, PullPage, Remote } from './domain';
 import type { Account, Item, Repository } from './repository';
 import type { MediaStore } from './media';
+import { goalBody, reviewBody, sameGoalContent, validGoalRemote } from './goal-domain';
+import type { Goal, GoalMutation, GoalPullPage, GoalRemote, GoalReview } from './goal-domain';
+import { goalDirtyItem } from './goal-store';
+import type { GoalStore } from './goal-store';
 
-export interface SyncApi { pull(cursor: number): Promise<PullPage>; push(mutation: Mutation): Promise<{ current: Remote }> }
+export interface SyncApi { pull(cursor: number): Promise<PullPage>; push(mutation: Mutation): Promise<{ current: Remote }>; pullGoals?(cursor: number): Promise<GoalPullPage>; pushGoal?(mutation: GoalMutation): Promise<{ current: GoalRemote }> }
 export const entriesOf = (state: Account): Entry[] => Object.values(state.items).flatMap(item => item.current ? [item.current] : []).sort((first, second) => second.date.localeCompare(first.date) || second.createdAt.localeCompare(first.createdAt));
 export const dirtyItem = (item: Item) => !same(item.current, item.base?.entry);
 export const pendingOf = (state: Account) => Object.values(state.items).filter(item => !item.conflict && (item.mutation || dirtyItem(item))).length;
@@ -99,7 +104,7 @@ export class SyncEngine {
   notice = '';
   private promise: Promise<void> | null = null;
   private paused = false;
-  constructor(private store: DiaryStore, private api: SyncApi, private isEditing = () => false, private media: MediaStore | null = null) {}
+  constructor(private store: DiaryStore, private api: SyncApi, private isEditing = () => false, private media: MediaStore | null = null, private goals: GoalStore | null = null) {}
   async pause() { this.paused = true; await this.promise; }
   resume() { this.paused = false; }
   sync(): Promise<void> {
@@ -110,10 +115,11 @@ export class SyncEngine {
     this.code = '';
     this.notice = '';
     this.store.notify();
+    this.goals?.notify();
     const run = async () => {
       try { await this.run(); }
       catch (error) { this.error = error instanceof Error ? error.message : '同步暂时失败，请重试。'; this.code = error instanceof DiaryError ? error.code : 'SYNC_ERROR'; }
-      finally { this.running = false; this.promise = null; this.store.notify(); }
+      finally { this.running = false; this.promise = null; this.store.notify(); this.goals?.notify(); }
     };
     this.promise = typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('wanzi-sync:' + (this.store.repository as { scope?: string }).scope, run) : run();
     return this.promise;
@@ -166,6 +172,71 @@ export class SyncEngine {
     });
     this.store.notify();
   }
+  private async pushGoal(id: string) {
+    if (!this.api.pushGoal) return;
+    const repository = this.store.repository;
+    const operation = await repository.update(state => {
+      const item = state.goalItems[id];
+      if (!item || item.conflict) return null;
+      if (!item.mutation) {
+        if (!goalDirtyItem(item)) return null;
+        const record = item.current;
+        if (!record && !item.base) return null;
+        const body = record ? (item.kind === 'goal' ? goalBody(record as Goal) : reviewBody(record as GoalReview)) : null;
+        item.mutation = {
+          mutationId: crypto.randomUUID(), entityKind: item.kind, entityId: id, baseRevision: item.base?.revision || 0, deleted: !record,
+          ...(body ? (item.kind === 'goal' ? { goal: body as GoalMutation['goal'] } : { review: body as GoalMutation['review'] }) : {}),
+          snapshot: structuredClone(record),
+        };
+      }
+      return structuredClone(item.mutation);
+    });
+    if (!operation) return;
+    let remote: GoalRemote;
+    let conflict = false;
+    try {
+      const { snapshot, ...payload } = operation;
+      void snapshot;
+      remote = validGoalRemote((await this.api.pushGoal!(payload)).current);
+    } catch (error) {
+      if (error instanceof DiaryError && error.code === 'GOAL_DELETED' && operation.entityKind === 'review') {
+        await repository.update(state => {
+          const item = state.goalItems[id];
+          if (!item || item.mutation?.mutationId !== operation.mutationId) return;
+          item.current = null;
+          item.mutation = null;
+          item.version += 1;
+          if (!item.base) delete state.goalItems[id];
+        });
+        this.notice = '目标已删除，相关复盘未保存。';
+        return;
+      }
+      if (!(error instanceof DiaryError) || error.code !== 'CONFLICT' || !error.current) throw error;
+      remote = validGoalRemote(error.current);
+      conflict = true;
+    }
+    if (remote.id !== id || remote.kind !== operation.entityKind || (!conflict && remote.revision <= operation.baseRevision)) throw new DiaryError('SYNC_RESPONSE', '云端返回的目标版本不正确，已暂停同步。');
+    await repository.update(state => {
+      const item = state.goalItems[id];
+      if (!item || item.mutation?.mutationId !== operation.mutationId) return;
+      const kind = remote.kind;
+      const incoming = remote.deleted ? null : (kind === 'goal' ? remote.goal : remote.review);
+      if (conflict) {
+        if (!sameGoalContent(kind, item.current, incoming)) {
+          item.current = incoming;
+          item.version += 1;
+          this.notice = '小程序上有更新，已采用小程序内容。';
+        }
+        item.base = remote;
+        item.mutation = null;
+        return;
+      }
+      if (sameGoalContent(kind, item.current, operation.snapshot)) item.current = incoming;
+      item.base = remote;
+      item.mutation = null;
+    });
+    this.goals?.notify();
+  }
   private async run() {
     if (this.isEditing()) return;
     let state = await this.store.repository.read();
@@ -184,6 +255,7 @@ export class SyncEngine {
       state = await this.store.repository.read();
     }
     for (const [id, item] of Object.entries(state.items)) if (item.mutation) await this.push(id);
+    if (this.goals) for (const [id, item] of Object.entries(state.goalItems)) if (item.mutation) await this.pushGoal(id);
     let more = true;
     while (more) {
       if (this.isEditing()) return;
@@ -217,13 +289,59 @@ export class SyncEngine {
       });
       more = page.hasMore;
     }
+    if (this.goals && this.api.pullGoals) {
+      let goalMore = true;
+      while (goalMore) {
+        if (this.isEditing()) return;
+        state = await this.store.repository.read();
+        const cursor = state.goalCursor || 0;
+        const page = await this.api.pullGoals(cursor);
+        if (this.isEditing()) return;
+        if (!page || !Array.isArray(page.changes) || !Number.isSafeInteger(page.cursor) || page.cursor < cursor || typeof page.hasMore !== 'boolean' || (page.hasMore && page.cursor === cursor)) throw new DiaryError('SYNC_RESPONSE', '无法确认云端目标分页，内容仍保留。');
+        const changes = page.changes.map(validGoalRemote);
+        if (changes.some((remote, index) => remote.sequence <= (index ? changes[index - 1].sequence : cursor) || remote.sequence > page.cursor)) throw new DiaryError('SYNC_RESPONSE', '云端目标顺序异常，同步已暂停。');
+        await this.store.repository.update(current => {
+          if ((current.goalCursor || 0) !== cursor) throw new DiaryError('SYNC_BUSY', '其他页面正在同步，请稍后重试。');
+          changes.forEach(remote => {
+            const kind = remote.kind;
+            const incoming = remote.deleted ? null : (kind === 'goal' ? remote.goal : remote.review);
+            const item = current.goalItems[remote.id] || blankGoalItem(kind);
+            if (item.base && remote.revision < item.base.revision) throw new DiaryError('SERVER_ROLLBACK', '云端目标版本回退，请联系维护者。');
+            if (item.base?.revision === remote.revision) return;
+            if (goalDirtyItem(item) && !sameGoalContent(kind, item.current, incoming)) {
+              item.current = incoming;
+              item.base = remote;
+              item.mutation = null;
+              item.version += 1;
+              this.notice = '小程序上有更新，已采用小程序内容。';
+            } else {
+              if (!sameGoalContent(kind, item.current, incoming)) item.version += 1;
+              item.current = incoming;
+              item.base = remote;
+            }
+            current.goalItems[remote.id] = item;
+          });
+          current.goalCursor = page.cursor;
+          if (!page.hasMore) current.goalComplete = true;
+        });
+        goalMore = page.hasMore;
+      }
+    }
     if (this.isEditing()) return;
     state = await this.store.repository.read();
     for (const id of Object.keys(state.items)) {
       if (this.isEditing()) return;
       await this.push(id);
     }
+    if (this.goals) {
+      const ids = Object.keys(state.goalItems).sort((first, second) => (first.startsWith('goal-') === second.startsWith('goal-') ? first.localeCompare(second) : first.startsWith('goal-') ? -1 : 1));
+      for (const id of ids) {
+        if (this.isEditing()) return;
+        await this.pushGoal(id);
+      }
+    }
     await this.store.repository.update(current => { current.lastSyncedAt = new Date().toISOString(); });
     this.store.notify();
+    this.goals?.notify();
   }
 }

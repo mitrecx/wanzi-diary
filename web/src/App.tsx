@@ -10,12 +10,14 @@ import { Assistant } from './Assistant';
 import { IndexedRepository } from './repository';
 import type { Account, Item } from './repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
-import { canonicalPath, editorPath, parseRoute, routePath } from './routes';
-import type { EditorReturn, EditorTarget, SettingsTab, View } from './routes';
+import { GoalStore, goalPendingOf } from './goal-store';
+import { GoalList, GoalDetail, GoalEditor } from './Goals';
+import { canonicalPath, editorPath, goalPath, parseRoute, routePath } from './routes';
+import type { EditorReturn, EditorTarget, GoalRoute, SettingsTab, View } from './routes';
 
 const api = new Api();
 type ConfirmDialog = { title: string; text: string; action: () => Promise<void>; confirmLabel?: string; cancelLabel?: string; onCancel?: () => void };
-type WorkspaceContext = { userId: string; store: DiaryStore; media: MediaStore; offline: boolean };
+type WorkspaceContext = { userId: string; store: DiaryStore; media: MediaStore; goalStore: GoalStore; offline: boolean };
 const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请重试。';
 const newMomentId = () => `moment-${crypto.randomUUID()}`;
 const scopeFor = (userId: string) => `${location.origin}${apiBase}|${userId}`;
@@ -24,6 +26,7 @@ function Icon({ name }: { name: string }) {
   const paths: Record<string, ReactNode> = {
     book: <><path d="M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4z" /><path d="M20 4h-4a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h3z" /></>,
     calendar: <><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M8 3v4m8-4v4M4 11h16m-12 4h2m4 0h2m-8 3h2" /></>,
+    target: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2" /></>,
     search: <><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></>,
     assistant: <><path d="M5 4h14v12H9l-4 4z" /><path d="M9 8h6m-6 4h4" /></>,
     settings: <><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></>,
@@ -182,11 +185,12 @@ export function App() {
     const repository = new IndexedRepository(scopeFor(session.userId));
     if (!offline) await repository.activate();
     const store = new DiaryStore(repository);
+    const goalStore = new GoalStore(repository);
     const media = new MediaStore(repository, api);
     await store.repository.read();
     try { localStorage.setItem('wanzi:last-account', session.userId); } catch {}
     api.userId = session.userId;
-    setWorkspace({ userId: session.userId, store, media, offline });
+    setWorkspace({ userId: session.userId, store, media, goalStore, offline });
   }
   useEffect(() => {
     if (!workspace) return;
@@ -312,12 +316,17 @@ function CollapseToggle({ collapsed, onClick, entryId }: { collapsed: boolean; o
 }
 
 function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () => void }) {
-  const { store, media, userId } = context;
+  const { store, media, goalStore, userId } = context;
   const initialRoute = useRef<ReturnType<typeof parseRoute> | null>(null);
   if (!initialRoute.current) initialRoute.current = parseRoute(location.pathname, location.search);
   const initialEditor = initialRoute.current.editor;
+  const initialGoal = initialRoute.current.goal || { goalId: null, editing: false };
   const [state, setState] = useState<Account | null>(null);
   const [view, setView] = useState<View>(initialRoute.current.view);
+  const [goalRoute, setGoalRoute] = useState<GoalRoute>(initialGoal);
+  const goalRouteRef = useRef(goalRoute);
+  goalRouteRef.current = goalRoute;
+  const goalDraft = useRef(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(initialRoute.current.settingsTab);
   const [autoLocation, setAutoLocation] = useState(() => { try { return localStorage.getItem('wanzi:auto-location') === '1'; } catch { return false; } });
   const [locationWorking, setLocationWorking] = useState(false);
@@ -341,7 +350,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   editorTargetRef.current = editorTarget;
   const engine = useRef<SyncEngine | null>(null);
   const refreshVersion = useRef(0);
-  if (!engine.current) engine.current = new SyncEngine(store, api, () => editing.current || Boolean(editorTargetRef.current), media);
+  if (!engine.current) engine.current = new SyncEngine(store, api, () => editing.current || Boolean(editorTargetRef.current) || goalRouteRef.current.editing, media, goalStore);
   const sync = engine.current;
   const [online, setOnline] = useState(navigator.onLine);
   async function refresh() {
@@ -350,7 +359,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     catch (failure) { setError(messageOf(failure)); }
   }
   async function synchronize() {
-    if (editing.current || editorTargetRef.current) return;
+    if (editing.current || editorTargetRef.current || goalRouteRef.current.editing) return;
     try { await api.session(userId); setAuthNeeded(false); setSyncIssue(''); await sync.sync(); if (sync.notice) setNotice(sync.notice); }
     catch (failure) { setSyncIssue(messageOf(failure)); if (failure instanceof DiaryError && ['UNAUTHORIZED', 'ACCOUNT_CHANGED'].includes(failure.code)) setAuthNeeded(true); }
     if (['UNAUTHORIZED', 'ACCOUNT_CHANGED'].includes(sync.code)) setAuthNeeded(true);
@@ -359,6 +368,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   useEffect(() => {
     void refresh();
     const unsubscribe = store.subscribe(() => { void refresh(); });
+    const unsubscribeGoals = goalStore.subscribe(() => { void refresh(); });
     const connected = () => { setOnline(navigator.onLine); if (navigator.onLine) void synchronize(); };
     const visible = () => { if (document.visibilityState === 'visible') void synchronize(); };
     const interval = setInterval(() => { if (!document.hidden && navigator.onLine) void synchronize(); }, 30000);
@@ -366,11 +376,20 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     window.addEventListener('focus', visible);
     document.addEventListener('visibilitychange', visible);
     if (!context.offline) void synchronize();
-    return () => { unsubscribe(); clearInterval(interval); window.removeEventListener('online', connected); window.removeEventListener('offline', connected); window.removeEventListener('focus', visible); document.removeEventListener('visibilitychange', visible); };
-  }, [store]);
+    return () => { unsubscribe(); unsubscribeGoals(); clearInterval(interval); window.removeEventListener('online', connected); window.removeEventListener('offline', connected); window.removeEventListener('focus', visible); document.removeEventListener('visibilitychange', visible); };
+  }, [store, goalStore]);
   useEffect(() => {
     const onPopState = () => {
       const route = parseRoute(location.pathname, location.search);
+      const currentGoal = goalRouteRef.current;
+      const nextGoal = route.view === 'goals' && route.goal ? route.goal : { goalId: null, editing: false };
+      if (currentGoal.editing && (route.view !== 'goals' || !nextGoal.editing || nextGoal.goalId !== currentGoal.goalId)) {
+        if (!window.confirm('有尚未保存的目标修改，确定丢弃并离开吗？')) {
+          history.pushState(null, '', goalPath(currentGoal));
+          return;
+        }
+        goalDraft.current = false;
+      }
       if (assistantDraft.current && location.pathname !== assistantPath.current) {
         if (!window.confirm('有尚未发送的问题，确定丢弃并离开当前对话吗？')) {
           history.pushState(null, '', assistantPath.current);
@@ -393,13 +412,15 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       editorTargetRef.current = route.editor;
       setEditorTarget(route.editor);
       if (route.editor) setDate(route.editor.date);
+      setGoalRoute(nextGoal);
+      goalRouteRef.current = nextGoal;
       setView(route.view); setSettingsTab(route.settingsTab); setFocus(false);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
   useEffect(() => {
-    const guard = (event: BeforeUnloadEvent) => { if (editing.current || (state && pendingOf(state))) { event.preventDefault(); event.returnValue = ''; } };
+    const guard = (event: BeforeUnloadEvent) => { if (editing.current || goalDraft.current || (state && (pendingOf(state) || goalPendingOf(state)))) { event.preventDefault(); event.returnValue = ''; } };
     window.addEventListener('beforeunload', guard); return () => window.removeEventListener('beforeunload', guard);
   }, [state]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
@@ -410,13 +431,32 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     if (location.pathname + location.search === path) return;
     if (replace) history.replaceState(null, '', path); else history.pushState(null, '', path);
   }
+  function writeGoalRoute(next: GoalRoute, replace = false) {
+    goalRouteRef.current = next;
+    setGoalRoute(next); setView('goals'); setFocus(false);
+    const path = goalPath(next);
+    if (location.pathname !== path) { if (replace) history.replaceState(null, '', path); else history.pushState(null, '', path); }
+  }
+  function openGoalsList() {
+    if (goalDraft.current) {
+      if (!window.confirm('有尚未保存的目标修改，确定丢弃并离开吗？')) return false;
+      goalDraft.current = false;
+    }
+    writeGoalRoute({ goalId: null, editing: false });
+    return true;
+  }
   function navigateTo(nextView: View, nextTab: SettingsTab = settingsTab) {
     if (editorTargetRef.current) return;
+    if (nextView !== 'goals' && goalDraft.current) {
+      if (!window.confirm('有尚未保存的目标修改，确定丢弃并离开吗？')) return;
+      goalDraft.current = false;
+    }
     if (nextView !== 'assistant' && assistantDraft.current) {
       if (!window.confirm('有尚未发送的问题，确定丢弃并离开当前对话吗？')) return;
       assistantDraft.current = false;
     }
     if (nextView === 'settings') setSettingsTab(nextTab);
+    if (nextView === 'goals') { goalRouteRef.current = { goalId: null, editing: false }; setGoalRoute(goalRouteRef.current); }
     setView(nextView); setFocus(false);
     writeRoute(nextView, nextView === 'settings' ? nextTab : settingsTab);
   }
@@ -491,14 +531,14 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   async function finishEditing(message: string) { closeEditor(message); }
   async function logout() {
     const latest = await store.repository.read();
-    if (sync.running || pendingOf(latest) || editing.current) {
+    if (sync.running || pendingOf(latest) + goalPendingOf(latest) || editing.current || goalDraft.current) {
       setError('请先等待同步完成或保存未完成的编辑，再退出。可先导出备份，避免丢失内容。'); navigateTo('settings', 'storage'); return;
     }
     setConfirm({ title: '退出登录？', text: '将退出当前登录并清除此账号在本浏览器的副本。云端记录继续保留。', action: async () => {
       await sync.pause();
       try {
         const current = await store.repository.read();
-        if (pendingOf(current)) throw new DiaryError('LOGOUT_BUSY', '其他页面产生了待同步内容，请同步后再退出。');
+        if (pendingOf(current) + goalPendingOf(current)) throw new DiaryError('LOGOUT_BUSY', '其他页面产生了待同步内容，请同步后再退出。');
         await api.logout(); await store.repository.clear();
       } catch (failure) { sync.resume(); throw failure; }
       try { localStorage.removeItem('wanzi:last-account'); } catch {}
@@ -508,7 +548,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   return <div className={`workspace ${focus ? 'is-focused' : ''} ${view === 'edit' ? 'is-editing' : ''}`}>
     <aside className="sidebar" aria-label="主要导航">
       <button className="brand brand-button" aria-label="万字日记，回到今天" disabled={view === 'edit'} onClick={() => select(today())}><BrandMark /><span>万字日记<span className="brand-version">v{__APP_VERSION__}</span></span></button>
-      <nav>{([{ id: 'journal', label: '今天', icon: 'book' }, { id: 'calendar', label: '日历', icon: 'calendar' }, { id: 'search', label: '搜索', icon: 'search' }, { id: 'assistant', label: 'AI 助手', icon: 'assistant' }] as const).map(item => <button key={item.id} className={`nav-item ${view === item.id ? 'selected' : ''}`} aria-label={item.label} aria-current={view === item.id ? 'page' : undefined} disabled={view === 'edit'} onClick={() => void go(() => navigateTo(item.id))}><Icon name={item.icon} /><span>{item.label}</span></button>)}</nav>
+      <nav>{([{ id: 'journal', label: '今天', icon: 'book' }, { id: 'calendar', label: '日历', icon: 'calendar' }, { id: 'goals', label: '目标', icon: 'target' }, { id: 'search', label: '搜索', icon: 'search' }, { id: 'assistant', label: 'AI 助手', icon: 'assistant' }] as const).map(item => <button key={item.id} className={`nav-item ${view === item.id ? 'selected' : ''}`} aria-label={item.label} aria-current={view === item.id ? 'page' : undefined} disabled={view === 'edit'} onClick={() => void go(() => item.id === 'goals' ? openGoalsList() : navigateTo(item.id))}><Icon name={item.icon} /><span>{item.label}</span></button>)}</nav>
       <div className="sidebar-bottom"><button className={`nav-item ${view === 'settings' ? 'selected' : ''}`} aria-label="我的" disabled={view === 'edit'} onClick={() => void go(() => navigateTo('settings', settingsTab))}><Icon name="settings" /><span>我的</span></button></div>
     </aside>
     <main className={`main-pane ${view !== 'journal' ? 'full-pane' : ''} ${view === 'edit' ? 'editor-pane' : ''}`}>
@@ -554,6 +594,16 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       </div>}
       {view === 'calendar' && <Calendar entries={entries} media={media} onPreview={openPhoto} initialDate={calendarInitialDate} onEditDiary={nextDate => openEditor({ type: 'diary', date: nextDate }, 'calendar')} onEditMoment={entry => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'calendar')} />}
       {view === 'search' && <Search state={state} select={async (entry) => { await synchronize(); select(entry.date); }} />}
+      {view === 'goals' && (goalRoute.editing
+        ? <GoalEditor key={goalRoute.goalId || 'new'} state={state} goalStore={goalStore} goalId={goalRoute.goalId} notify={message => setNotice(message)} changed={() => { void synchronize(); }} draftChanged={dirty => { goalDraft.current = dirty; }} onDone={() => {
+          const currentId = goalRouteRef.current.goalId;
+          const exists = currentId && state.goalItems[currentId]?.current;
+          writeGoalRoute({ goalId: exists ? currentId : null, editing: false }, true);
+          setTimeout(() => void synchronize(), 0);
+        }} />
+        : goalRoute.goalId
+          ? <GoalDetail key={goalRoute.goalId} state={state} goalStore={goalStore} goalId={goalRoute.goalId} onEdit={() => writeGoalRoute({ goalId: goalRoute.goalId, editing: true })} onBack={() => writeGoalRoute({ goalId: null, editing: false })} confirm={options => setConfirm(options)} notify={message => setNotice(message)} changed={() => { void synchronize(); }} />
+          : <GoalList state={state} onOpen={goalId => writeGoalRoute({ goalId, editing: false })} onCreate={() => writeGoalRoute({ goalId: null, editing: true })} />)}
       {view === 'assistant' && <Assistant api={api} userId={userId} confirm={options => setConfirm(options)} draftChanged={(dirty, path) => { assistantDraft.current = dirty; assistantPath.current = path; }} />}
       {view === 'edit' && editorTarget && (() => {
         const entryId = editorTarget.type === 'diary' ? `diary:${editorTarget.date}` : editorTarget.id;
@@ -606,13 +656,13 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
             {locationError && <p className="error" role="alert">{locationError}</p>}
           </section>
           <section className="settings-section"><h3>本地备份</h3><div className="button-row"><button className="secondary" onClick={() => void run(async () => {
-            const archive = await exportArchive(store, media); const url = URL.createObjectURL(archive);
+            const archive = await exportArchive(store, media, goalStore); const url = URL.createObjectURL(archive);
             const anchor = document.createElement('a'); anchor.href = url; anchor.download = `一万字日记备份-${today()}.zip`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice('已生成含图片的明文备份，请妥善保管。');
           })}>导出文件</button><label className="secondary file-button">导入文件<input type="file" accept=".zip,.json,application/zip,application/json" aria-label="选择日记备份文件" onChange={event => {
             const file = event.target.files?.[0]; event.target.value = '';
             if (!file) return;
             if (file.size > 300 * 1024 * 1024) { setError('请选择小于 300 MB 的备份文件。'); return; }
-            setConfirm({ title: '恢复到当前微信账号？', text: '仅添加本机缺少的正式记录和图片，并上传到当前账号的云端空间。请只导入你自己的备份。', action: async () => { try { const result = await importArchive(file, store, media); setNotice(`恢复 ${result.imported} 条，跳过 ${result.skipped} 条。`); void synchronize(); } catch (failure) { if (failure instanceof DiaryError) throw failure; throw new DiaryError('BACKUP_READ', '文件无法读取，请重新选择文件，并确认它仍在本机可用。'); } } });
+            setConfirm({ title: '恢复到当前微信账号？', text: '仅添加本机缺少的正式记录、目标、复盘和图片，并上传到当前账号的云端空间。请只导入你自己的备份。', action: async () => { try { const result = await importArchive(file, store, media, goalStore); setNotice(`恢复 ${result.imported} 条，跳过 ${result.skipped} 条。`); void synchronize(); } catch (failure) { if (failure instanceof DiaryError) throw failure; throw new DiaryError('BACKUP_READ', '文件无法读取，请重新选择文件，并确认它仍在本机可用。'); } } });
           }} /></label></div></section>
         </div>}
         {settingsTab === 'mcp' && <div className="settings-panel" id="settings-panel-mcp" role="tabpanel" aria-labelledby="settings-tab-mcp">

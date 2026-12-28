@@ -3,6 +3,7 @@ import { DiaryError } from './domain';
 import type { Entry } from './domain';
 import type { MediaStore } from './media';
 import type { DiaryStore } from './store';
+import type { GoalStore } from './goal-store';
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
@@ -13,10 +14,33 @@ function imageMime(bytes: Uint8Array): string {
   throw new DiaryError('INVALID_BACKUP', '备份中的图片格式不正确。现有记录没有变化。');
 }
 
-export async function exportArchive(store: DiaryStore, media: MediaStore): Promise<Blob> {
+function combined(entrySummary: { imported: number; skipped: number }, goalSummary: { imported: number; skipped: number }) {
+  return { imported: entrySummary.imported + goalSummary.imported, skipped: entrySummary.skipped + goalSummary.skipped };
+}
+
+async function importGoals(goalStore: GoalStore | null, text: string) {
+  if (!goalStore) return { imported: 0, skipped: 0, addedIds: [] as string[] };
+  return goalStore.importBackup(text);
+}
+
+async function importText(text: string, store: DiaryStore, goalStore: GoalStore | null) {
+  store.validateBackup(text);
+  if (goalStore) goalStore.validateBackup(text);
+  const goalSummary = await importGoals(goalStore, text);
+  try {
+    const entrySummary = await store.importBackup(text);
+    return combined(entrySummary, goalSummary);
+  } catch (failure) {
+    if (goalStore) await goalStore.removeRecords(goalSummary.addedIds);
+    throw failure;
+  }
+}
+
+export async function exportArchive(store: DiaryStore, media: MediaStore, goalStore: GoalStore | null = null): Promise<Blob> {
   const text = await store.exportBackup();
-  const parsed = JSON.parse(text) as { entries: Entry[] };
-  const files: Record<string, Uint8Array> = { 'backup.json': strToU8(text) };
+  const parsed = JSON.parse(text) as { entries: Entry[]; goals?: unknown; goalReviews?: unknown };
+  if (goalStore) Object.assign(parsed, await goalStore.exportBackup());
+  const files: Record<string, Uint8Array> = { 'backup.json': strToU8(JSON.stringify(parsed, null, 2)) };
   for (const entry of parsed.entries) {
     for (const attachment of entry.attachments || []) {
       let blob: Blob;
@@ -29,7 +53,7 @@ export async function exportArchive(store: DiaryStore, media: MediaStore): Promi
   return new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' });
 }
 
-export async function importArchive(file: Blob, store: DiaryStore, media: MediaStore): Promise<{ imported: number; skipped: number }> {
+export async function importArchive(file: Blob, store: DiaryStore, media: MediaStore, goalStore: GoalStore | null = null): Promise<{ imported: number; skipped: number }> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!bytes.length) throw new DiaryError('INVALID_BACKUP', '备份文件为空。现有记录没有变化。');
   const zipped = bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b;
@@ -37,7 +61,7 @@ export async function importArchive(file: Blob, store: DiaryStore, media: MediaS
     if (bytes.length > 55 * 1024 * 1024) throw new DiaryError('INVALID_BACKUP', '备份文件过大，现有记录没有变化。');
     let text: string;
     try { text = decoder.decode(bytes); } catch { throw new DiaryError('INVALID_BACKUP', '请选择有效的一万字日记备份。现有记录没有变化。'); }
-    return store.importBackup(text);
+    return importText(text, store, goalStore);
   }
   let files: Record<string, Uint8Array>;
   let expanded = 0;
@@ -52,6 +76,7 @@ export async function importArchive(file: Blob, store: DiaryStore, media: MediaS
   try { text = decoder.decode(files['backup.json']); }
   catch { throw new DiaryError('INVALID_BACKUP', '备份文字无法读取，现有记录没有变化。'); }
   const entries = store.validateBackup(text);
+  if (goalStore) goalStore.validateBackup(text);
   const images: { id: string; data: Uint8Array; mime: string }[] = [];
   const seen = new Set<string>();
   for (const entry of entries) {
@@ -67,5 +92,12 @@ export async function importArchive(file: Blob, store: DiaryStore, media: MediaS
     const copy = new Uint8Array(image.data.byteLength); copy.set(image.data);
     await media.importBlob(image.id, new Blob([copy.buffer], { type: image.mime }));
   }
-  return store.importBackup(text);
+  const goalSummary = await importGoals(goalStore, text);
+  try {
+    const entrySummary = await store.importBackup(text);
+    return combined(entrySummary, goalSummary);
+  } catch (failure) {
+    if (goalStore) await goalStore.removeRecords(goalSummary.addedIds);
+    throw failure;
+  }
 }

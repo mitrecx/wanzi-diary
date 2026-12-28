@@ -1,13 +1,19 @@
 import { Api, apiBase } from './api';
 import { DiaryError } from './domain';
 
-export type AiSource = { id: string; type: 'diary' | 'moment'; date: string; title: string; revision: number; status?: 'current' | 'updated' | 'deleted' };
+export type AiSourceStatus = 'current' | 'updated' | 'deleted';
+export type AiEntrySource = { kind?: 'entry'; id: string; type: 'diary' | 'moment'; date: string; title: string; revision: number; status?: AiSourceStatus };
+export type AiGoalSource = { kind: 'goal'; id: string; title: string; deadline: string; goalStatus?: 'active' | 'completed' | 'abandoned'; revision: number; checksum?: string; status?: AiSourceStatus };
+export type AiSource = AiEntrySource | AiGoalSource;
 export type AiFilters = { type: 'all' | 'diary' | 'moment'; startDate: string | null; endDate: string | null };
 export type AiTurn = { id: string; conversation_id: string; question: string; answer: string; state: 'queued' | 'running' | 'completed' | 'stopped' | 'error' | 'pending'; stage: string; sources: AiSource[]; filters: AiFilters; used: number; version: number; errorCode: string; coverage: { total?: number; read?: number; imageOnly?: number; complete?: boolean }; createdAt: string };
 export type AiConfig = { available: boolean; blocked: boolean; textOnly: boolean };
 export type AiQuota = { month: string; limit: number; used: number; reserved: number; pending: number; available: number; resetsAt: string; activeTurn: { id: string; conversationId: string } | null };
 export type AiConversation = { id: string; title: string; updatedAt?: string };
 export type AiEntry = { id: string; date: string; title: string; content: string; type: 'diary' | 'moment'; revision: number };
+export type AiGoal = { id: string; title: string; deadline: string; status: 'active' | 'completed' | 'abandoned'; endedAt: string | null; revision: number; createdAt: string; updatedAt: string };
+export type AiGoalReview = { id: string; goalId: string; date: string; content: string; revision: number; createdAt: string; updatedAt: string };
+export type AiSourceBody = { entry: AiEntry } | { goal: AiGoal; reviews: AiGoalReview[] };
 const prefix = '/web/ai';
 
 export class AssistantApi {
@@ -21,7 +27,7 @@ export class AssistantApi {
   submit(id: string, requestId: string, question: string) { return this.api.request<AiTurn>(prefix + '/conversations/' + id + '/turns', 'POST', { requestId, question }); }
   turn(id: string) { return this.api.request<AiTurn>(prefix + '/turns/' + id); }
   cancel(id: string) { return this.api.request(prefix + '/turns/' + id + '/cancel', 'POST', {}); }
-  source(id: string) { return this.api.request<{ entry: AiEntry }>(prefix + '/sources/' + encodeURIComponent(id)); }
+  source(id: string) { return this.api.request<AiSourceBody>(prefix + '/sources/' + encodeURIComponent(id)); }
 
   async watch(id: string, signal: AbortSignal, receive: (turn: AiTurn) => void) {
     const owner = this.api.userId;

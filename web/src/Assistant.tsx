@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Api } from './api';
 import { AssistantApi } from './assistant-api';
-import type { AiConfig, AiConversation, AiEntry, AiQuota, AiTurn } from './assistant-api';
+import type { AiConfig, AiConversation, AiQuota, AiSourceBody, AiTurn } from './assistant-api';
+import { statusLabel } from './goal-domain';
 import './assistant.css';
 
 const active = (turn: AiTurn) => turn.state === 'queued' || turn.state === 'running';
@@ -23,7 +24,7 @@ export function Assistant({ api, userId, confirm, draftChanged }: { api: Api; us
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
-  const [source, setSource] = useState<AiEntry | null>(null);
+  const [source, setSource] = useState<AiSourceBody | null>(null);
   const [mobileList, setMobileList] = useState(false);
   const alive = useRef(true);
   const selected = useRef(conversationId);
@@ -166,8 +167,8 @@ export function Assistant({ api, userId, confirm, draftChanged }: { api: Api; us
         {turns.map(turn => <article key={turn.id} className="ai-turn"><div className="ai-question"><span>你</span><p>{turn.question}</p></div><div className="ai-answer"><span>日记助手</span>{turn.answer && <p>{turn.answer}</p>}<small className={turn.state === 'error' || turn.state === 'pending' ? 'danger' : ''}>{turn.stage}{turn.used ? ' · 已确认 ' + turn.used.toLocaleString() + ' token' : ''}</small>
           {turn.coverage.total !== undefined && <small>本轮开始时范围共 {turn.coverage.total} 条，已阅读全文 {turn.coverage.read} 条；纯图片 {turn.coverage.imageOnly} 条未分析。{turn.coverage.complete ? '已覆盖范围内文字记录。' : '当前仅覆盖部分记录。'}</small>}
           {turn.sources.length > 0 && <div className="ai-sources" aria-label="回答来源">{turn.sources.map((item, index) => <button key={item.id} className="secondary" disabled={item.status === 'deleted'} onClick={() => void run(async () => {
-            const result = await client.source(item.id); if (valid()) setSource(result.entry);
-          })}>[来源{index + 1}] {item.date} · {item.type === 'diary' ? '日记' : 'Moment'}{item.status === 'deleted' ? ' · 已删除' : item.status === 'updated' ? ' · 原文已更新' : ''}</button>)}</div>}
+            const result = await client.source(item.id); if (valid()) setSource(result);
+          })}>[来源{index + 1}] {item.kind === 'goal' ? `目标 · 截止 ${item.deadline}` : `${item.date} · ${item.type === 'diary' ? '日记' : 'Moment'}`}{item.status === 'deleted' ? ' · 已删除' : item.status === 'updated' ? ' · 原文已更新' : ''}</button>)}</div>}
         </div></article>)}
         <div ref={end} />
       </div>
@@ -176,12 +177,19 @@ export function Assistant({ api, userId, confirm, draftChanged }: { api: Api; us
         <div className="ai-composer-actions"><small>回答可能有误，请核对来源。</small>{generating ? <button type="button" className="secondary" disabled={working} onClick={() => void run(async () => { await client.cancel(generating.id); })}>停止生成</button> : <button type="submit" className="primary" disabled={disabled || !question.trim()}>{working ? '正在提交…' : '发送问题'}</button>}</div>
       </form>
     </div>
-    {source && <SourceDialog entry={source} close={() => setSource(null)} />}
+    {source && <SourceDialog source={source} close={() => setSource(null)} />}
   </section>;
 }
 
-function SourceDialog({ entry, close }: { entry: AiEntry; close: () => void }) {
+function SourceDialog({ source, close }: { source: AiSourceBody; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { const element = dialog.current; element?.showModal(); return () => element?.close(); }, []);
+  if ('goal' in source) {
+    const { goal, reviews } = source;
+    return <dialog ref={dialog} className="ai-source-dialog" aria-labelledby="ai-source-title" onCancel={event => { event.preventDefault(); close(); }}><header><div><small>阶段目标 · 截止 {goal.deadline} · {statusLabel(goal.status)}</small><h2 id="ai-source-title">{goal.title}</h2></div><button className="text-button" onClick={close} aria-label="关闭目标原文">关闭</button></header>
+      {reviews.length ? <div className="ai-goal-reviews">{reviews.map(review => <section key={review.id}><small>{review.date}</small><p>{review.content}</p></section>)}</div> : <p>这个目标还没有复盘记录。</p>}
+    </dialog>;
+  }
+  const entry = source.entry;
   return <dialog ref={dialog} className="ai-source-dialog" aria-labelledby="ai-source-title" onCancel={event => { event.preventDefault(); close(); }}><header><div><small>{entry.date} · {entry.type === 'diary' ? '日记' : 'Moment'}</small><h2 id="ai-source-title">{entry.title || '记录原文'}</h2></div><button className="text-button" onClick={close} aria-label="关闭原文">关闭</button></header><p>{entry.content || '这条记录没有文字。首版助手暂不分析图片。'}</p></dialog>;
 }

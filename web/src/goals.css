@@ -1,0 +1,80 @@
+.goals-content { width: min(100%, 960px); margin: 0 auto; padding: 32px 42px 60px; }
+.goals-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 10px; }
+.goals-header .eyebrow { margin-bottom: 6px; }
+.goals-header h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.4; }
+.goals-header .muted { font-size: 13px; margin: 0; }
+.new-goal { flex-shrink: 0; white-space: nowrap; }
+.goal-section { margin-top: 28px; }
+.goal-section-title { font-family: inherit; font-size: 16px; font-weight: 600; margin: 0 0 12px; display: flex; align-items: baseline; gap: 8px; }
+.goal-section-title > span { color: var(--muted); font-size: 12px; font-weight: 400; }
+.goal-list { display: flex; flex-direction: column; gap: 12px; }
+.goal-card { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; padding: 18px 22px; min-height: 0; }
+.goal-card:hover { border-color: var(--green); }
+.goal-card.overdue { border-color: color-mix(in srgb, var(--gold) 70%, var(--line)); }
+.goal-card.ended { opacity: .82; }
+.goal-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.goal-card-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; line-height: 1.55; overflow-wrap: anywhere; }
+.goal-countdown { flex-shrink: 0; color: var(--green); font-size: 13px; font-weight: 600; line-height: 1.5; padding-top: 3px; white-space: nowrap; }
+.goal-countdown.overdue { color: color-mix(in srgb, var(--gold) 55%, var(--ink)); }
+.goal-status { flex-shrink: 0; color: var(--muted); font-size: 13px; padding-top: 3px; white-space: nowrap; }
+.goal-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.goal-card-ended { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: -4px; }
+.empty-goal { padding: 34px 28px; text-align: center; }
+.empty-goal h2 { font-size: 22px; margin-bottom: 8px; }
+.empty-goal p { font-size: 13px; margin-bottom: 18px; }
+.goal-detail-header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+.goal-detail-header h1 { margin: 0; font-size: 26px; }
+.goals-content > .error { margin-bottom: 16px; }
+.goal-summary { padding: 22px 24px; }
+.goal-summary.overdue { border-color: color-mix(in srgb, var(--gold) 70%, var(--line)); }
+.goal-summary-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.goal-summary h1 { margin: 0; font-size: 25px; line-height: 1.5; overflow-wrap: anywhere; }
+.goal-summary-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.goal-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.goal-actions .secondary { min-height: 40px; padding: 8px 14px; font-size: 13px; }
+.goal-delete { margin-left: auto; }
+.review-composer { padding: 18px 22px; margin-top: 16px; }
+.review-composer label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.review-composer textarea, .review-entry textarea { width: 100%; padding: 12px 14px; font-size: 15px; line-height: 1.9; resize: vertical; background: var(--page); }
+.review-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.review-composer-foot small { color: var(--muted); font-size: 12px; }
+.review-composer-foot small.danger { color: var(--danger); }
+.review-composer-foot .primary, .review-composer-foot .secondary { min-height: 40px; padding: 8px 16px; font-size: 13px; }
+.goal-reviews { margin-top: 28px; }
+.empty-reviews { margin: 0; padding: 4px 0 16px 20px; border-left: 1px solid color-mix(in srgb, var(--line) 85%, var(--muted)); font-size: 13px; line-height: 1.9; }
+.review-list { margin-left: 4px; }
+.review-entry { position: relative; padding: 0 0 23px 20px; border-left: 1px solid color-mix(in srgb, var(--line) 85%, var(--muted)); }
+.review-entry:last-child { padding-bottom: 8px; }
+.review-entry::before { content: ''; position: absolute; left: -4px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: #8a9f88; border: 1px solid var(--page); }
+.review-entry.review-ended::before { background: var(--gold); }
+.review-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.review-head time { color: var(--muted); font-size: 11px; letter-spacing: 1px; }
+.review-actions { display: flex; align-items: center; gap: 2px; }
+.review-actions .text-button { min-height: 28px; padding: 2px 8px; font-size: 12px; }
+.review-content { margin: 7px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 15px; color: color-mix(in srgb, var(--ink) 82%, var(--muted)); }
+.review-ended-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; font-size: 15px; color: var(--ink); }
+.goal-ended-tag { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; vertical-align: 1px; }
+.goal-ended-tag.completed { color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); }
+.goal-ended-tag.abandoned { color: var(--danger); background: color-mix(in srgb, var(--danger) 13%, transparent); }
+.review-entry form { margin-top: 8px; }
+.goal-form { padding: 6px 22px 20px; }
+.goal-field { display: block; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.goal-field > span { display: block; color: var(--muted); font-size: 12px; letter-spacing: 1px; margin-bottom: 8px; }
+.goal-field input { width: 100%; font-size: 16px; background: transparent; }
+.goal-field input[type="date"] { max-width: 220px; }
+.goal-field small { display: block; text-align: right; color: var(--muted); font-size: 11px; margin-top: 6px; min-height: 14px; }
+.goal-form-actions { margin-top: 20px; justify-content: flex-end; }
+@media (max-width: 767px) {
+  .goals-content { padding: 24px 20px 40px; }
+  .goals-header { flex-wrap: wrap; gap: 12px; }
+  .goals-header h1 { font-size: 26px; }
+  .goal-summary { padding: 18px 18px; }
+  .goal-summary h1 { font-size: 22px; }
+  .goal-actions .secondary { flex: 1; min-width: 84px; }
+  .goal-delete { margin-left: 0; }
+  .goal-card { padding: 16px 18px; }
+  .review-entry { padding-left: 16px; }
+}
+@media (max-width: 359px) {
+  .goals-content { padding-left: 16px; padding-right: 16px; }
+}
