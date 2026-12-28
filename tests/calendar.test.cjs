@@ -24,6 +24,13 @@ test('日记和多个 Moments 的标记可以共存，未来日期不可选择',
   assert.equal(grid.find(cell => cell.date === '2026-12-24').isFuture, true);
 });
 
+test('月历日期格标记目标事件日期', () => {
+  const grid = createMonthGrid('2026-12', '2026-12-23', [], ['2026-12-23', '2027-01-02']);
+  assert.equal(grid.find(cell => cell.date === '2026-12-23').hasGoal, true);
+  assert.equal(grid.find(cell => cell.date === '2026-12-24').hasGoal, false);
+  assert.equal(grid.find(cell => cell.date === '2027-01-02').hasGoal, true);
+});
+
 test('按用户本地日期格式化，字数不计空白且不会把 emoji 拆成两个字', () => {
   assert.equal(formatDate(new Date(2026, 11, 23, 1, 2)), '2026-12-23');
   assert.equal(countWords(' 你好\n世界🙂 '), 5);

@@ -57,7 +57,7 @@ function canCreateDate(value, today = formatDate(new Date())) {
   return value === today || value === shiftDate(today, -1);
 }
 
-function createMonthGrid(month, today = formatDate(new Date()), summaries = []) {
+function createMonthGrid(month, today = formatDate(new Date()), summaries = [], goalDates = []) {
   const first = utcDate(`${month}-01`);
   const offset = (first.getUTCDay() + 6) % 7;
   const [year, monthNumber] = month.split('-').map(Number);
@@ -65,6 +65,7 @@ function createMonthGrid(month, today = formatDate(new Date()), summaries = []) 
   const length = Math.max(35, Math.ceil((offset + days) / 7) * 7);
   const summaryMap = {};
   summaries.forEach(summary => { summaryMap[summary.date] = summary; });
+  const goalSet = new Set(goalDates || []);
   return Array.from({ length }, (_, index) => {
     const date = shiftDate(`${month}-01`, index - offset);
     const summary = summaryMap[date] || {};
@@ -75,7 +76,8 @@ function createMonthGrid(month, today = formatDate(new Date()), summaries = []) 
       isToday: date === today,
       isFuture: date > today,
       hasDiary: Boolean(summary.hasDiary),
-      momentCount: summary.momentCount || 0
+      momentCount: summary.momentCount || 0,
+      hasGoal: goalSet.has(date)
     };
   });
 }

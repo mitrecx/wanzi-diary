@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
-const { createGoalStore, countdownLabel, remainingDays, endedLabel, formatEndedTime, parseDayCount, deadlineFromDays } = require('../miniprogram/lib/goal-store');
+const { createGoalStore, countdownLabel, remainingDays, endedLabel, formatEndedTime, parseDayCount, deadlineFromDays, goalCalendarEvents, goalEventsOnDate, presentGoalEvent } = require('../miniprogram/lib/goal-store');
 const { createSyncService } = require('../miniprogram/lib/sync-service');
 const { exportArchive, importArchive } = require('../miniprogram/lib/backup');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
@@ -142,15 +142,35 @@ test('目标保存校验、状态流转与剩余天数计算', () => {
   assert.equal(remainingDays('2027-01-01', '2026-12-31'), 1);
   assert.equal(parseDayCount('10'), 10);
   assert.equal(parseDayCount(' 10 '), null);
-  assert.equal(parseDayCount('0'), null);
+  assert.equal(parseDayCount('0'), 0);
   assert.equal(parseDayCount('3651'), null);
   assert.equal(parseDayCount('1.5'), null);
   assert.equal(parseDayCount('abc'), null);
   assert.equal(parseDayCount(30), 30);
+  assert.equal(deadlineFromDays(0, '2026-12-28'), '2026-12-28');
   assert.equal(deadlineFromDays(10, '2026-12-28'), '2027-01-07');
   assert.equal(deadlineFromDays(1, '2026-12-31'), '2027-01-01');
   assert.equal(deadlineFromDays(30, '2026-12-28'), '2027-01-27');
   assert.deepEqual(overdue.listGoals(), []);
+});
+
+test('目标日历事件包含创建、进行中截止与已结束事件', () => {
+  const created = new Date(2026, 11, 20, 9, 30).toISOString();
+  const ended = new Date(2026, 11, 25, 18, 5).toISOString();
+  const active = { id: 'goal-active', title: '进行中', deadline: '2026-12-28', status: 'active', endedAt: null, revision: 1, createdAt: created, updatedAt: created };
+  const completed = { id: 'goal-done', title: '已完成', deadline: '2027-01-01', status: 'completed', endedAt: ended, revision: 2, createdAt: created, updatedAt: ended };
+  const events = goalCalendarEvents([active, completed]);
+  assert.deepEqual(events.map(event => `${event.date}:${event.kind}:${event.goalId}`), ['2026-12-20:created:goal-active', '2026-12-20:created:goal-done', '2026-12-25:ended:goal-done', '2026-12-28:deadline:goal-active']);
+  assert.equal(events.some(event => event.kind === 'deadline' && event.goalId === 'goal-done'), false);
+  const day = goalEventsOnDate([active, completed], '2026-12-20', '2026-12-28');
+  assert.deepEqual(day.map(event => event.tag), ['创建', '创建']);
+  assert.deepEqual(day.map(event => event.meta), ['截止 2026-12-28', '截止 2027-01-01']);
+  const deadlineView = presentGoalEvent(events.find(event => event.kind === 'deadline'), '2026-12-28');
+  assert.equal(deadlineView.tag, '截止');
+  assert.equal(deadlineView.meta, '今天截止');
+  const endedView = presentGoalEvent(events.find(event => event.kind === 'ended'), '2026-12-28');
+  assert.equal(endedView.tag, '已完成');
+  assert.equal(endedView.meta, '18:05');
 });
 
 test('复盘记录限进行中目标新增，可编辑删除并随目标删除清理', () => {
@@ -387,7 +407,7 @@ test('目标列表、详情与编辑页通过实际控件完成新建、复盘�
   assert.equal(edit.data.deadline, shiftDate(realToday, 30));
   assert.equal(edit.data.daysPreview, `截止 ${shiftDate(realToday, 30)}（剩余 30 天）`);
   edit.onTitleInput({ detail: { value: '新建目标' } });
-  edit.onDaysInput({ detail: { value: '0' } });
+  edit.onDaysInput({ detail: { value: '3651' } });
   assert.equal(edit.data.canSave, false);
   assert.match(edit.data.daysPreview, /1 至 3650/);
   edit.onDaysInput({ detail: { value: '10' } });
