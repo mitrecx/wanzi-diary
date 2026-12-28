@@ -272,7 +272,7 @@ def create_app(settings, database=None, exchange_code=None, qrcode_provider=None
             if owns_database:
                 database.close()
 
-    app = FastAPI(title="一万字日记同步服务", version="0.9.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=MAX_UPLOAD_BYTES + 1024)
+    app = FastAPI(title="一万字日记同步服务", version="0.10.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, max_body_size=MAX_UPLOAD_BYTES + 1024)
     app.add_middleware(RequestBoundaryMiddleware)
     limiter = LoginLimiter()
     bearer = HTTPBearer(auto_error=False)
