@@ -48,7 +48,7 @@ Page({
     } });
   },
   copy(value) {
-    wx.setClipboardData({ data: value, success: () => wx.showToast({ title: '已复制', icon: 'success' }), fail: () => this.setData({ error: '复制没有完成，请重试。' }) });
+    wx.setClipboardData({ data: value, fail: () => this.setData({ error: '复制没有完成，请重试。' }) });
   },
   onCopyAddress() { if (this.data.url) this.copy(this.data.url); },
   onCopyConfig() {

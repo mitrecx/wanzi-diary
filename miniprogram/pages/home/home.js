@@ -1,8 +1,9 @@
 const { formatDate, shiftDate, dateParts, dateLabel, canCreateDate } = require('../../lib/calendar');
 const { presentEntry, openEditor, protectPage } = require('../../lib/presentation');
+const { presentActiveGoals } = require('../../lib/goal-store');
 
 Page({
-  data: { selectedDate: '', today: '', parts: {}, selectedLabel: '今天', isToday: true, canCreate: true, diary: null, moments: [], collapsed: {}, overflowing: {}, error: '', cloudMode: false },
+  data: { selectedDate: '', today: '', parts: {}, selectedLabel: '今天', isToday: true, canCreate: true, diary: null, moments: [], activeGoals: [], collapsed: {}, overflowing: {}, error: '', cloudMode: false },
   onLoad() { this.setData({ selectedDate: formatDate(new Date()) }); },
   onShow() {
     protectPage();
@@ -23,7 +24,10 @@ Page({
       const decorate = entry => entry ? { ...entry, collapsed: Boolean(collapsed[entry.id]), canCollapse: Boolean(overflowing[entry.id]) } : entry;
       const diary = decorate(presentEntry(day.diary, media));
       const moments = day.moments.slice().sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id)).map(entry => decorate(presentEntry(entry, media)));
-      this.setData({ today, selectedDate, parts: dateParts(selectedDate), selectedLabel: dateLabel(selectedDate, today), isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments, error: '' }, () => this.measureOverflow());
+      const isToday = selectedDate === today;
+      const goalStore = isToday && getApp().getGoalStore ? getApp().getGoalStore() : null;
+      const activeGoals = goalStore ? presentActiveGoals(goalStore.listGoals(), today) : [];
+      this.setData({ today, selectedDate, parts: dateParts(selectedDate), selectedLabel: dateLabel(selectedDate, today), isToday, canCreate: canCreateDate(selectedDate, today), diary, moments, activeGoals, error: '' }, () => this.measureOverflow());
       this.loadPhotos([diary, ...moments]);
     } catch (error) { this.setData({ error: error.message }); }
   },
@@ -73,5 +77,9 @@ Page({
   onWriteDiary() { openEditor('diary', this.data.selectedDate, this.data.diary && this.data.diary.id); },
   onWriteMoment() { openEditor('moment', this.data.selectedDate); },
   onOpenEntry(event) { openEditor('', '', event.currentTarget.dataset.id); },
+  onOpenGoal(event) {
+    const id = event.currentTarget.dataset.id;
+    if (id) wx.navigateTo({ url: `/pages/goal-detail/goal-detail?id=${encodeURIComponent(id)}` });
+  },
   onProfile() { wx.switchTab({ url: '/pages/profile/profile' }); }
 });

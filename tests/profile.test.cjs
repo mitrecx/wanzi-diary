@@ -72,14 +72,17 @@ test('恢复入口读取用户选中的备份文件并更新页面统计', conte
   fs.writeFileSync(filename, source.exportBackup());
   const target = createDiaryStore(createMemoryStorage(), { now: fixedNow });
   const media = createMediaFixture(directory, createMemoryStorage());
+  const modals = [];
   const profile = loadPage('pages/profile/profile.js', { getStore: () => target, getMedia: () => media.media, globalData: {} }, {
     getFileSystemManager: () => fs,
-    chooseMessageFile(options) { options.success({ tempFiles: [{ path: filename, name: 'backup.json', size: fs.statSync(filename).size }] }); }
+    chooseMessageFile(options) { options.success({ tempFiles: [{ path: filename, name: 'backup.json', size: fs.statSync(filename).size }] }); },
+    showModal(options) { modals.push(options.title); options.success({ confirm: true, cancel: false }); }
   });
   profile.onShow();
   profile.onImport();
   assert.equal(target.listDay('2026-12-22').moments[0].content, '恢复这个片段');
   assert.equal(profile.data.stats.momentCount, 1);
+  assert.deepEqual(modals, ['恢复备份中的记录？']);
 });
 
 test('读取备份文件前先取得用户隐私同意，取消时不读取或导入文件', context => {
@@ -125,12 +128,13 @@ test('自动记录位置与天气默认关闭，只有主动开启才请求定�
   const store = createDiaryStore(createMemoryStorage());
   let stored;
   let located = 0;
+  const toasts = [];
   const page = loadPage('pages/profile/profile.js', { getStore: () => store, getSync: () => ({ status: () => ({ mode: 'cloud', pending: 0, conflicts: 0, syncing: false, error: '', lastSyncedAt: '' }) }) }, {
     getStorageSync(key) { return stored && stored.key === key ? stored.value : ''; },
     setStorageSync(key, value) { stored = { key, value }; },
     removeStorageSync() { stored = undefined; },
     getLocation(options) { located += 1; options.success({ latitude: 31.23, longitude: 121.47 }); },
-    showToast() {}
+    showToast(options) { toasts.push(options); }
   });
   page.onShow();
   assert.equal(page.data.locationWeatherEnabled, false);
@@ -138,10 +142,12 @@ test('自动记录位置与天气默认关闭，只有主动开启才请求定�
   page.onToggleLocationWeather({ detail: { value: true } });
   assert.equal(located, 1);
   assert.equal(page.data.locationWeatherEnabled, true);
+  assert.equal(toasts.length, 0);
   assert.deepEqual(stored, { key: 'wanzi:v1:location-weather', value: true });
   page.onToggleLocationWeather({ detail: { value: false } });
   assert.equal(page.data.locationWeatherEnabled, false);
   assert.equal(stored, undefined);
+  assert.equal(toasts.length, 0);
 });
 
 test('定位权限被拒绝时不开启自动记录', () => {

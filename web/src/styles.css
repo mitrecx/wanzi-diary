@@ -92,7 +92,6 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .record-ring { position: absolute; left: 50%; top: 50%; width: 36px; height: 28px; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; overflow: visible; }
 .calendar-day-number { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 22px; font-family: inherit; font-size: 15px; }
 .goal-dot { display: inline-block; width: 6px; height: 6px; background: var(--goal-end); transform: rotate(45deg); border-radius: 1px; flex-shrink: 0; }
-.goal-dot.created { background: var(--goal-start); }
 .goal-dot.deadline { background: var(--goal-due); }
 .goal-dot.ended { background: var(--goal-end); }
 .calendar-goals { margin-bottom: 20px; }
@@ -101,7 +100,6 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .calendar-goal-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); text-align: left; }
 .calendar-goal-item:hover { border-color: var(--green); }
 .goal-event-tag { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; white-space: nowrap; }
-.goal-event-tag.created { color: var(--goal-start); background: color-mix(in srgb, var(--goal-start) 15%, transparent); }
 .goal-event-tag.deadline { color: var(--goal-due); background: color-mix(in srgb, var(--goal-due) 15%, transparent); }
 .goal-event-tag.ended { color: var(--goal-end); background: color-mix(in srgb, var(--goal-end) 15%, transparent); }
 .calendar-goal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -150,7 +148,6 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .day-number { font-family: Georgia, "Times New Roman", serif; font-size: 64px; font-weight: 500; line-height: 1.1; letter-spacing: -2px; }
 .date-caption { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
 .weekday { color: var(--ink); font-size: 16px; }
-.date-chevron { align-self: center; color: var(--muted); font-size: 17px; }
 .day-date-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; min-height: 0; padding: 0; border: 0; cursor: pointer; }
 .day-date-picker:focus-within .date-lockup { outline: 2px solid var(--gold); outline-offset: 4px; border-radius: 8px; }
 .day-switch { display: flex; }
@@ -179,6 +176,16 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .diary-heading { margin: 0 0 12px; }
 .section-title { margin: 0; font-family: inherit; font-size: 17px; font-weight: 600; }
 .section-meta { margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.today-goals { margin-bottom: 22px; }
+.today-goals .section-heading { margin: 0 0 10px; }
+.today-goal-list { display: flex; flex-direction: column; gap: 8px; }
+.today-goal-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; text-align: left; line-height: 1.5; }
+.today-goal-row:hover { border-color: var(--green); }
+.today-goal-row.overdue { border-color: color-mix(in srgb, var(--gold) 70%, var(--line)); }
+.today-goal-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--ink); }
+.today-goal-countdown { flex-shrink: 0; white-space: nowrap; color: var(--green); font-size: 13px; font-weight: 600; }
+.today-goal-countdown.overdue { color: color-mix(in srgb, var(--gold) 55%, var(--ink)); }
+.today-goal-arrow { flex-shrink: 0; color: var(--muted); font-size: 16px; }
 .write-moment { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; font-size: 13px; }
 .write-moment .icon { width: 16px; height: 16px; }
 .moments-pane { padding: 0; border-top: 0; }

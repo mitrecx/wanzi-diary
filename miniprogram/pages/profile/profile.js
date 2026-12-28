@@ -29,7 +29,6 @@ Page({
     wx.getLocation({ type: 'wgs84', timeout: 8000, success: () => {
       setLocationWeatherEnabled(true);
       this.setData({ locationWeatherEnabled: true, locationWeatherWorking: false });
-      wx.showToast({ title: '已开启', icon: 'success' });
     }, fail: () => {
       setLocationWeatherEnabled(false);
       this.setData({ locationWeatherEnabled: false, locationWeatherWorking: false, error: '未获得定位权限，无法开启。' });
@@ -93,9 +92,8 @@ Page({
         this.setData({ working: true, error: '' });
         try {
           const app = getApp();
-          const summary = importArchive(data, app.getStore(), app.getMedia(), app.getGoalStore ? app.getGoalStore() : null);
+          importArchive(data, app.getStore(), app.getMedia(), app.getGoalStore ? app.getGoalStore() : null);
           this.refresh();
-          wx.showModal({ title: '恢复完成', content: `恢复了 ${summary.imported} 条内容，跳过 ${summary.skipped} 条已有内容。`, showCancel: false, confirmColor: '#214F43' });
         } catch (error) { this.setData({ error: error.message }); }
         this.setData({ working: false });
       } });

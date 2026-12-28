@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
-const { createGoalStore, countdownLabel, remainingDays, endedLabel, formatEndedTime, parseDayCount, deadlineFromDays, goalCalendarEvents, goalEventsOnDate, presentGoalEvent } = require('../miniprogram/lib/goal-store');
+const { createGoalStore, countdownLabel, remainingDays, endedLabel, formatEndedTime, parseDayCount, deadlineFromDays, goalCalendarEvents, goalEventsOnDate, presentGoalEvent, presentActiveGoals } = require('../miniprogram/lib/goal-store');
 const { createSyncService } = require('../miniprogram/lib/sync-service');
 const { exportArchive, importArchive } = require('../miniprogram/lib/backup');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
@@ -154,17 +154,16 @@ test('目标保存校验、状态流转与剩余天数计算', () => {
   assert.deepEqual(overdue.listGoals(), []);
 });
 
-test('目标日历事件包含创建、进行中截止与已结束事件', () => {
+test('目标日历事件只包含进行中截止与已结束事件', () => {
   const created = new Date(2026, 11, 20, 9, 30).toISOString();
   const ended = new Date(2026, 11, 25, 18, 5).toISOString();
   const active = { id: 'goal-active', title: '进行中', deadline: '2026-12-28', status: 'active', endedAt: null, revision: 1, createdAt: created, updatedAt: created };
   const completed = { id: 'goal-done', title: '已完成', deadline: '2027-01-01', status: 'completed', endedAt: ended, revision: 2, createdAt: created, updatedAt: ended };
   const events = goalCalendarEvents([active, completed]);
-  assert.deepEqual(events.map(event => `${event.date}:${event.kind}:${event.goalId}`), ['2026-12-20:created:goal-active', '2026-12-20:created:goal-done', '2026-12-25:ended:goal-done', '2026-12-28:deadline:goal-active']);
+  assert.deepEqual(events.map(event => `${event.date}:${event.kind}:${event.goalId}`), ['2026-12-25:ended:goal-done', '2026-12-28:deadline:goal-active']);
   assert.equal(events.some(event => event.kind === 'deadline' && event.goalId === 'goal-done'), false);
-  const day = goalEventsOnDate([active, completed], '2026-12-20', '2026-12-28');
-  assert.deepEqual(day.map(event => event.tag), ['开始', '开始']);
-  assert.deepEqual(day.map(event => event.meta), ['截止 2026-12-28', '截止 2027-01-01']);
+  assert.equal(events.some(event => event.date === '2026-12-20'), false);
+  assert.deepEqual(goalEventsOnDate([active, completed], '2026-12-20', '2026-12-28'), []);
   const deadlineView = presentGoalEvent(events.find(event => event.kind === 'deadline' && event.goalId === 'goal-active'), '2026-12-28');
   assert.equal(deadlineView.tag, '截止');
   assert.equal(deadlineView.meta, '今天截止');
@@ -490,4 +489,74 @@ test('过期目标编辑保留原截止日期，只改标题可保存，改天�
   assert.equal(next.data.canSave, true);
   next.onSave();
   assert.equal(goalStore.getGoal(goal.id).deadline, shiftDate(realToday, 2));
+});
+
+test('今天页进行中目标筛选、排序与倒计时', () => {
+  const createdAt = '2026-12-20T08:00:00.000Z';
+  const goals = [
+    { id: 'goal-later', title: '后续截止', deadline: '2027-01-10', status: 'active', endedAt: null, revision: 1, createdAt, updatedAt: createdAt },
+    { id: 'goal-today', title: '今天截止', deadline: '2026-12-27', status: 'active', endedAt: null, revision: 1, createdAt: '2026-12-21T08:00:00.000Z', updatedAt: createdAt },
+    { id: 'goal-overdue', title: '已过期', deadline: '2026-12-25', status: 'active', endedAt: null, revision: 1, createdAt, updatedAt: createdAt },
+    { id: 'goal-done', title: '已完成', deadline: '2026-12-26', status: 'completed', endedAt: '2026-12-26T08:00:00.000Z', revision: 2, createdAt, updatedAt: createdAt },
+    { id: 'goal-abandoned', title: '已放弃', deadline: '2026-12-24', status: 'abandoned', endedAt: '2026-12-24T08:00:00.000Z', revision: 2, createdAt, updatedAt: createdAt },
+    { id: 'goal-today-b', title: '同截止后者', deadline: '2026-12-27', status: 'active', endedAt: null, revision: 1, createdAt: '2026-12-22T08:00:00.000Z', updatedAt: createdAt }
+  ];
+  const rows = presentActiveGoals(goals, '2026-12-27');
+  assert.deepEqual(rows.map(row => row.id), ['goal-overdue', 'goal-today', 'goal-today-b', 'goal-later']);
+  assert.deepEqual(rows.map(row => row.countdown), ['已过期 2 天', '今天截止', '今天截止', '剩余 14 天']);
+  assert.deepEqual(rows.map(row => row.overdue), [true, false, false, false]);
+  assert.deepEqual(presentActiveGoals([], '2026-12-27'), []);
+  assert.deepEqual(presentActiveGoals(undefined, '2026-12-27'), []);
+});
+
+test('今天页显示进行中的目标，切到昨天隐藏，点击进入目标详情', () => {
+  const { formatDate, shiftDate } = require('../miniprogram/lib/calendar');
+  const realToday = formatDate(new Date());
+  const base = new Date();
+  base.setHours(12, 0, 0, 0);
+  let sequence = 0;
+  const goalStore = createGoalStore(createMemoryStorage(), { now: () => base, createId: () => `goal-home-${++sequence}` });
+  const active = goalStore.createGoal({ title: '正在读的书', deadline: shiftDate(realToday, 2) });
+  const finished = goalStore.createGoal({ title: '已结束的目标', deadline: realToday });
+  goalStore.setGoalStatus(finished.id, 'completed', finished.revision);
+  const store = createDiaryStore(createMemoryStorage());
+  const navigations = [];
+  const home = loadPage('pages/home/home.js', {
+    getStore: () => store,
+    getGoalStore: () => goalStore,
+    globalData: {},
+    requestSync() {}
+  }, { navigateTo(options) { navigations.push(options.url); } });
+  home.onLoad();
+  home.onShow();
+  assert.equal(home.data.isToday, true);
+  assert.deepEqual(home.data.activeGoals.map(goal => goal.id), [active.id]);
+  assert.equal(home.data.activeGoals[0].title, '正在读的书');
+  assert.equal(home.data.activeGoals[0].countdown, '剩余 2 天');
+  assert.equal(home.data.activeGoals[0].overdue, false);
+  home.onPreviousDay();
+  assert.equal(home.data.isToday, false);
+  assert.deepEqual(home.data.activeGoals, []);
+  home.onNextDay();
+  assert.equal(home.data.isToday, true);
+  assert.deepEqual(home.data.activeGoals.map(goal => goal.id), [active.id]);
+  home.onOpenGoal({ currentTarget: { dataset: { id: active.id } } });
+  assert.deepEqual(navigations, [`/pages/goal-detail/goal-detail?id=${encodeURIComponent(active.id)}`]);
+});
+
+test('没有进行中目标或缺少目标存储时不显示今天页目标', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  const emptyGoals = createGoalStore(createMemoryStorage(), { now: () => new Date(2026, 11, 27, 12, 0, 0), createId: () => 'goal-empty' });
+  const ended = emptyGoals.createGoal({ title: '已放弃', deadline: '2026-12-27' });
+  emptyGoals.setGoalStatus(ended.id, 'abandoned', ended.revision);
+  for (const app of [
+    { getStore: () => store, getGoalStore: () => emptyGoals, globalData: {}, requestSync() {} },
+    { getStore: () => store, globalData: {}, requestSync() {} }
+  ]) {
+    const home = loadPage('pages/home/home.js', app);
+    home.onLoad();
+    home.onShow();
+    assert.deepEqual(home.data.activeGoals, []);
+    assert.equal(home.data.error, '');
+  }
 });

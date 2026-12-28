@@ -177,7 +177,6 @@ Page({
       this._snapshot = JSON.stringify({ content: this.data.content, place: this.data.place.trim(), weather: this.data.weather.trim(), attachments: this.data.attachments });
       this.setData({ id: saved.id, revision: saved.revision, saving: false, dirty: false });
       if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
-      wx.showToast({ title: '已保存', icon: 'success' });
       this.goBack();
     } catch (error) { this.setData({ error: error.message, saving: false }); if (wx.hideKeyboard) wx.hideKeyboard(); }
   },
@@ -198,7 +197,6 @@ Page({
         this._store.deleteEntry(this.data.id, this.data.revision);
         this._saved = true;
         if (wx.disableAlertBeforeUnload) wx.disableAlertBeforeUnload();
-        wx.showToast({ title: '已删除', icon: 'success' });
         this.goBack();
       } catch (error) { this.setData({ error: error.message }); }
     } });

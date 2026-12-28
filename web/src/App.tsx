@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Api, apiBase } from './api';
 import { exportArchive, importArchive } from './backup';
-import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, relativeDayLabel, ringVariant, seasonOfMonth, shiftDate, shiftMonth, today, words } from './domain';
+import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, relativeDayLabel, ringVariant, seasonOfMonth, shiftDate, shiftMonth, today, weekLabel, words } from './domain';
 import type { Attachment, Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
 import { MediaStore } from './media';
 import { Assistant } from './Assistant';
@@ -11,7 +11,7 @@ import { IndexedRepository } from './repository';
 import type { Account, Item } from './repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
 import { GoalStore, goalPendingOf, goalsOf } from './goal-store';
-import { goalCalendarEvents, presentGoalEvent } from './goal-domain';
+import { goalCalendarEvents, presentActiveGoals, presentGoalEvent } from './goal-domain';
 import type { Goal } from './goal-domain';
 import { festivalsOnDate } from './festivals';
 import { GoalList, GoalDetail, GoalEditor } from './Goals';
@@ -62,7 +62,7 @@ async function copyToClipboard(value: string) {
   finally { area.remove(); }
 }
 
-function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (options: ConfirmDialog) => void; notify: (message: string) => void }) {
+function McpPanel({ api, openConfirm }: { api: Api; openConfirm: (options: ConfirmDialog) => void }) {
   const [configured, setConfigured] = useState(false);
   const [url, setUrl] = useState('');
   const [connections, setConnections] = useState<McpConnection[]>([]);
@@ -84,8 +84,8 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
     })();
     return () => { active = false; };
   }, []);
-  async function copy(value: string, message: string) {
-    try { await copyToClipboard(value); notify(message); }
+  async function copy(value: string) {
+    try { await copyToClipboard(value); }
     catch { setError('复制没有完成，请重试或手动选择复制。'); }
   }
   function requestCreate() {
@@ -98,7 +98,6 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
         setPending({ id: created.connection.id, token: created.token, url: created.url });
         setConnections(previous => [created.connection, ...previous.filter(connection => connection.id !== created.connection.id)]);
         setName('');
-        notify('连接已创建，请复制保存配置。');
       } catch (failure) { setError(messageOf(failure)); }
       finally { setWorking(false); }
     } });
@@ -111,7 +110,6 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
         await api.revokeMcpConnection(connection.id);
         setConnections(previous => previous.filter(item => item.id !== connection.id));
         setPending(previous => previous && previous.id === connection.id ? null : previous);
-        notify('连接已撤销。');
       } catch (failure) { setError(messageOf(failure)); }
       finally { setWorking(false); }
     } });
@@ -125,8 +123,8 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
     {error && <p className="error" role="alert">{error}</p>}
     {!loading && !error && !configured && <p className="muted">当前服务器尚未开通 MCP，请联系维护者。</p>}
     {!loading && configured && <>
-      <div className="mcp-endpoint"><span className="mcp-label">服务地址</span><code>{url}</code><button type="button" className="secondary" onClick={() => void copy(url, '服务地址已复制')}>复制地址</button></div>
-      {pending && <div className="mcp-ready"><strong>连接已创建，请复制保存</strong><p className="muted">密钥仅本次可复制，离开页面后不再提供。</p><div className="button-row"><button type="button" className="primary" onClick={() => void copy(configText, '连接配置已复制')}>复制连接配置</button><button type="button" className="secondary" onClick={() => void copy(pending.token, '密钥已复制')}>仅复制密钥</button></div></div>}
+      <div className="mcp-endpoint"><span className="mcp-label">服务地址</span><code>{url}</code><button type="button" className="secondary" onClick={() => void copy(url)}>复制地址</button></div>
+      {pending && <div className="mcp-ready"><strong>连接已创建，请复制保存</strong><p className="muted">密钥仅本次可复制，离开页面后不再提供。</p><div className="button-row"><button type="button" className="primary" onClick={() => void copy(configText)}>复制连接配置</button><button type="button" className="secondary" onClick={() => void copy(pending.token)}>仅复制密钥</button></div></div>}
       <form className="mcp-create" onSubmit={event => { event.preventDefault(); requestCreate(); }}>
         <div className="mcp-create-row"><input id={inputId} aria-label="连接名称" value={name} maxLength={64} placeholder="起个名字，例如：我的电脑助手" onChange={event => { setName(event.target.value); setError(''); }} disabled={working} /><button type="submit" className="primary" disabled={working || loading || !name.trim()}>{working ? '创建中…' : '创建连接'}</button></div>
       </form>
@@ -234,7 +232,7 @@ export function App() {
   }, []);
   if (loading) return <main className="boot" role="status"><BrandMark /><p>正在打开你的日记本…</p></main>;
   if (!workspace) return <Login notice={notice} onLogin={open} />;
-  return <Workspace key={workspace.userId} context={workspace} onExit={() => { workspace.media.dispose(); history.replaceState(null, '', '/login'); setWorkspace(null); setNotice('已退出登录，云端记录仍为你保留。'); }} />;
+  return <Workspace key={workspace.userId} context={workspace} onExit={() => { workspace.media.dispose(); history.replaceState(null, '', '/login'); setWorkspace(null); }} />;
 }
 
 function Login({ notice, onLogin, expectedUser = '' }: { notice: string; onLogin: (session: Session) => Promise<void>; expectedUser?: string }) {
@@ -485,7 +483,6 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     if (!checked) {
       try { localStorage.removeItem('wanzi:auto-location'); } catch {}
       setAutoLocation(false);
-      notifyLocation('已关闭自动记录位置与天气。');
       return;
     }
     if (!navigator.geolocation) { setLocationError('当前浏览器不支持定位。'); return; }
@@ -493,12 +490,10 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     navigator.geolocation.getCurrentPosition(() => {
       try { localStorage.setItem('wanzi:auto-location', '1'); } catch {}
       setAutoLocation(true); setLocationWorking(false);
-      notifyLocation('已开启自动记录位置与天气。');
     }, () => {
       setLocationError('未获得定位权限，无法开启。'); setLocationWorking(false);
     }, { timeout: 8000, maximumAge: 300000 });
   }
-  function notifyLocation(message: string) { setNotice(message); }
   function openEditor(target: { type: 'diary'; date: string } | { type: 'moment'; date: string; id: string }, returnTo: EditorReturn) {
     const next: EditorTarget = { ...target, returnTo };
     editorTargetRef.current = next;
@@ -508,7 +503,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     setView('edit'); setFocus(false);
     history.pushState({ wanziEditor: true }, '', editorPath(next));
   }
-  function closeEditor(message = '') {
+  function closeEditor() {
     const target = editorTargetRef.current;
     editorTargetRef.current = null;
     editing.current = false;
@@ -521,7 +516,6 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
     setView(nextView); setFocus(false);
     if ((history.state as { wanziEditor?: boolean } | null)?.wanziEditor) history.back();
     else history.replaceState(null, '', routePath(nextView));
-    if (message) setNotice(message);
     void refresh();
     setTimeout(() => void synchronize(), 0);
   }
@@ -537,12 +531,13 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
   const isToday = date === todayDate;
   const canCreate = canCreateDate(date, todayDate);
   const day = entries.filter(entry => entry.date === date);
+  const activeGoals = isToday ? presentActiveGoals(goalsOf(state), todayDate) : [];
   const diary = day.find(entry => entry.type === 'diary');
   const moments = day.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
   const openPhoto = (attachments: Attachment[], index: number) => setPhotoView({ attachments, index });
   const toggleCollapsed = (id: string) => setCollapsed(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  async function afterSave() { editing.current = false; await refresh(); setNotice(navigator.onLine ? '已保存，正在同步。' : '已保存，联网后自动同步。'); void synchronize(); }
-  async function finishEditing(message: string) { closeEditor(message); }
+  async function afterSave() { editing.current = false; await refresh(); void synchronize(); }
+  async function finishEditing() { closeEditor(); }
   async function logout() {
     const latest = await store.repository.read();
     if (sync.running || pendingOf(latest) + goalPendingOf(latest) || editing.current || goalDraft.current) {
@@ -569,7 +564,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       {view === 'journal' ? <header className="workspace-header day-header">
         <div className="day-heading">
           <label className="day-date-picker">
-            <span className="date-lockup"><span className="day-number">{parts.dayText}</span><span className="date-caption"><span>{parts.year}年{parts.month}月</span><span className="weekday">{parts.weekday}</span></span><span className="date-chevron">⌄</span></span>
+            <span className="date-lockup"><span className="day-number">{parts.dayText}</span><span className="date-caption"><span>{parts.year}年{parts.month}月</span><span className="weekday">{parts.weekday}</span></span></span>
             <input type="date" aria-label="选择记录日期" min="1000-01-01" max={todayDate} value={date} onChange={event => { if (event.target.value && event.target.value <= todayDate) select(event.target.value); }} />
           </label>
           <div className="header-actions">
@@ -579,6 +574,14 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       </header> : null}
       {(!online || authNeeded || sync.error || syncIssue || error) && <div className="status-banner" role="status">{authNeeded ? '登录需要重新验证。原账号的本机记录仍保留。' : error || syncIssue || sync.error || '当前离线。正式保存的内容会在联网后补传。'}{authNeeded && <button className="text-button" onClick={() => setAuthNeeded(true)}>重新扫码</button>}{(error || syncIssue || sync.error) && !authNeeded && <button className="text-button" onClick={() => { setError(''); void synchronize(); }}>重试</button>}</div>}
       {view === 'journal' && <div className="day-body">
+        {activeGoals.length > 0 && <section className="today-goals" aria-label="进行中的目标">
+          <div className="section-heading"><h2 className="section-title">进行中的目标 <span className="section-meta">{activeGoals.length}</span></h2></div>
+          <div className="today-goal-list">{activeGoals.map(goal => <button key={goal.id} type="button" className={`today-goal-row paper-card ${goal.overdue ? 'overdue' : ''}`} aria-label={`${goal.title}，${goal.countdown}`} onClick={() => writeGoalRoute({ goalId: goal.id, editing: false })}>
+            <span className="today-goal-title">{goal.title}</span>
+            <span className={`today-goal-countdown ${goal.overdue ? 'overdue' : ''}`}>{goal.countdown}</span>
+            <span className="today-goal-arrow" aria-hidden="true">›</span>
+          </button>)}</div>
+        </section>}
         <div className="section-heading diary-heading"><h2 className="section-title">日记</h2></div>
         {diary ? <article className="paper-card diary-card">
           <div className="entry-head"><span>{words(diary.content).toLocaleString()} 字</span>{diary.content && overflowing[diary.id] && <CollapseToggle collapsed={collapsed.has(diary.id)} onClick={() => toggleCollapsed(diary.id)} entryId={diary.id} />}</div>
@@ -609,14 +612,14 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
       {view === 'calendar' && <Calendar entries={entries} goals={goalsOf(state)} media={media} onPreview={openPhoto} initialDate={calendarInitialDate} onEditDiary={nextDate => openEditor({ type: 'diary', date: nextDate }, 'calendar')} onEditMoment={entry => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'calendar')} onOpenGoal={goalId => writeGoalRoute({ goalId, editing: false })} />}
       {view === 'search' && <Search state={state} select={async (entry) => { await synchronize(); select(entry.date); }} />}
       {view === 'goals' && (goalRoute.editing
-        ? <GoalEditor key={goalRoute.goalId || 'new'} state={state} goalStore={goalStore} goalId={goalRoute.goalId} notify={message => setNotice(message)} changed={() => { void synchronize(); }} draftChanged={dirty => { goalDraft.current = dirty; }} onDone={() => {
+        ? <GoalEditor key={goalRoute.goalId || 'new'} state={state} goalStore={goalStore} goalId={goalRoute.goalId} changed={() => { void synchronize(); }} draftChanged={dirty => { goalDraft.current = dirty; }} onDone={() => {
           const currentId = goalRouteRef.current.goalId;
           const exists = currentId && state.goalItems[currentId]?.current;
           writeGoalRoute({ goalId: exists ? currentId : null, editing: false }, true);
           setTimeout(() => void synchronize(), 0);
         }} />
         : goalRoute.goalId
-          ? <GoalDetail key={goalRoute.goalId} state={state} goalStore={goalStore} goalId={goalRoute.goalId} onEdit={() => writeGoalRoute({ goalId: goalRoute.goalId, editing: true })} onBack={() => writeGoalRoute({ goalId: null, editing: false })} confirm={options => setConfirm(options)} notify={message => setNotice(message)} changed={() => { void synchronize(); }} />
+          ? <GoalDetail key={goalRoute.goalId} state={state} goalStore={goalStore} goalId={goalRoute.goalId} onEdit={() => writeGoalRoute({ goalId: goalRoute.goalId, editing: true })} onBack={() => writeGoalRoute({ goalId: null, editing: false })} confirm={options => setConfirm(options)} changed={() => { void synchronize(); }} />
           : <GoalList state={state} onOpen={goalId => writeGoalRoute({ goalId, editing: false })} onCreate={() => writeGoalRoute({ goalId: null, editing: true })} />)}
       {view === 'assistant' && <Assistant api={api} userId={userId} confirm={options => setConfirm(options)} draftChanged={(dirty, path) => { assistantDraft.current = dirty; assistantPath.current = path; }} />}
       {view === 'edit' && editorTarget && (() => {
@@ -648,11 +651,11 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
             setEditing={value => { editing.current = value; }}
             registerSave={save => { editorSave.current = save; }}
             onPreviewPhoto={openPhoto}
-            saved={() => finishEditing(editingDiary ? '日记已保存。' : '此刻动态已保存。')}
+            saved={() => finishEditing()}
             remove={editingDiary && entry?.current ? () => setConfirm({
               title: '删除这篇日记？',
               text: '删除会同步到其他设备。当天的动态会继续保留。',
-              action: async () => { await store.remove(entryId, entry.version); await finishEditing('日记已删除。'); }
+              action: async () => { await store.remove(entryId, entry.version); await finishEditing(); }
             }) : undefined}
           />
         </section>;
@@ -671,16 +674,16 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
           </section>
           <section className="settings-section"><h3>本地备份</h3><div className="button-row"><button className="secondary" onClick={() => void run(async () => {
             const archive = await exportArchive(store, media, goalStore); const url = URL.createObjectURL(archive);
-            const anchor = document.createElement('a'); anchor.href = url; anchor.download = `一万字日记备份-${today()}.zip`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice('已生成含图片的明文备份，请妥善保管。');
+            const anchor = document.createElement('a'); anchor.href = url; anchor.download = `一万字日记备份-${today()}.zip`; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
           })}>导出文件</button><label className="secondary file-button">导入文件<input type="file" accept=".zip,.json,application/zip,application/json" aria-label="选择日记备份文件" onChange={event => {
             const file = event.target.files?.[0]; event.target.value = '';
             if (!file) return;
             if (file.size > 300 * 1024 * 1024) { setError('请选择小于 300 MB 的备份文件。'); return; }
-            setConfirm({ title: '恢复到当前微信账号？', text: '仅添加本机缺少的正式记录、目标、复盘和图片，并上传到当前账号的云端空间。请只导入你自己的备份。', action: async () => { try { const result = await importArchive(file, store, media, goalStore); setNotice(`恢复 ${result.imported} 条，跳过 ${result.skipped} 条。`); void synchronize(); } catch (failure) { if (failure instanceof DiaryError) throw failure; throw new DiaryError('BACKUP_READ', '文件无法读取，请重新选择文件，并确认它仍在本机可用。'); } } });
+            setConfirm({ title: '恢复到当前微信账号？', text: '仅添加本机缺少的正式记录、目标、复盘和图片，并上传到当前账号的云端空间。请只导入你自己的备份。', action: async () => { try { await importArchive(file, store, media, goalStore); void synchronize(); } catch (failure) { if (failure instanceof DiaryError) throw failure; throw new DiaryError('BACKUP_READ', '文件无法读取，请重新选择文件，并确认它仍在本机可用。'); } } });
           }} /></label></div></section>
         </div>}
         {settingsTab === 'mcp' && <div className="settings-panel" id="settings-panel-mcp" role="tabpanel" aria-labelledby="settings-tab-mcp">
-          <McpPanel api={api} openConfirm={options => setConfirm(options)} notify={message => setNotice(message)} />
+          <McpPanel api={api} openConfirm={options => setConfirm(options)} />
         </div>}
         {settingsTab === 'logout' && <div className="settings-panel" id="settings-panel-logout" role="tabpanel" aria-labelledby="settings-tab-logout">
           <section className="settings-section"><button className="secondary danger" onClick={() => void run(logout)}>退出登录</button></section>
@@ -839,10 +842,10 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
         if (hasRecord) ariaParts.push('有记录');
         if (goalEvents.length) ariaParts.push(`目标${goalEvents.map(event => presentGoalEvent(event, current).tag).join('、')}`);
         if (festivalNames) ariaParts.push(festivalNames);
-        return date ? <button key={date} className={`calendar-day ${weekend ? 'weekend' : ''} ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={ariaParts.join('，')} aria-pressed={date === selected} onClick={() => setSelected(date)}><span className={`calendar-day-number ${hasRecord ? 'has-record' : ''}`}>{Number(date.slice(8))}{hasRecord && <svg className="record-ring" viewBox="0 0 40 32" style={{ transform: `translate(-50%, -50%) rotate(${RING_TILTS[ring]}deg)` }} aria-hidden="true"><path d={RING_PATHS[ring]} /></svg>}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{goalKinds.has('created') && <i className="goal-dot created" />}{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className={`calendar-blank ${weekend ? 'weekend' : ''}`} key={`blank-${index}`} />;
+        return date ? <button key={date} className={`calendar-day ${weekend ? 'weekend' : ''} ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={ariaParts.join('，')} aria-pressed={date === selected} onClick={() => setSelected(date)}><span className={`calendar-day-number ${hasRecord ? 'has-record' : ''}`}>{Number(date.slice(8))}{hasRecord && <svg className="record-ring" viewBox="0 0 40 32" style={{ transform: `translate(-50%, -50%) rotate(${RING_TILTS[ring]}deg)` }} aria-hidden="true"><path d={RING_PATHS[ring]} /></svg>}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className={`calendar-blank ${weekend ? 'weekend' : ''}`} key={`blank-${index}`} />;
       })}</div>
-      <p className="calendar-legend"><span><i className="legend-ring" /> 有记录</span><span><i className="goal-dot created" /> 开始</span><span><i className="goal-dot deadline" /> 截止</span><span><i className="goal-dot ended" /> 结束</span><span>点选日期，查看当天记录</span></p>
-      <p className="calendar-relative" aria-live="polite">{relativeDayLabel(selected, current)}</p>
+      <p className="calendar-legend"><span><i className="legend-ring" /> 有记录</span><span><i className="goal-dot deadline" /> 截止</span><span><i className="goal-dot ended" /> 结束</span></p>
+      <p className="calendar-relative" aria-live="polite">{relativeDayLabel(selected, current)} · {weekLabel(selected)}</p>
     </div>
     <section className="calendar-day-detail" aria-live="polite" aria-label={`${selected} 的记录`}>
       <div className="section-heading calendar-detail-heading"><h2 className="section-title">{dateTitle(selected)}</h2>{selectedFestivals.length > 0 && <span className="calendar-detail-festivals">{selectedFestivals.map(item => <span key={item.name} className={`festival-tag ${item.kind}`}>{item.name}</span>)}</span>}</div>

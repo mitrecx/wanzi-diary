@@ -53,6 +53,16 @@ export function relativeDayLabel(value: string, current = today()): string {
   if (days > 0) return `距离今天还有 ${days} 天`;
   return `距离今天已过去 ${Math.abs(days)} 天`;
 }
+export function weekLabel(value: string): string {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const weekday = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - weekday);
+  const weekYear = date.getUTCFullYear();
+  const yearStart = new Date(Date.UTC(weekYear, 0, 1));
+  const week = Math.ceil((((date.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${weekYear}年第${week}周`;
+}
 export function ringVariant(date: string, count = 8): number {
   let hash = 2166136261;
   for (let index = 0; index < date.length; index += 1) {
