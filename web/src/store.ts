@@ -30,7 +30,7 @@ export class DiaryStore {
       if (!item.current && !item.base?.entry) {
         const current = this.today();
         if (input.date > current) throw new DiaryError('FUTURE_DATE', '还不能记录未来的日期。');
-        if (!canCreateDate(input.date, current)) throw new DiaryError('PAST_DATE', '只能记录今天或昨天的日记或片段，更早的日期不能新增。');
+        if (!canCreateDate(input.date, current)) throw new DiaryError('PAST_DATE', '只能记录今天或昨天的日记或此刻动态，更早的日期不能新增。');
       }
       if (item.version !== expectedVersion) throw new DiaryError('LOCAL_CONFLICT', '这条记录在其他页面发生变化，请重新打开并核对版本。');
       if (item.conflict) throw new DiaryError('CONFLICT', '请先在版本核对中处理这条记录。');

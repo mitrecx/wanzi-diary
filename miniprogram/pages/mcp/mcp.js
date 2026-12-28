@@ -34,7 +34,7 @@ Page({
     if (this.data.working || this.data.loading || !this.data.configured) return;
     const name = this.data.connectionName.trim();
     if (!name) { this.setData({ error: '请先给连接起一个名字。' }); return; }
-    wx.showModal({ title: '创建智能体连接？', content: '持有连接配置的智能体可读取你存入云端的全部日记和 Moments，不能修改或删除。配置包含专用密钥，请妥善保管，你可以随时撤销连接。', confirmText: '创建连接', confirmColor: '#214F43', success: async result => {
+    wx.showModal({ title: '创建智能体连接？', content: '持有连接配置的智能体可读取你存入云端的全部日记和此刻动态，不能修改或删除。配置包含专用密钥，请妥善保管，你可以随时撤销连接。', confirmText: '创建连接', confirmColor: '#214F43', success: async result => {
       if (!result.confirm) return;
       const epoch = this._epoch;
       this.setData({ working: true, error: '' });
@@ -60,7 +60,7 @@ Page({
   onRevoke(event) {
     if (this.data.working) return;
     const id = event.currentTarget.dataset.id;
-    wx.showModal({ title: '撤销这个连接？', content: '对应智能体将不能继续读取云端记录。已经由外部智能体获取的内容不会随之删除，你的日记和片段也不会删除。', confirmText: '撤销连接', confirmColor: '#9A4637', success: async result => {
+    wx.showModal({ title: '撤销这个连接？', content: '对应智能体将不能继续读取云端记录。已经由外部智能体获取的内容不会随之删除，你的日记和此刻动态也不会删除。', confirmText: '撤销连接', confirmColor: '#9A4637', success: async result => {
       if (!result.confirm) return;
       const epoch = this._epoch;
       this.setData({ working: true, error: '' });

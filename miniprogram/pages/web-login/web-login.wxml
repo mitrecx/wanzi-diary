@@ -8,7 +8,7 @@
     <button class="login-confirm" bindtap="onScan" loading="{{working}}" disabled="{{working}}">扫描电脑二维码</button>
   </block>
   <block wx:elif="{{state === 'waiting'}}">
-    <view class="login-description">你正在允许以下网站访问你的云端日记与 Moments。</view>
+    <view class="login-description">你正在允许以下网站访问你的云端日记与此刻动态。</view>
     <view class="login-origin">{{origin}}</view>
     <view class="login-description">请确认这是你本人打开的电脑页面。此操作不会自动开启手机端的云同步，也不会上传手机上仅本地保存的记录。</view>
     <button class="login-confirm" bindtap="onConfirm" loading="{{working}}" disabled="{{working}}">确认登录电脑端</button>

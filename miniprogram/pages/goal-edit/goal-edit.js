@@ -1,77 +1,79 @@
-const { formatDate, shiftDate } = require('../../lib/calendar');
-const { parseDayCount, deadlineFromDays, remainingDays } = require('../../lib/goal-store');
+const { formatDate, isValidDate, shiftDate } = require('../../lib/calendar');
+const { parseDayCount, deadlineFromDays, remainingDays, DAY_COUNT_LIMIT } = require('../../lib/goal-store');
 const { protectPage } = require('../../lib/presentation');
 
-function dayCountFor(deadline, today) {
+function daysFor(deadline, today) {
   const difference = remainingDays(deadline, today);
-  return String(difference >= 1 && difference <= 3650 ? difference : 1);
+  return difference >= 0 && difference <= DAY_COUNT_LIMIT ? String(difference) : '';
 }
 
 Page({
-  data: { id: '', title: '', mode: 'days', dateValue: '', days: '30', deadline: '', daysPreview: '', today: '', originalDeadline: '', titleLength: 0, canSave: false, saving: false, error: '', editing: false },
+  data: { id: '', title: '', dateValue: '', days: '', maxDate: '', daysHint: '', daysInvalid: false, today: '', originalDeadline: '', titleLength: 0, canSave: false, saving: false, error: '', editing: false },
   onLoad(query = {}) {
     protectPage();
     const today = formatDate(new Date());
+    const maxDate = shiftDate(today, DAY_COUNT_LIMIT);
     try {
       if (query.id) {
         const id = decodeURIComponent(query.id);
         const goal = getApp().getGoalStore().getGoal(id);
         if (!goal) throw new Error('这个目标已不存在。');
-        const days = dayCountFor(goal.deadline, today);
-        if (goal.status !== 'active') {
-          wx.setNavigationBarTitle({ title: '目标' });
-          this.setData({ id, title: goal.title, mode: 'date', dateValue: goal.deadline, days, deadline: goal.deadline, daysPreview: `截止 ${goal.deadline}（剩余 ${days} 天）`, today, originalDeadline: goal.deadline, titleLength: Array.from(goal.title).length, editing: true, error: '已结束的目标不能修改。' });
-          return;
-        }
-        wx.setNavigationBarTitle({ title: '编辑目标' });
-        this.setData({ id, title: goal.title, mode: 'date', dateValue: goal.deadline, days, deadline: goal.deadline, daysPreview: `截止 ${goal.deadline}（剩余 ${days} 天）`, today, originalDeadline: goal.deadline, titleLength: Array.from(goal.title).length, canSave: true, editing: true });
+        const days = daysFor(goal.deadline, today);
+        const daysHint = this.daysHintFor(goal.deadline, today, false);
+        const ended = goal.status !== 'active';
+        wx.setNavigationBarTitle({ title: ended ? '目标' : '编辑目标' });
+        this.setData({ id, title: goal.title, dateValue: goal.deadline, days, maxDate, daysHint, daysInvalid: false, today, originalDeadline: goal.deadline, titleLength: Array.from(goal.title).length, editing: true, ...(ended ? { error: '已结束的目标不能修改。' } : {}) });
+        if (!ended) this.updateCanSave(goal.title, goal.deadline, false);
       } else {
         const deadline = shiftDate(today, 30);
         wx.setNavigationBarTitle({ title: '新建目标' });
-        this.setData({ mode: 'days', dateValue: deadline, days: '30', deadline, daysPreview: `截止 ${deadline}（剩余 30 天）`, today, originalDeadline: '', editing: false });
+        this.setData({ dateValue: deadline, days: '30', maxDate, daysHint: '', daysInvalid: false, today, originalDeadline: '', editing: false });
+        this.updateCanSave('', deadline, false);
       }
     } catch (error) { this.setData({ error: error.message }); }
   },
   onShow() { protectPage(); },
-  updateCanSave(title, deadline) {
+  daysHintFor(dateValue, today, daysInvalid) {
+    if (daysInvalid) return `请输入 0 至 ${DAY_COUNT_LIMIT} 的整数天数。`;
+    const difference = remainingDays(dateValue, today);
+    if (difference < 0) return `已过期 ${Math.abs(difference)} 天，填写新的天数或选择新日期即可调整。`;
+    if (difference > DAY_COUNT_LIMIT) return `距截止超过 ${DAY_COUNT_LIMIT} 天，填写新的天数或选择新日期即可调整。`;
+    return '';
+  },
+  updateCanSave(title, dateValue, daysInvalid) {
     const clean = typeof title === 'string' ? title.trim() : '';
     const length = Array.from(clean).length;
-    const deadlineOk = typeof deadline === 'string' && deadline.length === 10 && (deadline >= this.data.today || (this.data.editing && deadline === this.data.originalDeadline));
-    this.setData({ titleLength: Array.from(typeof title === 'string' ? title : '').length, canSave: length >= 1 && length <= 40 && deadlineOk });
+    const dateOk = isValidDate(dateValue) && ((dateValue >= this.data.today && dateValue <= this.data.maxDate) || (this.data.editing && dateValue === this.data.originalDeadline));
+    this.setData({ titleLength: Array.from(typeof title === 'string' ? title : '').length, canSave: length >= 1 && length <= 40 && dateOk && !daysInvalid });
   },
   onTitleInput(event) {
     const title = event.detail.value;
     this.setData({ title, error: '' });
-    this.updateCanSave(title, this.data.deadline);
-  },
-  onMode(event) {
-    const mode = event.currentTarget.dataset.mode;
-    if (!['date', 'days'].includes(mode) || mode === this.data.mode) return;
-    if (mode === 'days') {
-      const days = dayCountFor(this.data.dateValue || shiftDate(this.data.today, 30), this.data.today);
-      const parsed = parseDayCount(days);
-      const deadline = parsed !== null ? deadlineFromDays(parsed, this.data.today) : this.data.deadline;
-      this.setData({ mode, days, deadline, daysPreview: `截止 ${deadline}（剩余 ${parsed} 天）`, error: '' });
-      this.updateCanSave(this.data.title, deadline);
-      return;
-    }
-    const parsed = parseDayCount(this.data.days);
-    const dateValue = parsed !== null ? deadlineFromDays(parsed, this.data.today) : (this.data.dateValue || shiftDate(this.data.today, 30));
-    this.setData({ mode: 'date', dateValue, deadline: dateValue, error: '' });
-    this.updateCanSave(this.data.title, dateValue);
+    this.updateCanSave(title, this.data.dateValue, this.data.daysInvalid);
   },
   onDeadlineChange(event) {
     const dateValue = event.detail.value;
-    this.setData({ dateValue, deadline: dateValue, error: '' });
-    this.updateCanSave(this.data.title, dateValue);
+    if (!isValidDate(dateValue)) { this.setData({ error: '请选择有效的截止日期。' }); return; }
+    const difference = remainingDays(dateValue, this.data.today);
+    if (difference < 0 || difference > DAY_COUNT_LIMIT) {
+      this.setData({ error: difference < 0 ? '截止日期不能早于今天。' : `截止日期最多选择今天之后 ${DAY_COUNT_LIMIT} 天。` });
+      return;
+    }
+    const days = String(difference);
+    this.setData({ dateValue, days, daysInvalid: false, daysHint: this.daysHintFor(dateValue, this.data.today, false), error: '' });
+    this.updateCanSave(this.data.title, dateValue, false);
   },
   onDaysInput(event) {
     const days = event.detail.value;
     const parsed = parseDayCount(days);
-    const deadline = parsed !== null ? deadlineFromDays(parsed, this.data.today) : '';
-    const daysPreview = parsed !== null ? `截止 ${deadline}（剩余 ${parsed} 天）` : '请输入 1 至 3650 的整数天数。';
-    this.setData({ days, deadline, daysPreview, error: '' });
-    this.updateCanSave(this.data.title, deadline);
+    if (parsed === null) {
+      this.setData({ days, daysInvalid: true, daysHint: this.daysHintFor(this.data.dateValue, this.data.today, true), error: '' });
+      this.updateCanSave(this.data.title, this.data.dateValue, true);
+      return;
+    }
+    const dateValue = deadlineFromDays(parsed, this.data.today);
+    this.setData({ days, dateValue, daysInvalid: false, daysHint: '', error: '' });
+    this.updateCanSave(this.data.title, dateValue, false);
   },
   onSave() {
     if (this.data.saving || !this.data.canSave) return;
@@ -81,9 +83,9 @@ Page({
       if (this.data.editing) {
         const goal = store.getGoal(this.data.id);
         if (!goal) throw new Error('这个目标已不存在。');
-        store.updateGoal(goal.id, { title: this.data.title, deadline: this.data.deadline }, goal.revision);
+        store.updateGoal(goal.id, { title: this.data.title, deadline: this.data.dateValue }, goal.revision);
       } else {
-        store.createGoal({ title: this.data.title, deadline: this.data.deadline });
+        store.createGoal({ title: this.data.title, deadline: this.data.dateValue });
       }
       if (getApp().requestSync) getApp().requestSync();
       wx.navigateBack();

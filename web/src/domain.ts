@@ -45,6 +45,29 @@ export function dateLabel(value: string, current = today()): string {
   return `${month}月${day}日`;
 }
 export const canCreateDate = (value: string, current = today()) => value === current || value === shiftDate(current, -1);
+export function relativeDayLabel(value: string, current = today()): string {
+  const [year, month, day] = value.split('-').map(Number);
+  const [currentYear, currentMonth, currentDay] = current.split('-').map(Number);
+  const days = Math.round((Date.UTC(year, month - 1, day) - Date.UTC(currentYear, currentMonth - 1, currentDay)) / 86400000);
+  if (days === 0) return '今天';
+  if (days > 0) return `距离今天还有 ${days} 天`;
+  return `距离今天已过去 ${Math.abs(days)} 天`;
+}
+export function ringVariant(date: string, count = 8): number {
+  let hash = 2166136261;
+  for (let index = 0; index < date.length; index += 1) {
+    hash ^= date.charCodeAt(index);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash % count;
+}
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export function seasonOfMonth(month: number): Season {
+  if (month >= 3 && month <= 5) return 'spring';
+  if (month >= 6 && month <= 8) return 'summer';
+  if (month >= 9 && month <= 11) return 'autumn';
+  return 'winter';
+}
 export function dateParts(value: string): { year: number; month: number; day: number; dayText: string; weekday: string } {
   const [year, month, day] = value.split('-').map(Number);
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -74,13 +97,13 @@ export function normalizeAttachments(value: unknown): Attachment[] {
 }
 
 export function normalize(input: EntryInput, allowEmpty = false): EntryInput & { attachments: Attachment[] } {
-  if (!input || !Object.hasOwn(limits, input.type)) throw new DiaryError('INVALID_TYPE', '请选择日记或片段。');
+  if (!input || !Object.hasOwn(limits, input.type)) throw new DiaryError('INVALID_TYPE', '请选择日记或此刻动态。');
   if (!validDate(input.date)) throw new DiaryError('INVALID_DATE', '请选择有效日期。');
   if (typeof input.content !== 'string') throw new DiaryError('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
   const content = input.content.replace(/\r\n?/g, '\n');
   const attachments = normalizeAttachments(input.attachments);
   if (!allowEmpty && !content.trim() && !attachments.length) throw new DiaryError('EMPTY_CONTENT', '写一点内容或添加图片再保存吧。');
-  if (chars(content) > limits[input.type]) throw new DiaryError('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '片段最多一千字，请精简后保存。');
+  if (chars(content) > limits[input.type]) throw new DiaryError('TOO_LONG', input.type === 'diary' ? '日记最多一万字，请精简后保存。' : '此刻动态最多一千字，请精简后保存。');
   const title = (input.title || '').trim();
   if (chars(title) > 40) throw new DiaryError('TITLE_TOO_LONG', '标题最多 40 字。');
   const rawPlace = input.place === undefined ? '' : input.place;

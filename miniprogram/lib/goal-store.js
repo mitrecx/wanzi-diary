@@ -85,7 +85,7 @@ function parseDayCount(value) {
   const text = typeof value === 'number' ? String(value) : value;
   if (typeof text !== 'string' || !/^\d+$/.test(text)) return null;
   const days = Number(text);
-  return Number.isSafeInteger(days) && days >= 1 && days <= DAY_COUNT_LIMIT ? days : null;
+  return Number.isSafeInteger(days) && days >= 0 && days <= DAY_COUNT_LIMIT ? days : null;
 }
 
 function deadlineFromDays(days, today = formatDate(new Date())) {
@@ -117,6 +117,38 @@ function countdownLabel(goal, today = formatDate(new Date())) {
   if (days > 0) return `剩余 ${days} 天`;
   if (days === 0) return '今天截止';
   return `已过期 ${Math.abs(days)} 天`;
+}
+
+function localDateOf(value) {
+  if (typeof value !== 'string' || !value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return formatDate(date);
+}
+
+const EVENT_ORDER = { created: 0, deadline: 1, ended: 2 };
+
+function goalCalendarEvents(goals = []) {
+  const events = [];
+  goals.forEach(goal => {
+    if (!goal || !goal.id) return;
+    const createdDate = localDateOf(goal.createdAt);
+    if (createdDate) events.push({ key: `${goal.id}:created`, goalId: goal.id, title: goal.title, date: createdDate, kind: 'created', status: goal.status, deadline: goal.deadline, endedAt: null });
+    if (goal.status === 'active') events.push({ key: `${goal.id}:deadline`, goalId: goal.id, title: goal.title, date: goal.deadline, kind: 'deadline', status: goal.status, deadline: goal.deadline, endedAt: null });
+    const endedDate = localDateOf(goal.endedAt);
+    if (endedDate) events.push({ key: `${goal.id}:ended`, goalId: goal.id, title: goal.title, date: endedDate, kind: 'ended', status: goal.status, deadline: goal.deadline, endedAt: goal.endedAt });
+  });
+  return events.sort((first, second) => first.date.localeCompare(second.date) || EVENT_ORDER[first.kind] - EVENT_ORDER[second.kind] || first.deadline.localeCompare(second.deadline) || first.goalId.localeCompare(second.goalId));
+}
+
+function presentGoalEvent(event, today = formatDate(new Date())) {
+  if (event.kind === 'created') return { ...event, tag: '开始', meta: `截止 ${event.deadline}` };
+  if (event.kind === 'deadline') return { ...event, tag: '截止', meta: countdownLabel({ status: 'active', deadline: event.deadline }, today) };
+  return { ...event, tag: statusLabel(event.status), meta: formatEndedTime(event.endedAt).slice(11) };
+}
+
+function goalEventsOnDate(goals = [], date, today = formatDate(new Date())) {
+  return goalCalendarEvents(goals).filter(event => event.date === date).map(event => presentGoalEvent(event, today));
 }
 
 function createGoalStore(storage, options = {}) {
@@ -365,4 +397,4 @@ function createGoalStore(storage, options = {}) {
   return { getGoal, getReview, listGoals, listReviews, createGoal, updateGoal, setGoalStatus, deleteGoal, createReview, updateReview, deleteReview, discardReview, applyRemote, exportBackup, validateBackup, validateBackupObject, importData, removeRecords, subscribe };
 }
 
-module.exports = { createGoalStore, DiaryError, validateGoal, validateReview, remainingDays, countdownLabel, statusLabel, formatEndedTime, endedLabel, parseDayCount, deadlineFromDays, GOAL_ID, REVIEW_ID, TITLE_LIMIT, REVIEW_LIMIT, DAY_COUNT_LIMIT };
+module.exports = { createGoalStore, DiaryError, validateGoal, validateReview, remainingDays, countdownLabel, statusLabel, formatEndedTime, endedLabel, parseDayCount, deadlineFromDays, goalCalendarEvents, goalEventsOnDate, presentGoalEvent, GOAL_ID, REVIEW_ID, TITLE_LIMIT, REVIEW_LIMIT, DAY_COUNT_LIMIT };

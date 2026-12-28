@@ -3,14 +3,17 @@ import type { FormEvent, ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Api, apiBase } from './api';
 import { exportArchive, importArchive } from './backup';
-import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, shiftDate, shiftMonth, today, words } from './domain';
+import { canCreateDate, chars, dateParts, dateTitle, DiaryError, limits, monthGrid, relativeDayLabel, ringVariant, seasonOfMonth, shiftDate, shiftMonth, today, words } from './domain';
 import type { Attachment, Entry, EntryInput, Kind, LoginRequest, McpConnection, Session } from './domain';
 import { MediaStore } from './media';
 import { Assistant } from './Assistant';
 import { IndexedRepository } from './repository';
 import type { Account, Item } from './repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
-import { GoalStore, goalPendingOf } from './goal-store';
+import { GoalStore, goalPendingOf, goalsOf } from './goal-store';
+import { goalCalendarEvents, presentGoalEvent } from './goal-domain';
+import type { Goal } from './goal-domain';
+import { festivalsOnDate } from './festivals';
 import { GoalList, GoalDetail, GoalEditor } from './Goals';
 import { canonicalPath, editorPath, goalPath, parseRoute, routePath } from './routes';
 import type { EditorReturn, EditorTarget, GoalRoute, SettingsTab, View } from './routes';
@@ -21,6 +24,17 @@ type WorkspaceContext = { userId: string; store: DiaryStore; media: MediaStore; 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : '操作未完成，请重试。';
 const newMomentId = () => `moment-${crypto.randomUUID()}`;
 const scopeFor = (userId: string) => `${location.origin}${apiBase}|${userId}`;
+const RING_PATHS = [
+  'M15.6 5.8C18.9 6 32 4.9 35 7.2C38.1 9.6 36.7 16.6 34.1 19.8C31.5 23 24.4 26.5 19.3 26.6C14.1 26.6 5.4 23.1 3.2 20.1C0.9 17.1 2.6 10.9 6 8.3C9.4 5.8 20.5 5.4 23.4 4.9',
+  'M7 6.8C9.3 6.4 16.8 4.1 21 4.6C25.2 5.2 29.5 7.3 32.1 9.9C34.7 12.6 37.7 17.4 36.6 20.3C35.6 23.2 29.9 26.1 26 27.5C22.1 28.9 16.4 29.7 13 28.5C9.6 27.3 6.8 23.6 5.6 20.3C4.3 17 3.5 11.4 5.5 8.6C7.4 5.8 15.5 4.4 17.5 3.6',
+  'M23.9 4.8C25.7 5.8 33.1 8.5 35 11.2C36.8 13.9 36.2 18 34.8 20.7C33.4 23.3 30.3 26.2 26.4 27.1C22.5 28.1 15.2 27.9 11.3 26.6C7.4 25.3 4 21.8 3.2 19.1C2.4 16.4 4 12.8 6.5 10.5C8.9 8.2 13.6 6 17.7 5.4C21.8 4.8 28.9 6.6 31.1 6.8',
+  'M14.8 3.5C17.1 3.9 25.1 3.5 28.7 5.7C32.4 8 36.8 13.5 36.5 17.1C36.1 20.8 30.8 25.9 26.6 27.5C22.4 29.1 15.1 28.6 11.4 26.8C7.7 25 4.3 20.5 4.3 16.9C4.2 13.3 7.7 7.1 11.2 5.2C14.7 3.3 22.7 5.3 25 5.3',
+  'M31 6.4C31.7 8.5 36.7 15.2 35.4 18.8C34.1 22.4 28.2 27.5 23.4 28.1C18.6 28.6 9.5 25.2 6.5 22.1C3.5 19 2.8 12.7 5.3 9.5C7.7 6.3 16.3 2.5 21.2 2.9C26.2 3.3 32.6 10.3 34.8 11.8',
+  'M21.8 4.7C24.2 6.1 35 9.6 36 12.7C37.1 15.9 31.9 21.7 27.9 23.7C23.9 25.8 16.3 26.8 12.2 25.1C8.2 23.4 2.9 16.9 3.6 13.5C4.3 10.2 11.5 6.1 16.4 5.2C21.3 4.3 30.3 7.6 33.1 8.1',
+  'M13 4.6C15.3 4.6 23.4 3.1 26.8 4.7C30.2 6.2 32.4 10.5 33.6 13.8C34.9 17.1 36.1 22 34.3 24.5C32.6 27.1 27.2 29 23.2 29.2C19.3 29.5 13.6 28 10.5 26C7.4 24 4.8 20.3 4.5 17.2C4.2 14.1 5.8 9.6 8.7 7.3C11.6 4.9 19.7 3.7 21.9 2.9',
+  'M31 6.6C32 7.9 36.9 11.9 37.1 14.8C37.2 17.6 34.9 21.4 32.2 23.7C29.4 25.9 24.6 28.2 20.6 28.3C16.7 28.5 11.6 26.6 8.6 24.5C5.5 22.5 2.2 18.7 2.4 16C2.6 13.3 6.3 10.2 9.6 8.4C12.8 6.6 17.4 5 21.8 5C26.1 5 33.3 7.8 35.6 8.3'
+];
+const RING_TILTS = [-4, 3, -6, 5, -2, 7, -5, 2];
 
 function Icon({ name }: { name: string }) {
   const paths: Record<string, ReactNode> = {
@@ -77,7 +91,7 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
   function requestCreate() {
     const value = name.trim();
     if (!value || working || loading || !configured) return;
-    openConfirm({ title: '创建智能体连接？', text: '持有连接配置的智能体可只读查询你存入云端的全部日记和 Moments，不能修改或删除。密钥只展示一次，请妥善保管，可随时撤销。', confirmLabel: '创建连接', action: async () => {
+    openConfirm({ title: '创建智能体连接？', text: '持有连接配置的智能体可只读查询你存入云端的全部日记和此刻动态，不能修改或删除。密钥只展示一次，请妥善保管，可随时撤销。', confirmLabel: '创建连接', action: async () => {
       setWorking(true); setError('');
       try {
         const created = await api.createMcpConnection(value);
@@ -91,7 +105,7 @@ function McpPanel({ api, openConfirm, notify }: { api: Api; openConfirm: (option
   }
   function requestRevoke(connection: McpConnection) {
     if (working) return;
-    openConfirm({ title: '撤销这个连接？', text: '对应智能体将不能继续读取云端记录。已经由外部智能体获取的内容不会随之删除，你的日记和片段也不会删除。', confirmLabel: '撤销连接', action: async () => {
+    openConfirm({ title: '撤销这个连接？', text: '对应智能体将不能继续读取云端记录。已经由外部智能体获取的内容不会随之删除，你的日记和此刻动态也不会删除。', confirmLabel: '撤销连接', action: async () => {
       setWorking(true); setError('');
       try {
         await api.revokeMcpConnection(connection.id);
@@ -310,7 +324,7 @@ function useEntryOverflow(key: string) {
 }
 
 function CollapseToggle({ collapsed, onClick, entryId }: { collapsed: boolean; onClick: () => void; entryId: string }) {
-  return <button type="button" className="entry-toggle" aria-label={`${collapsed ? '展开' : '折叠'}${entryId.startsWith('diary:') ? '日记' : '片段'}`} aria-expanded={!collapsed} onClick={event => { event.stopPropagation(); onClick(); }}>
+  return <button type="button" className="entry-toggle" aria-label={`${collapsed ? '展开' : '折叠'}${entryId.startsWith('diary:') ? '日记' : '此刻动态'}`} aria-expanded={!collapsed} onClick={event => { event.stopPropagation(); onClick(); }}>
     <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} />
   </button>;
 }
@@ -583,16 +597,16 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
           <div className="empty-diary-copy">昨天忘了写？现在还来得及补上。</div>
           <button className="primary write-diary" onClick={() => openEditor({ type: 'diary', date }, 'journal')}>补写昨天的日记 <span>＋</span></button>
         </div> : <div className="paper-card empty-diary"><div className="empty-diary-title">这一天没有日记</div></div>}
-        <section className="moments-pane" aria-label="当天的 Moments">
-          <div className="section-heading"><h2 className="section-title">此刻片段 <span className="section-meta">{moments.length} 则</span></h2>{canCreate && <button className="text-button write-moment" onClick={() => openEditor({ type: 'moment', date, id: newMomentId() }, 'journal')}><Icon name="plus" />记一刻</button>}</div>
+        <section className="moments-pane" aria-label="当天的此刻动态">
+          <div className="section-heading"><h2 className="section-title">此刻动态 <span className="section-meta">{moments.length} 则</span></h2>{canCreate && <button className="text-button write-moment" onClick={() => openEditor({ type: 'moment', date, id: newMomentId() }, 'journal')}><Icon name="plus" />记一刻</button>}</div>
           {moments.length ? <div className="moment-list">{moments.map(entry => <article className="moment-entry" key={entry.id}>
             <div className="moment-time"><span>{new Date(entry.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>{entry.content && overflowing[entry.id] && <CollapseToggle collapsed={collapsed.has(entry.id)} onClick={() => toggleCollapsed(entry.id)} entryId={entry.id} />}</div>
             {entry.content && <p className={`entry-body ${collapsed.has(entry.id) ? 'collapsed' : ''}`} data-entry-body={entry.id} data-collapse-lines="6">{entry.content}</p>}
-            <div className="entry-foot moment-footer"><span className="moment-actions"><button className="entry-action" onClick={() => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'journal')}>编辑</button><button className="entry-action danger" onClick={() => setConfirm({ title: '删除这个 Moment？', text: '删除会同步到其他设备，不影响当天日记和其他片段。', action: async () => { await store.remove(entry.id, state.items[entry.id].version); await afterSave(); } })}>删除</button></span></div>
-          </article>)}</div> : <div className="empty-moments">{isToday ? <>不用等到一天结束。<div>有感而发的时候，就记一刻。</div></> : canCreate ? <>昨天没有片段。<div>想起来了，也可以补记一刻。</div></> : '这一天没有片段。'}</div>}
+            <div className="entry-foot moment-footer"><span className="moment-actions"><button className="entry-action" onClick={() => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'journal')}>编辑</button><button className="entry-action danger" onClick={() => setConfirm({ title: '删除这条动态？', text: '删除会同步到其他设备，不影响当天日记和其他动态。', action: async () => { await store.remove(entry.id, state.items[entry.id].version); await afterSave(); } })}>删除</button></span></div>
+          </article>)}</div> : <div className="empty-moments">{isToday ? <>不用等到一天结束。<div>有感而发的时候，就记一刻。</div></> : canCreate ? <>昨天没有动态。<div>想起来了，也可以补记一刻。</div></> : '这一天没有动态。'}</div>}
         </section>
       </div>}
-      {view === 'calendar' && <Calendar entries={entries} media={media} onPreview={openPhoto} initialDate={calendarInitialDate} onEditDiary={nextDate => openEditor({ type: 'diary', date: nextDate }, 'calendar')} onEditMoment={entry => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'calendar')} />}
+      {view === 'calendar' && <Calendar entries={entries} goals={goalsOf(state)} media={media} onPreview={openPhoto} initialDate={calendarInitialDate} onEditDiary={nextDate => openEditor({ type: 'diary', date: nextDate }, 'calendar')} onEditMoment={entry => openEditor({ type: 'moment', date: entry.date, id: entry.id }, 'calendar')} onOpenGoal={goalId => writeGoalRoute({ goalId, editing: false })} />}
       {view === 'search' && <Search state={state} select={async (entry) => { await synchronize(); select(entry.date); }} />}
       {view === 'goals' && (goalRoute.editing
         ? <GoalEditor key={goalRoute.goalId || 'new'} state={state} goalStore={goalStore} goalId={goalRoute.goalId} notify={message => setNotice(message)} changed={() => { void synchronize(); }} draftChanged={dirty => { goalDraft.current = dirty; }} onDone={() => {
@@ -615,9 +629,9 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
             <button type="button" className="text-button editor-back" onClick={requestCloseEditor}>← 返回</button>
             <h1 className="editor-page-date">{dateTitle(editorTarget.date)}</h1>
           </header>
-          <p className="muted">只能记录今天或昨天的日记或片段，更早的日期不能新增。</p>
+          <p className="muted">只能记录今天或昨天的日记或动态，更早的日期不能新增。</p>
         </section>;
-        return <section className="editor-page" aria-label={editingDiary ? '编辑日记' : '编辑片段'}>
+        return <section className="editor-page" aria-label={editingDiary ? '编辑日记' : '编辑此刻动态'}>
           <header className="editor-page-header">
             <button type="button" className="text-button editor-back" onClick={requestCloseEditor}>← 返回</button>
             <h1 className="editor-page-date">{dateTitle(editorTarget.date)}</h1>
@@ -634,10 +648,10 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
             setEditing={value => { editing.current = value; }}
             registerSave={save => { editorSave.current = save; }}
             onPreviewPhoto={openPhoto}
-            saved={() => finishEditing(editingDiary ? '日记已保存。' : 'Moment 已保存。')}
+            saved={() => finishEditing(editingDiary ? '日记已保存。' : '此刻动态已保存。')}
             remove={editingDiary && entry?.current ? () => setConfirm({
               title: '删除这篇日记？',
-              text: '删除会同步到其他设备。当天的 Moments 会继续保留。',
+              text: '删除会同步到其他设备。当天的动态会继续保留。',
               action: async () => { await store.remove(entryId, entry.version); await finishEditing('日记已删除。'); }
             }) : undefined}
           />
@@ -650,7 +664,7 @@ function Workspace({ context, onExit }: { context: WorkspaceContext; onExit: () 
           </button>)}
         </div>
         {settingsTab === 'storage' && <div className="settings-panel" id="settings-panel-storage" role="tabpanel" aria-labelledby="settings-tab-storage">
-          <section className="settings-section"><h3>云端存储</h3><dl className="storage-facts"><div><dt>日记</dt><dd>{entries.filter(entry => entry.type === 'diary').length} 篇</dd></div><div><dt>Moments</dt><dd>{entries.filter(entry => entry.type === 'moment').length} 则</dd></div><div><dt>写下的字</dt><dd>{entries.reduce((total, entry) => total + words(entry.content), 0).toLocaleString()}</dd></div></dl></section>
+          <section className="settings-section"><h3>云端存储</h3><dl className="storage-facts"><div><dt>日记</dt><dd>{entries.filter(entry => entry.type === 'diary').length} 篇</dd></div><div><dt>此刻动态</dt><dd>{entries.filter(entry => entry.type === 'moment').length} 则</dd></div><div><dt>写下的字</dt><dd>{entries.reduce((total, entry) => total + words(entry.content), 0).toLocaleString()}</dd></div></dl></section>
           <section className="settings-section"><h3>写作设置</h3>
             <label className="setting-toggle"><input type="checkbox" checked={autoLocation} disabled={locationWorking} onChange={event => toggleAutoLocation(event.target.checked)} /><span><strong>自动记录位置与天气</strong><small>开启后，写今天的日记时会自动获取地点和天气，可在日记里手动修改。默认关闭。</small></span></label>
             {locationError && <p className="error" role="alert">{locationError}</p>}
@@ -765,7 +779,7 @@ function Editor({ store, media, id, type, date, item, autoLocation = false, setE
       <input aria-label="地点（选填）" placeholder="地点（选填）" value={input.place} maxLength={80} disabled={saving} onChange={event => change({ ...input, place: event.target.value })} autoComplete="off" />
       <input aria-label="天气（选填）" placeholder="天气（选填）" value={input.weather} maxLength={60} disabled={saving} onChange={event => change({ ...input, weather: event.target.value })} autoComplete="off" />
     </div>}
-    <label htmlFor={labelId} className="sr-only">{type === 'diary' ? '日记正文' : 'Moment 正文'}</label>
+    <label htmlFor={labelId} className="sr-only">{type === 'diary' ? '日记正文' : '此刻动态正文'}</label>
     <textarea id={labelId} className="writing-area" value={input.content} disabled={saving} placeholder={placeholder} onChange={event => change({ ...input, content: event.target.value })} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} spellCheck={false} />
     <div className="editor-photos">
       {attachments.map((attachment, index) => <PhotoTile key={attachment.id} media={media} attachment={attachment} onPreview={onPreviewPhoto ? () => onPreviewPhoto(attachments, index) : undefined}>
@@ -783,30 +797,64 @@ function Editor({ store, media, id, type, date, item, autoLocation = false, setE
     <div className="editor-photo-meta" aria-live="polite">{photoWorking ? '正在处理图片…' : attachments.length ? `已添加 ${attachments.length} / 9 张图片` : '可添加图片或拍照，最多 9 张'}</div>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="editor-meta"><span aria-live="polite">{dirty ? '有未保存的修改' : item?.current ? '已正式保存' : '尚未保存'}</span><span className={over ? 'danger' : ''}>{chars(input.content).toLocaleString()} / {limits[type].toLocaleString()} 字</span></div>
-    <div className="editor-footer"><div>{remove && <button type="button" className="text-button danger" disabled={saving} onClick={remove}>删除日记</button>}</div><div className="save-actions"><button type="submit" className="primary" disabled={saving || photoWorking || over || empty || stale}>{saving ? '保存中…' : type === 'diary' ? item?.current ? '保存修改' : '保存日记' : '保存 Moment'}</button></div></div>
+    <div className="editor-footer"><div>{remove && <button type="button" className="text-button danger" disabled={saving} onClick={remove}>删除日记</button>}</div><div className="save-actions"><button type="submit" className="primary" disabled={saving || photoWorking || over || empty || stale}>{saving ? '保存中…' : type === 'diary' ? item?.current ? '保存修改' : '保存日记' : '保存此刻动态'}</button></div></div>
   </form>;
 }
-function Calendar({ entries, media, onPreview, initialDate, onEditDiary, onEditMoment }: { entries: Entry[]; media: MediaStore; onPreview: (attachments: Attachment[], index: number) => void; initialDate: string; onEditDiary: (date: string) => void; onEditMoment: (entry: Entry) => void }) {
+function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, onEditMoment, onOpenGoal }: { entries: Entry[]; goals: Goal[]; media: MediaStore; onPreview: (attachments: Attachment[], index: number) => void; initialDate: string; onEditDiary: (date: string) => void; onEditMoment: (entry: Entry) => void; onOpenGoal: (goalId: string) => void }) {
   const [month, setMonth] = useState(initialDate.slice(0, 7));
   const [selected, setSelected] = useState(initialDate);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const overflowing = useEntryOverflow(`${selected}:${entries.map(entry => `${entry.id}:${entry.content.length}`).join('|')}`);
   const toggleCollapsed = (id: string) => setCollapsed(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   useEffect(() => { setSelected(initialDate); setMonth(initialDate.slice(0, 7)); }, [initialDate]);
+  const current = today();
+  const monthNumber = Number(month.slice(5, 7));
+  const season = seasonOfMonth(monthNumber);
+  const events = goalCalendarEvents(goals);
+  const eventsByDate = new Map<string, typeof events>();
+  events.forEach(event => { const list = eventsByDate.get(event.date) || []; list.push(event); eventsByDate.set(event.date, list); });
+  const dayEvents = eventsByDate.get(selected) || [];
+  const selectedFestivals = festivalsOnDate(selected);
   const dayEntries = entries.filter(entry => entry.date === selected);
   const diary = dayEntries.find(entry => entry.type === 'diary');
   const moments = dayEntries.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
   return <section className="calendar-content">
-    <div className="calendar-heading"><button className="icon-button" aria-label="上个月" disabled={month <= '1000-01'} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button><h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2><button className="icon-button" aria-label="下个月" disabled={month >= today().slice(0, 7)} onClick={() => setMonth(shiftMonth(month, 1))}>›</button><button className="text-button" onClick={() => setMonth(today().slice(0, 7))}>本月</button></div>
-    <div className="calendar-week">{'一二三四五六日'.split('').map(value => <span key={value}>{value}</span>)}</div>
-    <div className="calendar-grid">{monthGrid(month).map((date, index) => {
-      const hasDiary = entries.some(entry => entry.date === date && entry.type === 'diary');
-      const count = entries.filter(entry => entry.date === date && entry.type === 'moment').length;
-      return date ? <button key={date} className={`calendar-day ${date === today() ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={`${date}，${hasDiary ? '有日记，' : ''}${count} 个 Moments`} aria-pressed={date === selected} disabled={date > today()} onClick={() => setSelected(date)}><span>{Number(date.slice(8))}</span><div className="day-markers">{hasDiary && <i className="diary-dot" />}{count > 0 && <i className="moment-dot" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
-    })}</div>
-    <p className="calendar-legend"><span><i className="diary-dot" /> 日记</span><span><i className="moment-dot" /> Moments</span><span>点选日期，查看当天记录</span></p>
+    <div className={`calendar-panel season-${season} month-${monthNumber}`}>
+      <div className="season-decor" aria-hidden="true"><i className="decor d1" /><i className="decor d2" /><i className="decor d3" /><i className="decor d4" /><i className="decor d5" /><i className="decor d6" /></div>
+      <div className="calendar-heading"><button className="icon-button" aria-label="上个月" disabled={month <= '1000-01'} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button><h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2><button className="icon-button" aria-label="下个月" disabled={month >= '9999-12'} onClick={() => setMonth(shiftMonth(month, 1))}>›</button><button className="text-button" onClick={() => { setMonth(current.slice(0, 7)); setSelected(current); }}>今天</button></div>
+      <div className="calendar-week">{'一二三四五六日'.split('').map((value, index) => <span key={value} className={index >= 5 ? 'weekend' : ''}>{value}</span>)}</div>
+      <div className="calendar-grid">{monthGrid(month).map((date, index) => {
+        const weekend = index % 7 >= 5;
+        const hasDiary = entries.some(entry => entry.date === date && entry.type === 'diary');
+        const count = entries.filter(entry => entry.date === date && entry.type === 'moment').length;
+        const hasRecord = hasDiary || count > 0;
+        const ring = date && hasRecord ? ringVariant(date, RING_PATHS.length) : 0;
+        const goalEvents = date ? eventsByDate.get(date) || [] : [];
+        const goalKinds = new Set(goalEvents.map(event => event.kind));
+        const festivals = date ? festivalsOnDate(date) : [];
+        const festivalNames = festivals.map(item => item.name).join('·');
+        const festivalText = festivals.length ? festivals[0].name : '';
+        const festivalKind = festivals.length ? festivals[0].kind : '';
+        const ariaParts = [date];
+        if (hasRecord) ariaParts.push('有记录');
+        if (goalEvents.length) ariaParts.push(`目标${goalEvents.map(event => presentGoalEvent(event, current).tag).join('、')}`);
+        if (festivalNames) ariaParts.push(festivalNames);
+        return date ? <button key={date} className={`calendar-day ${weekend ? 'weekend' : ''} ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={ariaParts.join('，')} aria-pressed={date === selected} onClick={() => setSelected(date)}><span className={`calendar-day-number ${hasRecord ? 'has-record' : ''}`}>{Number(date.slice(8))}{hasRecord && <svg className="record-ring" viewBox="0 0 40 32" style={{ transform: `translate(-50%, -50%) rotate(${RING_TILTS[ring]}deg)` }} aria-hidden="true"><path d={RING_PATHS[ring]} /></svg>}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{goalKinds.has('created') && <i className="goal-dot created" />}{goalKinds.has('deadline') && <i className="goal-dot deadline" />}{goalKinds.has('ended') && <i className="goal-dot ended" />}</div></button> : <span className={`calendar-blank ${weekend ? 'weekend' : ''}`} key={`blank-${index}`} />;
+      })}</div>
+      <p className="calendar-legend"><span><i className="legend-ring" /> 有记录</span><span><i className="goal-dot created" /> 开始</span><span><i className="goal-dot deadline" /> 截止</span><span><i className="goal-dot ended" /> 结束</span><span>点选日期，查看当天记录</span></p>
+      <p className="calendar-relative" aria-live="polite">{relativeDayLabel(selected, current)}</p>
+    </div>
     <section className="calendar-day-detail" aria-live="polite" aria-label={`${selected} 的记录`}>
-      <div className="section-heading calendar-detail-heading"><h2 className="section-title">{dateTitle(selected)}</h2></div>
+      <div className="section-heading calendar-detail-heading"><h2 className="section-title">{dateTitle(selected)}</h2>{selectedFestivals.length > 0 && <span className="calendar-detail-festivals">{selectedFestivals.map(item => <span key={item.name} className={`festival-tag ${item.kind}`}>{item.name}</span>)}</span>}</div>
+      {dayEvents.length > 0 && <section className="calendar-goals" aria-label="当天的目标">
+        <div className="section-heading calendar-goals-heading"><h2 className="section-title">目标 <span className="section-meta">{dayEvents.length}</span></h2></div>
+        <div className="calendar-goal-list">{dayEvents.map(event => { const view = presentGoalEvent(event, current); return <button key={event.key} type="button" className="calendar-goal-item" onClick={() => onOpenGoal(event.goalId)} aria-label={`${view.tag}，${view.title}${view.meta ? `，${view.meta}` : ''}`}>
+          <span className={`goal-event-tag ${view.kind} ${view.status}`}>{view.tag}</span>
+          <span className="calendar-goal-main"><span className="calendar-goal-title">{view.title}</span>{view.meta && <span className="calendar-goal-meta">{view.meta}</span>}</span>
+          <span className="calendar-goal-arrow" aria-hidden="true">›</span>
+        </button>; })}</div>
+      </section>}
+      <div className="section-heading calendar-diary-heading"><h2 className="section-title">日记</h2></div>
       {diary ? <article className="paper-card diary-card calendar-detail-card">
         <div className="entry-head"><span>{words(diary.content).toLocaleString()} 字</span>{diary.content && overflowing[diary.id] && <CollapseToggle collapsed={collapsed.has(diary.id)} onClick={() => toggleCollapsed(diary.id)} entryId={diary.id} />}</div>
         {(diary.place || diary.weather) && <div className="diary-place-weather">{[diary.place, diary.weather].filter(Boolean).join(' · ')}</div>}
@@ -814,13 +862,13 @@ function Calendar({ entries, media, onPreview, initialDate, onEditDiary, onEditM
         <EntryImages media={media} attachments={diary.attachments} onPreview={index => onPreview(diary.attachments, index)} />
         <div className="entry-foot"><button type="button" className="entry-action foot-action" onClick={() => onEditDiary(diary.date)}>编辑</button></div>
       </article> : <p className="muted calendar-empty">这一天没有日记</p>}
-      <div className="section-heading calendar-moments-heading"><h2 className="section-title">Moments <span className="section-meta">{moments.length} 则</span></h2></div>
+      <div className="section-heading calendar-moments-heading"><h2 className="section-title">此刻动态 <span className="section-meta">{moments.length} 则</span></h2></div>
       {moments.length ? <div className="moment-list">{moments.map(entry => <article className="moment-entry" key={entry.id}>
         <div className="moment-time"><span>{new Date(entry.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>{entry.content && overflowing[entry.id] && <CollapseToggle collapsed={collapsed.has(entry.id)} onClick={() => toggleCollapsed(entry.id)} entryId={entry.id} />}</div>
         {entry.content && <p className={`entry-body ${collapsed.has(entry.id) ? 'collapsed' : ''}`} data-entry-body={entry.id} data-collapse-lines="6">{entry.content}</p>}
         <EntryImages media={media} attachments={entry.attachments} onPreview={index => onPreview(entry.attachments, index)} />
         <div className="entry-foot"><button type="button" className="entry-action foot-action" onClick={() => onEditMoment(entry)}>编辑</button></div>
-      </article>)}</div> : <p className="muted calendar-empty">这一天没有 Moments</p>}
+      </article>)}</div> : <p className="muted calendar-empty">这一天没有动态</p>}
     </section>
   </section>;
 }
@@ -859,5 +907,5 @@ function Search({ state, select }: { state: Account; select: (entry: Entry) => P
       setWorking(false);
     }
   }
-  return <section className="search-content"><form onSubmit={search} className="search-form"><label className="search-input"><Icon name="search" /><input type="search" aria-label="搜索日记和 Moments" placeholder="搜索正文中的文字" value={query} maxLength={100} onChange={event => setQuery(event.target.value)} /></label><button className="primary" disabled={working || !query.trim()}>{working ? '搜索中…' : '搜索'}</button><label className="search-filter">记录类型<select aria-label="搜索记录类型" value={filter} onChange={event => { setFilter(event.target.value as Kind | 'all'); setResults(null); }}><option value="all">全部记录</option><option value="diary">日记</option><option value="moment">Moments</option></select></label></form>{notice && <p className="notice" role="status">{notice}</p>}{results ? <><p className="search-count" role="status">找到 {results.length} 条记录</p><div className="search-results">{results.map(entry => <button key={entry.id} className="search-result" onClick={() => void select(entry)}><small>{entry.date} · {entry.type === 'diary' ? '日记' : 'Moment'}</small><h3><Highlight text={entry.type === 'diary' ? (entry.title || entry.content.split('\n')[0].slice(0, 30) || '日记') : (entry.title || '那一刻的想法')} query={searched} /></h3><p><Highlight text={entry.content} query={searched} /></p></button>)}</div>{!results.length && <div className="empty-state"><h2>还没找到这句话</h2><p>试试更短的关键词，或换一种记录类型。</p></div>}</> : null}</section>;
+  return <section className="search-content"><form onSubmit={search} className="search-form"><label className="search-input"><Icon name="search" /><input type="search" aria-label="搜索日记和此刻动态" placeholder="搜索正文中的文字" value={query} maxLength={100} onChange={event => setQuery(event.target.value)} /></label><button className="primary" disabled={working || !query.trim()}>{working ? '搜索中…' : '搜索'}</button><label className="search-filter">记录类型<select aria-label="搜索记录类型" value={filter} onChange={event => { setFilter(event.target.value as Kind | 'all'); setResults(null); }}><option value="all">全部记录</option><option value="diary">日记</option><option value="moment">此刻动态</option></select></label></form>{notice && <p className="notice" role="status">{notice}</p>}{results ? <><p className="search-count" role="status">找到 {results.length} 条记录</p><div className="search-results">{results.map(entry => <button key={entry.id} className="search-result" onClick={() => void select(entry)}><small>{entry.date} · {entry.type === 'diary' ? '日记' : '此刻动态'}</small><h3><Highlight text={entry.type === 'diary' ? (entry.title || entry.content.split('\n')[0].slice(0, 30) || '日记') : (entry.title || '那一刻的想法')} query={searched} /></h3><p><Highlight text={entry.content} query={searched} /></p></button>)}</div>{!results.length && <div className="empty-state"><h2>还没找到这句话</h2><p>试试更短的关键词，或换一种记录类型。</p></div>}</> : null}</section>;
 }

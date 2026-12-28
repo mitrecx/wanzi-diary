@@ -1,23 +1,99 @@
 .calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 23px; }
 .calendar-heading .page-title { font-size: 25px; }
-.calendar-paper { padding: 12px 10px 14px; }
+.calendar-paper { position: relative; overflow: hidden; padding: 12px 10px 14px; background-color: #FFFCF6; background-image: radial-gradient(ellipse at var(--wash-pos-a, 14% 12%), var(--wash-a, rgba(240, 219, 148, .26)), transparent 58%), radial-gradient(ellipse at var(--wash-pos-b, 86% 86%), var(--wash-b, rgba(198, 196, 132, .2)), transparent 60%); --wash-a: rgba(240, 219, 148, .26); --wash-b: rgba(198, 196, 132, .2); --weekend-tint: rgba(200, 190, 160, .12); --motif-a: rgba(150, 150, 120, .3); --motif-b: rgba(180, 160, 130, .25); --wash-pos-a: 14% 12%; --wash-pos-b: 86% 86%; }
+.calendar-paper > .month-toolbar, .calendar-paper > .calendar-week, .calendar-paper > .calendar-grid, .calendar-paper > .calendar-legend, .calendar-paper > .calendar-relative { position: relative; z-index: 1; }
+.season-decor { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: .85; }
+.season-decor .decor { position: absolute; display: block; }
+.calendar-paper.month-1 { --wash-a: rgba(167, 198, 221, .28); --wash-b: rgba(220, 232, 242, .35); --weekend-tint: rgba(157, 189, 212, .12); --motif-a: rgba(255, 255, 255, .62); --motif-b: rgba(124, 158, 186, .32); --wash-pos-a: 88% 10%; --wash-pos-b: 10% 86%; }
+.calendar-paper.month-2 { --wash-a: rgba(185, 212, 228, .26); --wash-b: rgba(224, 235, 224, .25); --weekend-tint: rgba(171, 198, 214, .11); --motif-a: rgba(255, 255, 255, .62); --motif-b: rgba(128, 163, 176, .28); --wash-pos-a: 12% 12%; --wash-pos-b: 86% 86%; }
+.calendar-paper.month-3 { --wash-a: rgba(162, 205, 135, .28); --wash-b: rgba(242, 224, 150, .2); --weekend-tint: rgba(146, 190, 125, .12); --motif-a: rgba(96, 153, 96, .36); --motif-b: rgba(236, 170, 165, .32); --wash-pos-a: 10% 8%; --wash-pos-b: 92% 88%; }
+.calendar-paper.month-4 { --wash-a: rgba(240, 198, 196, .3); --wash-b: rgba(174, 211, 148, .22); --weekend-tint: rgba(222, 178, 178, .12); --motif-a: rgba(214, 137, 141, .35); --motif-b: rgba(110, 162, 108, .3); --wash-pos-a: 14% 10%; --wash-pos-b: 88% 84%; }
+.calendar-paper.month-5 { --wash-a: rgba(152, 203, 138, .3); --wash-b: rgba(245, 226, 166, .22); --weekend-tint: rgba(139, 189, 129, .12); --motif-a: rgba(77, 144, 93, .35); --motif-b: rgba(231, 186, 110, .3); --wash-pos-a: 8% 14%; --wash-pos-b: 90% 86%; }
+.calendar-paper.month-6 { --wash-a: rgba(206, 219, 150, .3); --wash-b: rgba(250, 224, 150, .26); --weekend-tint: rgba(224, 207, 130, .12); --motif-a: rgba(236, 176, 74, .34); --motif-b: rgba(226, 120, 84, .26); --wash-pos-a: 86% 6%; --wash-pos-b: 12% 90%; }
+.calendar-paper.month-7 { --wash-a: rgba(250, 216, 132, .34); --wash-b: rgba(244, 177, 122, .24); --weekend-tint: rgba(240, 204, 134, .13); --motif-a: rgba(236, 158, 64, .4); --motif-b: rgba(228, 111, 78, .3); --wash-pos-a: 84% 10%; --wash-pos-b: 10% 88%; }
+.calendar-paper.month-8 { --wash-a: rgba(247, 197, 132, .3); --wash-b: rgba(241, 165, 132, .22); --weekend-tint: rgba(238, 187, 139, .12); --motif-a: rgba(226, 131, 66, .36); --motif-b: rgba(209, 101, 78, .28); --wash-pos-a: 88% 8%; --wash-pos-b: 14% 86%; }
+.calendar-paper.month-9 { --wash-a: rgba(240, 219, 148, .3); --wash-b: rgba(198, 196, 132, .2); --weekend-tint: rgba(226, 201, 142, .12); --motif-a: rgba(204, 152, 61, .36); --motif-b: rgba(171, 132, 68, .28); --wash-pos-a: 12% 8%; --wash-pos-b: 88% 88%; }
+.calendar-paper.month-10 { --wash-a: rgba(242, 193, 125, .3); --wash-b: rgba(209, 139, 92, .22); --weekend-tint: rgba(233, 183, 125, .12); --motif-a: rgba(196, 107, 54, .38); --motif-b: rgba(220, 154, 66, .32); --wash-pos-a: 88% 12%; --wash-pos-b: 12% 84%; }
+.calendar-paper.month-11 { --wash-a: rgba(219, 174, 137, .28); --wash-b: rgba(170, 133, 102, .18); --weekend-tint: rgba(209, 168, 138, .11); --motif-a: rgba(162, 95, 60, .36); --motif-b: rgba(191, 131, 78, .3); --wash-pos-a: 14% 12%; --wash-pos-b: 86% 86%; }
+.calendar-paper.month-12 { --wash-a: rgba(176, 209, 231, .28); --wash-b: rgba(226, 237, 246, .35); --weekend-tint: rgba(165, 198, 220, .11); --motif-a: rgba(255, 255, 255, .65); --motif-b: rgba(138, 175, 204, .3); --wash-pos-a: 12% 8%; --wash-pos-b: 88% 84%; }
+.season-spring .decor.d1 { width: 14px; height: 10px; right: 5%; top: 7%; background: var(--motif-a); border-radius: 100% 0 100% 0; transform: rotate(-24deg); }
+.season-spring .decor.d2 { width: 10px; height: 8px; right: 10%; top: 12%; background: var(--motif-b); border-radius: 0 100% 0 100%; transform: rotate(18deg); }
+.season-spring .decor.d3 { width: 9px; height: 7px; left: 5%; bottom: 11%; background: var(--motif-b); border-radius: 100% 0 100% 0; transform: rotate(35deg); }
+.season-spring .decor.d4 { width: 12px; height: 8px; left: 10%; bottom: 5%; background: var(--motif-a); border-radius: 0 100% 0 100%; transform: rotate(-15deg); }
+.season-spring .decor.d5 { width: 5px; height: 5px; right: 16%; top: 8%; border-radius: 50%; background: var(--motif-b); }
+.season-spring .decor.d6 { width: 4px; height: 4px; left: 15%; bottom: 9%; border-radius: 50%; background: var(--motif-a); }
+.season-summer .decor.d1 { width: 160px; height: 160px; right: -56px; top: -64px; border-radius: 50%; background: radial-gradient(circle, var(--motif-a) 0%, transparent 68%); }
+.season-summer .decor.d2 { width: 8px; height: 8px; right: 8%; top: 12%; border-radius: 50%; background: var(--motif-b); }
+.season-summer .decor.d3 { width: 6px; height: 6px; left: 5%; bottom: 10%; border-radius: 50%; background: var(--motif-b); }
+.season-summer .decor.d4 { width: 4px; height: 4px; left: 10%; bottom: 16%; border-radius: 50%; background: var(--motif-a); }
+.season-summer .decor.d5, .season-summer .decor.d6 { display: none; }
+.season-autumn .decor.d1 { width: 13px; height: 9px; right: 5%; top: 8%; background: var(--motif-a); border-radius: 0 100% 0 100%; transform: rotate(28deg); }
+.season-autumn .decor.d2 { width: 11px; height: 8px; right: 10%; bottom: 18%; background: var(--motif-b); border-radius: 100% 0 100% 0; transform: rotate(-32deg); }
+.season-autumn .decor.d3 { width: 10px; height: 7px; left: 5%; top: 16%; background: var(--motif-b); border-radius: 0 100% 0 100%; transform: rotate(-20deg); }
+.season-autumn .decor.d4 { width: 12px; height: 8px; left: 8%; bottom: 8%; background: var(--motif-a); border-radius: 100% 0 100% 0; transform: rotate(42deg); }
+.season-autumn .decor.d5 { width: 7px; height: 5px; right: 16%; top: 20%; background: var(--motif-a); border-radius: 0 100% 0 100%; transform: rotate(60deg); }
+.season-autumn .decor.d6 { width: 6px; height: 4px; left: 16%; bottom: 15%; background: var(--motif-b); border-radius: 0 100% 0 100%; transform: rotate(-48deg); }
+.season-winter .decor.d1 { width: 130px; height: 130px; left: -44px; bottom: -56px; border-radius: 50%; background: radial-gradient(circle, var(--motif-a) 0%, transparent 68%); }
+.season-winter .decor.d2 { width: 7px; height: 7px; right: 8%; top: 10%; border-radius: 50%; background: var(--motif-a); }
+.season-winter .decor.d3 { width: 5px; height: 5px; right: 14%; top: 20%; border-radius: 50%; background: var(--motif-b); }
+.season-winter .decor.d4 { width: 4px; height: 4px; left: 8%; top: 14%; border-radius: 50%; background: var(--motif-a); }
+.season-winter .decor.d5 { width: 6px; height: 6px; right: 6%; bottom: 12%; border-radius: 50%; background: var(--motif-b); }
+.season-winter .decor.d6 { width: 3px; height: 3px; left: 18%; bottom: 10%; border-radius: 50%; background: var(--motif-a); }
 .month-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .month-title { font-size: 19px; font-weight: 600; padding: 8px 3px; }
 .month-title text { font-size: 13px; margin-left: 3px; color: #7D847B; }
 .calendar-week { display: flex; color: #94988E; font-size: 11px; padding-bottom: 8px; }
 .calendar-week text { width: 14.285714%; text-align: center; }
+.calendar-week text.weekend { color: #5F6A60; font-weight: 600; }
 .calendar-grid { display: flex; flex-wrap: wrap; }
-.calendar-day { width: 14.285714%; border-radius: 10px; padding: 5px 0 0; height: 48px; background: transparent; color: #233E35; font-size: 15px; font-weight: 400; line-height: 23px; }
+.calendar-day { width: 14.285714%; border-radius: 10px; padding: 4px 0 0; height: 48px; background: transparent; color: #233E35; font-size: 15px; font-weight: 400; line-height: 22px; }
+.day-festival { display: block; padding: 0 2px; color: #9A4637; font-size: 9px; line-height: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-festival.term { color: #6B7B5E; }
+.day-festival.international { color: #7C6B9B; }
+.selected .day-festival { color: #FFFDF7; }
 .outside-month { color: #C1C4B9; }
 .calendar-day.today { font-weight: 700; }
+.calendar-day.weekend { background: var(--weekend-tint); }
 .calendar-day.selected { background: #214F43; color: #FFFDF7; }
+.day-number { position: relative; height: 22px; display: flex; align-items: center; justify-content: center; }
+.record-ring { position: absolute; left: 50%; top: 50%; border: 2px solid #C79A4D; pointer-events: none; box-sizing: border-box; }
+.record-ring.v0 { width: 32px; height: 25px; margin-left: -16px; margin-top: -12.5px; border-width: 2px 1.6px 2.2px 1.8px; border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transform: rotate(-5deg); }
+.record-ring.v1 { width: 30px; height: 26px; margin-left: -15px; margin-top: -13px; border-width: 1.7px 2.1px 1.8px 2px; border-radius: 48% 52% 47% 53% / 52% 46% 54% 48%; transform: rotate(4deg); }
+.record-ring.v2 { width: 33px; height: 24px; margin-left: -16.5px; margin-top: -12px; border-width: 2.1px 1.7px 1.9px 1.5px; border-radius: 50% 50% 54% 46% / 46% 54% 48% 52%; transform: rotate(-2deg); }
+.record-ring.v3 { width: 31px; height: 27px; margin-left: -15.5px; margin-top: -13.5px; border-width: 1.8px 2px 1.6px 2.2px; border-radius: 54% 46% 49% 51% / 47% 53% 46% 54%; transform: rotate(6deg); }
+.record-ring.v4 { width: 32px; height: 24px; margin-left: -16px; margin-top: -12px; border-width: 2.2px 1.5px 1.9px 2px; border-radius: 47% 53% 52% 48% / 53% 45% 55% 47%; transform: rotate(-7deg); }
+.record-ring.v5 { width: 30px; height: 25px; margin-left: -15px; margin-top: -12.5px; border-width: 1.6px 2.2px 2px 1.7px; border-radius: 53% 47% 46% 54% / 50% 52% 46% 54%; transform: rotate(2deg); }
+.selected .record-ring { border-color: #F3E7D0; }
 .day-marks { height: 9px; display: flex; justify-content: center; align-items: center; gap: 3px; }
-.diary-mark, .moment-mark { display: inline-block; width: 5px; height: 5px; border-radius: 50%; }
-.diary-mark { background: #C79A4D; }
-.moment-mark { background: #89A385; }
-.selected .moment-mark { background: #E2E7D9; }
+.goal-mark { display: inline-block; width: 5px; height: 5px; background: #7C6B9B; transform: rotate(45deg); border-radius: 1px; }
+.goal-mark.created { background: #3F7F5F; }
+.goal-mark.deadline { background: #B5533C; }
+.goal-mark.ended { background: #7C6B9B; }
+.selected .goal-mark.created { background: #A8D5BA; }
+.selected .goal-mark.deadline { background: #F5B7A8; }
+.selected .goal-mark.ended { background: #D8CBF0; }
 .calendar-legend { display: flex; justify-content: space-between; align-items: center; color: #7D847B; font-size: 10px; margin-top: 14px; padding: 11px 7px 0; border-top: 1px solid #E5E4DA; }
 .calendar-legend view { display: flex; align-items: center; gap: 5px; }
-.calendar-legend .moment-mark { margin-left: 8px; }
+.legend-ring { display: inline-block; width: 16px; height: 12px; border: 1.5px solid #C79A4D; border-width: 1.6px 1.2px 1.8px 1.4px; border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transform: rotate(-5deg); flex-shrink: 0; }
+.calendar-legend .goal-mark { margin-left: 8px; }
+.calendar-relative { padding: 8px 7px 0; color: #7D847B; font-size: 12px; text-align: center; }
 .selected-date-caption { display: flex; justify-content: space-between; color: #7D847B; font-size: 12px; margin: 26px 1px 13px; }
+.selected-festivals { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 1px 6px; }
+.festival-tag { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; }
+.festival-tag.traditional, .festival-tag.solar { color: #9A4637; background: #FAEDE6; }
+.festival-tag.term { color: #5F7257; background: #E9F0E4; }
+.festival-tag.international { color: #6B5A8E; background: #EFEAF7; }
+.calendar-goals { margin-top: 8px; }
+.calendar-goals .section-heading { margin-top: 0; }
+.calendar-goal-list { display: flex; flex-direction: column; gap: 8px; }
+.calendar-goal-item { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 12px 14px; text-align: left; border-radius: 12px; font-weight: 400; line-height: 1.5; }
+.calendar-goal-item::after { border: 0; }
+.goal-event-tag { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; white-space: nowrap; }
+.goal-event-tag.created { color: #2E6A4E; background: #E3F0E7; }
+.goal-event-tag.deadline { color: #9A4637; background: #FAEDE6; }
+.goal-event-tag.ended { color: #6B5A8E; background: #EFEAF7; }
+.calendar-goal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.calendar-goal-title { font-size: 15px; font-weight: 600; color: #233E35; overflow-wrap: anywhere; }
+.calendar-goal-meta { font-size: 12px; color: #7D847B; }
+.calendar-goal-arrow { color: #7D847B; font-size: 16px; }
 @media (max-width: 340px) { .calendar-paper { padding-left: 5px; padding-right: 5px; } .calendar-day { height: 44px; } .calendar-heading .page-title { font-size: 22px; } }

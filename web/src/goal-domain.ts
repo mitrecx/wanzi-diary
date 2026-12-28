@@ -53,7 +53,7 @@ export function parseDayCount(value: unknown): number | null {
   const text = typeof value === 'number' ? String(value) : value;
   if (typeof text !== 'string' || !/^\d+$/.test(text)) return null;
   const days = Number(text);
-  return Number.isSafeInteger(days) && days >= 1 && days <= goalDayCountLimit ? days : null;
+  return Number.isSafeInteger(days) && days >= 0 && days <= goalDayCountLimit ? days : null;
 }
 export function deadlineFromDays(days: number, current = today()): string {
   return shiftDate(current, days);
@@ -169,11 +169,55 @@ export function statusLabel(status: GoalStatus): string {
   if (status === 'abandoned') return '已放弃';
   return '进行中';
 }
-export function countdownLabel(goal: Goal, current: string): string {
+export function countdownLabel(goal: Pick<Goal, 'status' | 'deadline'>, current: string): string {
   if (goal.status === 'completed') return '已完成';
   if (goal.status === 'abandoned') return '已放弃';
   const days = remainingDays(goal.deadline, current);
   if (days > 0) return `剩余 ${days} 天`;
   if (days === 0) return '今天截止';
   return `已过期 ${Math.abs(days)} 天`;
+}
+
+export type GoalCalendarKind = 'created' | 'deadline' | 'ended';
+export interface GoalCalendarEvent {
+  key: string;
+  goalId: string;
+  title: string;
+  date: string;
+  kind: GoalCalendarKind;
+  status: GoalStatus;
+  deadline: string;
+  endedAt: string | null;
+}
+export interface GoalCalendarEventView extends GoalCalendarEvent { tag: string; meta: string }
+
+const eventOrder: Record<GoalCalendarKind, number> = { created: 0, deadline: 1, ended: 2 };
+
+function localDateOf(value: string): string {
+  if (typeof value !== 'string' || !value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+export function goalCalendarEvents(goals: Goal[]): GoalCalendarEvent[] {
+  const events: GoalCalendarEvent[] = [];
+  goals.forEach(goal => {
+    const createdDate = localDateOf(goal.createdAt);
+    if (createdDate) events.push({ key: `${goal.id}:created`, goalId: goal.id, title: goal.title, date: createdDate, kind: 'created', status: goal.status, deadline: goal.deadline, endedAt: null });
+    if (goal.status === 'active') events.push({ key: `${goal.id}:deadline`, goalId: goal.id, title: goal.title, date: goal.deadline, kind: 'deadline', status: goal.status, deadline: goal.deadline, endedAt: null });
+    const endedDate = localDateOf(goal.endedAt || '');
+    if (endedDate) events.push({ key: `${goal.id}:ended`, goalId: goal.id, title: goal.title, date: endedDate, kind: 'ended', status: goal.status, deadline: goal.deadline, endedAt: goal.endedAt });
+  });
+  return events.sort((first, second) => first.date.localeCompare(second.date) || eventOrder[first.kind] - eventOrder[second.kind] || first.deadline.localeCompare(second.deadline) || first.goalId.localeCompare(second.goalId));
+}
+
+export function presentGoalEvent(event: GoalCalendarEvent, current: string): GoalCalendarEventView {
+  if (event.kind === 'created') return { ...event, tag: '开始', meta: `截止 ${event.deadline}` };
+  if (event.kind === 'deadline') return { ...event, tag: '截止', meta: countdownLabel({ status: 'active', deadline: event.deadline }, current) };
+  return { ...event, tag: statusLabel(event.status), meta: formatEndedTime(event.endedAt || '').slice(11) };
+}
+
+export function goalEventsOnDate(goals: Goal[], date: string, current: string): GoalCalendarEventView[] {
+  return goalCalendarEvents(goals).filter(event => event.date === date).map(event => presentGoalEvent(event, current));
 }

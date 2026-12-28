@@ -10,11 +10,8 @@
 .form-actions { display: flex; gap: 10px; margin-top: 22px; }
 .form-actions button { flex: 1; }
 .form-actions .primary-button { min-height: 48px; }
-.mode-switch { display: flex; gap: 8px; margin-bottom: 12px; }
-.mode-chip { margin: 0; min-height: 34px; padding: 6px 14px; font-size: 13px; line-height: 1.4; background: #F6F1E7; color: #7D847B; border-radius: 8px; border: 1px solid transparent; }
-.mode-chip::after { border: 0; }
-.mode-chip.active { background: #214F43; color: #FFFDF7; font-weight: 600; }
 .days-row { display: flex; align-items: center; gap: 8px; }
 .days-input { width: 120px; font-size: 16px; color: #233E35; min-height: 32px; }
 .days-unit { color: #7D847B; font-size: 14px; }
-.days-preview { display: block; color: #7D847B; font-size: 12px; margin-top: 10px; line-height: 1.7; }
+.days-hint { display: block; color: #7D847B; font-size: 12px; margin-top: 8px; line-height: 1.7; }
+.days-hint.days-error { color: #9A4637; }

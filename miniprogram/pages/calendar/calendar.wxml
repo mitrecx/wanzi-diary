@@ -1,13 +1,28 @@
 <import src="../../templates/entries.wxml" />
 <view class="page calendar-page">
   <view class="calendar-heading"><view><view class="page-title serif">日子有迹可循</view><view class="page-intro">点开一个日期，回到那一天。</view></view><button class="text-button" bindtap="onToday">今天</button></view>
-  <view class="calendar-paper paper">
-    <view class="month-toolbar"><button class="round-button previous-month" bindtap="onPreviousMonth" aria-label="上个月">‹</button><picker mode="date" fields="month" value="{{month}}-01" end="{{today}}" bindchange="onMonthPick"><view class="month-title serif">{{monthLabel}} <text>⌄</text></view></picker><button class="round-button next-month" bindtap="onNextMonth" disabled="{{!canNext}}" aria-label="下个月">›</button></view>
-    <view class="calendar-week"><text wx:for="{{weekdays}}" wx:key="*this">{{item}}</text></view>
-    <view class="calendar-grid"><button wx:for="{{grid}}" wx:key="date" class="calendar-day {{!item.inMonth ? 'outside-month' : ''}} {{item.isToday ? 'today' : ''}} {{item.date === selectedDate ? 'selected' : ''}}" disabled="{{item.isFuture}}" bindtap="onSelectDay" data-date="{{item.date}}" aria-label="{{item.date}}"><text>{{item.day}}</text><view class="day-marks"><text wx:if="{{item.hasDiary}}" class="diary-mark"></text><text wx:if="{{item.momentCount}}" class="moment-mark"></text></view></button></view>
-    <view class="calendar-legend"><view><text class="diary-mark"></text>日记 <text class="moment-mark"></text>片段</view><text>本月记录 {{recordedDays}} 天</text></view>
+  <view class="calendar-paper paper season-{{season}} month-{{monthNumber}}">
+    <view class="season-decor" aria-hidden="true"><view class="decor d1"></view><view class="decor d2"></view><view class="decor d3"></view><view class="decor d4"></view><view class="decor d5"></view><view class="decor d6"></view></view>
+    <view class="month-toolbar"><button class="round-button previous-month" bindtap="onPreviousMonth" aria-label="上个月">‹</button><picker mode="date" fields="month" value="{{month}}-01" end="9999-12-31" bindchange="onMonthPick"><view class="month-title serif">{{monthLabel}} <text>⌄</text></view></picker><button class="round-button next-month" bindtap="onNextMonth" aria-label="下个月">›</button></view>
+    <view class="calendar-week"><text wx:for="{{weekdays}}" wx:key="*this" wx:for-index="weekIndex" class="{{weekIndex > 4 ? 'weekend' : ''}}">{{item}}</text></view>
+    <view class="calendar-grid"><button wx:for="{{grid}}" wx:key="date" class="calendar-day {{item.weekend ? 'weekend' : ''}} {{!item.inMonth ? 'outside-month' : ''}} {{item.isToday ? 'today' : ''}} {{item.date === selectedDate ? 'selected' : ''}}" bindtap="onSelectDay" data-date="{{item.date}}" aria-label="{{item.ariaLabel}}"><view class="day-number"><text>{{item.day}}</text><view wx:if="{{item.hasRecord}}" class="record-ring v{{item.ringVariant}}"></view></view><view class="day-marks"><text wx:if="{{item.goalCreated}}" class="goal-mark created"></text><text wx:if="{{item.goalDeadline}}" class="goal-mark deadline"></text><text wx:if="{{item.goalEnded}}" class="goal-mark ended"></text></view><text wx:if="{{item.festivalLabel}}" class="day-festival {{item.festivalKind}}">{{item.festivalLabel}}</text></button></view>
+    <view class="calendar-legend"><view><text class="legend-ring"></text>有记录 <text class="goal-mark created"></text>开始 <text class="goal-mark deadline"></text>截止 <text class="goal-mark ended"></text>结束</view><text>本月记录 {{recordedDays}} 天</text></view>
+    <view class="calendar-relative">{{relativeLabel}}</view>
   </view>
   <view class="selected-date-caption"><text>{{selectedLongLabel}}</text><text>{{selectedLabel}}</text></view>
+  <view wx:if="{{festivals.length}}" class="selected-festivals"><text wx:for="{{festivals}}" wx:key="name" class="festival-tag {{item.kind}}">{{item.name}}</text></view>
   <view wx:if="{{error}}" class="error-box" bindtap="refresh">{{error}} 点击重试</view>
-  <template wx:else is="dayEntries" data="{{diary, moments, isToday, canCreate}}" />
+  <block wx:else>
+    <view wx:if="{{goals.length}}" class="calendar-goals">
+      <view class="section-heading"><text class="section-title">目标 <text class="section-meta">{{goals.length}}</text></text></view>
+      <view class="calendar-goal-list">
+        <button wx:for="{{goals}}" wx:key="key" class="calendar-goal-item paper" data-id="{{item.goalId}}" bindtap="onOpenGoal" aria-label="{{item.tag}} {{item.title}} {{item.meta}}">
+          <text class="goal-event-tag {{item.kind}} {{item.status}}">{{item.tag}}</text>
+          <view class="calendar-goal-main"><text class="calendar-goal-title">{{item.title}}</text><text wx:if="{{item.meta}}" class="calendar-goal-meta">{{item.meta}}</text></view>
+          <text class="calendar-goal-arrow">›</text>
+        </button>
+      </view>
+    </view>
+    <template is="dayEntries" data="{{diary, moments, isToday, canCreate}}" />
+  </block>
 </view>

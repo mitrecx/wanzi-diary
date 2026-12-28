@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Api } from '../src/api';
 import { exportArchive, importArchive } from '../src/backup';
 import { DiaryError, normalize } from '../src/domain';
-import { countdownLabel, deadlineFromDays, endedLabel, formatEndedTime, goalDayCountLimit, parseDayCount, remainingDays, validGoalRemote } from '../src/goal-domain';
+import { countdownLabel, deadlineFromDays, endedLabel, formatEndedTime, goalCalendarEvents, goalDayCountLimit, goalEventsOnDate, parseDayCount, presentGoalEvent, remainingDays, validGoalRemote } from '../src/goal-domain';
 import { GoalStore, activeGoalsOf, allReviewsOf, endedGoalsOf, goalPendingOf, reviewsOf } from '../src/goal-store';
 import { MediaStore } from '../src/media';
 import { IndexedRepository } from '../src/repository';
@@ -133,12 +133,27 @@ describe('目标路由与领域规则', () => {
     expect(parseDayCount('10')).toBe(10);
     expect(parseDayCount(goalDayCountLimit)).toBe(goalDayCountLimit);
     expect(parseDayCount(String(goalDayCountLimit + 1))).toBeNull();
-    expect(parseDayCount('0')).toBeNull();
+    expect(parseDayCount('0')).toBe(0);
     expect(parseDayCount('1.5')).toBeNull();
     expect(parseDayCount('abc')).toBeNull();
+    expect(deadlineFromDays(0, '2026-12-28')).toBe('2026-12-28');
     expect(deadlineFromDays(10, '2026-12-28')).toBe('2027-01-07');
     expect(deadlineFromDays(1, '2026-12-31')).toBe('2027-01-01');
     expect(() => validGoalRemote({ kind: 'goal', id: 'goal-x', revision: 1, sequence: 1, deleted: false, goal: null, review: null })).toThrow('版本不匹配');
+  });
+  it('目标日历事件覆盖创建、进行中截止与已结束事件', () => {
+    const created = new Date(2026, 11, 20, 9, 30).toISOString();
+    const ended = new Date(2026, 11, 25, 18, 5).toISOString();
+    const active = { id: 'goal-active', title: '进行中', deadline: '2026-12-28', status: 'active', endedAt: null, revision: 1, createdAt: created, updatedAt: created };
+    const completed = { id: 'goal-done', title: '已完成', deadline: '2027-01-01', status: 'completed', endedAt: ended, revision: 2, createdAt: created, updatedAt: ended };
+    const events = goalCalendarEvents([active, completed]);
+    expect(events.map(event => `${event.date}:${event.kind}:${event.goalId}`)).toEqual(['2026-12-20:created:goal-active', '2026-12-20:created:goal-done', '2026-12-25:ended:goal-done', '2026-12-28:deadline:goal-active']);
+    expect(events.some(event => event.kind === 'deadline' && event.goalId === 'goal-done')).toBe(false);
+    expect(goalEventsOnDate([active, completed], '2026-12-20', '2026-12-28').map(event => event.tag)).toEqual(['开始', '开始']);
+    const deadlineView = presentGoalEvent(events.find(event => event.kind === 'deadline' && event.goalId === 'goal-active'), '2026-12-28');
+    expect(deadlineView).toMatchObject({ tag: '截止', meta: '今天截止' });
+    const endedView = presentGoalEvent(events.find(event => event.kind === 'ended'), '2026-12-28');
+    expect(endedView).toMatchObject({ tag: '已完成', meta: '18:05' });
   });
 });
 

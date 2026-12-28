@@ -144,12 +144,12 @@ export function Assistant({ api, userId, confirm, draftChanged }: { api: Api; us
         if (valid()) { setConversations(previous => [...previous, ...result.conversations]); setMoreConversations(result.hasMore); }
       })}>更多对话</button>}
       <div className="ai-list-actions">
-        {conversationId && <button className="text-button danger" onClick={() => confirm({ title: '删除这段聊天？', text: '聊天内容会从所有浏览器删除，日记和 Moments 不受影响。已消耗额度不返还。', action: async () => { await client.remove(conversationId); if (valid()) { setQuestion(''); setConversationId(''); setTurns([]); history.replaceState(null, '', '/assistant'); await refresh(); } } })}>删除当前对话</button>}
-        {conversations.length > 0 && <button className="text-button danger" onClick={() => confirm({ title: '清空全部聊天？', text: '将删除这个账号的全部 AI 聊天，不删除日记和 Moments，也不退还额度。', action: async () => { await client.remove(); if (valid()) { setQuestion(''); setConversationId(''); setTurns([]); history.replaceState(null, '', '/assistant'); await refresh(); } } })}>清空聊天</button>}
+        {conversationId && <button className="text-button danger" onClick={() => confirm({ title: '删除这段聊天？', text: '聊天内容会从所有浏览器删除，日记和此刻动态不受影响。已消耗额度不返还。', action: async () => { await client.remove(conversationId); if (valid()) { setQuestion(''); setConversationId(''); setTurns([]); history.replaceState(null, '', '/assistant'); await refresh(); } } })}>删除当前对话</button>}
+        {conversations.length > 0 && <button className="text-button danger" onClick={() => confirm({ title: '清空全部聊天？', text: '将删除这个账号的全部 AI 聊天，不删除日记和此刻动态，也不退还额度。', action: async () => { await client.remove(); if (valid()) { setQuestion(''); setConversationId(''); setTurns([]); history.replaceState(null, '', '/assistant'); await refresh(); } } })}>清空聊天</button>}
       </div>
     </aside>
     <div className="ai-chat">
-      <header className="ai-header"><div><button className="text-button ai-mobile-toggle" onClick={() => setMobileList(value => !value)}>☰ 聊天记录</button><h1>AI 助手</h1><p>基于你的日记与 Moments 回答</p></div>
+      <header className="ai-header"><div><button className="text-button ai-mobile-toggle" onClick={() => setMobileList(value => !value)}>☰ 聊天记录</button><h1>AI 助手</h1><p>基于你的日记与此刻动态回答</p></div>
         {quota && <div className="ai-quota"><strong>{quota.used.toLocaleString()} <span>/ 1,000,000 token</span></strong><progress value={Math.min(quota.limit, quota.used + quota.reserved)} max={quota.limit} aria-label="本月 AI 额度占用" /><small>当前可用 {quota.available.toLocaleString()}{quota.reserved > 0 ? ' · 占用 ' + quota.reserved.toLocaleString() : ''}</small><small>北京时间 {new Date(quota.resetsAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })} 重置</small></div>}
       </header>
       {error && <p className="error ai-banner" role="alert">{error}<button className="text-button" onClick={() => void run(refresh)}>刷新状态</button></p>}
@@ -159,7 +159,7 @@ export function Assistant({ api, userId, confirm, draftChanged }: { api: Api; us
       {quota?.pending ? <p className="notice ai-banner">有 {quota.pending.toLocaleString()} token 额度正在等待对账；它是占用量，不是已经确认的实际消耗。</p> : null}
       {quota?.activeTurn && quota.activeTurn.conversationId !== conversationId && <p className="notice ai-banner">这个账号在另一段对话中有回答正在生成。<button className="text-button" onClick={() => select(quota.activeTurn!.conversationId)}>查看原请求</button></p>}
       <div className="ai-messages" aria-live="polite" aria-busy={Boolean(generating)}>
-        {loading ? <p className="muted">正在打开助手…</p> : !turns.length && <div className="ai-empty"><span className="eyebrow">写下过，也能再找回</span><h2>最近，你想回顾些什么？</h2><div className="ai-suggestions">{['这个月有哪些让我开心的事？', '找一找我最近提到的旅行计划', '回顾最近一周的日记和 Moments'].map(example => <button key={example} className="secondary" onClick={() => setQuestion(example)}>{example} ↗</button>)}</div></div>}
+        {loading ? <p className="muted">正在打开助手…</p> : !turns.length && <div className="ai-empty"><span className="eyebrow">写下过，也能再找回</span><h2>最近，你想回顾些什么？</h2><div className="ai-suggestions">{['这个月有哪些让我开心的事？', '找一找我最近提到的旅行计划', '回顾最近一周的日记和此刻动态'].map(example => <button key={example} className="secondary" onClick={() => setQuestion(example)}>{example} ↗</button>)}</div></div>}
         {moreTurns && <button className="text-button" onClick={() => void run(async () => {
           const identifier = conversationId; const result = await client.history(identifier, turns.length);
           if (valid() && selected.current === identifier) { setTurns(previous => [...result.turns, ...previous]); setMoreTurns(result.hasMore); }
@@ -168,12 +168,12 @@ export function Assistant({ api, userId, confirm, draftChanged }: { api: Api; us
           {turn.coverage.total !== undefined && <small>本轮开始时范围共 {turn.coverage.total} 条，已阅读全文 {turn.coverage.read} 条；纯图片 {turn.coverage.imageOnly} 条未分析。{turn.coverage.complete ? '已覆盖范围内文字记录。' : '当前仅覆盖部分记录。'}</small>}
           {turn.sources.length > 0 && <div className="ai-sources" aria-label="回答来源">{turn.sources.map((item, index) => <button key={item.id} className="secondary" disabled={item.status === 'deleted'} onClick={() => void run(async () => {
             const result = await client.source(item.id); if (valid()) setSource(result);
-          })}>[来源{index + 1}] {item.kind === 'goal' ? `目标 · 截止 ${item.deadline}` : `${item.date} · ${item.type === 'diary' ? '日记' : 'Moment'}`}{item.status === 'deleted' ? ' · 已删除' : item.status === 'updated' ? ' · 原文已更新' : ''}</button>)}</div>}
+          })}>[来源{index + 1}] {item.kind === 'goal' ? `目标 · 截止 ${item.deadline}` : `${item.date} · ${item.type === 'diary' ? '日记' : '此刻动态'}`}{item.status === 'deleted' ? ' · 已删除' : item.status === 'updated' ? ' · 原文已更新' : ''}</button>)}</div>}
         </div></article>)}
         <div ref={end} />
       </div>
       <form className="ai-composer" onSubmit={event => void send(event)}>
-        <label className="sr-only" htmlFor="ai-question">向日记助手提问</label><textarea id="ai-question" value={question} maxLength={4000} rows={3} placeholder="问问写下的经历、感受和片段…" onChange={event => setQuestion(event.target.value)} disabled={working} />
+        <label className="sr-only" htmlFor="ai-question">向日记助手提问</label><textarea id="ai-question" value={question} maxLength={4000} rows={3} placeholder="问问写下的经历、感受和此刻动态…" onChange={event => setQuestion(event.target.value)} disabled={working} />
         <div className="ai-composer-actions"><small>回答可能有误，请核对来源。</small>{generating ? <button type="button" className="secondary" disabled={working} onClick={() => void run(async () => { await client.cancel(generating.id); })}>停止生成</button> : <button type="submit" className="primary" disabled={disabled || !question.trim()}>{working ? '正在提交…' : '发送问题'}</button>}</div>
       </form>
     </div>
@@ -191,5 +191,5 @@ function SourceDialog({ source, close }: { source: AiSourceBody; close: () => vo
     </dialog>;
   }
   const entry = source.entry;
-  return <dialog ref={dialog} className="ai-source-dialog" aria-labelledby="ai-source-title" onCancel={event => { event.preventDefault(); close(); }}><header><div><small>{entry.date} · {entry.type === 'diary' ? '日记' : 'Moment'}</small><h2 id="ai-source-title">{entry.title || '记录原文'}</h2></div><button className="text-button" onClick={close} aria-label="关闭原文">关闭</button></header><p>{entry.content || '这条记录没有文字。首版助手暂不分析图片。'}</p></dialog>;
+  return <dialog ref={dialog} className="ai-source-dialog" aria-labelledby="ai-source-title" onCancel={event => { event.preventDefault(); close(); }}><header><div><small>{entry.date} · {entry.type === 'diary' ? '日记' : '此刻动态'}</small><h2 id="ai-source-title">{entry.title || '记录原文'}</h2></div><button className="text-button" onClick={close} aria-label="关闭原文">关闭</button></header><p>{entry.content || '这条记录没有文字。首版助手暂不分析图片。'}</p></dialog>;
 }

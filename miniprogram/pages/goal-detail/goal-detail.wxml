@@ -18,8 +18,8 @@
       <view class="composer-foot"><text class="composer-count {{reviewLength > 1000 ? 'over-limit' : ''}}">{{reviewLength}} / 1000</text><button class="primary-button save-review" disabled="{{!canSaveReview || saving}}" bindtap="onSaveReview">记下复盘</button></view>
     </view>
     <view class="section-heading"><text class="section-title">复盘记录 <text class="section-meta">{{reviewTotal}}</text></text></view>
-    <view wx:if="{{!reviews.length && !goal.endedLabel}}" class="empty-moments">还没有复盘记录。偶尔写下进展，回看时会更有头绪。</view>
-    <view wx:if="{{reviews.length || goal.endedLabel}}" class="review-list">
+    <view wx:if="{{goal}}" class="review-list">
+      <view class="review-entry review-created"><text class="review-created-text">创建于 {{goal.createdLabel}}</text></view>
       <view wx:for="{{reviews}}" wx:key="id" class="review-entry">
         <view class="review-head"><text class="review-date">{{item.date}}</text><view class="review-actions"><button wx:if="{{!item.editing}}" class="text-button" data-id="{{item.id}}" bindtap="onStartEdit">编辑</button><button wx:if="{{!item.editing}}" class="text-button danger-text" data-id="{{item.id}}" bindtap="onDeleteReview">删除</button></view></view>
         <block wx:if="{{item.editing}}">
@@ -29,6 +29,7 @@
         <text wx:else class="review-content">{{item.content}}</text>
       </view>
       <view wx:if="{{goal.endedLabel}}" class="review-entry review-ended"><view class="review-ended-line"><text class="goal-ended-tag {{goal.status}}">{{goal.statusLabel}}</text><text class="review-ended-text">{{goal.endedLabel}}</text></view></view>
+      <view wx:if="{{!reviews.length && !goal.endedLabel}}" class="review-entry review-empty"><text class="review-empty-text">还没有复盘记录。偶尔写下进展，回看时会更有头绪。</text></view>
     </view>
   </block>
 </view>

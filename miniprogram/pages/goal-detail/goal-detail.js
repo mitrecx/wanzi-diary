@@ -1,5 +1,5 @@
 const { formatDate } = require('../../lib/calendar');
-const { countdownLabel, statusLabel, endedLabel, REVIEW_LIMIT } = require('../../lib/goal-store');
+const { countdownLabel, statusLabel, endedLabel, formatEndedTime, REVIEW_LIMIT } = require('../../lib/goal-store');
 const { protectPage } = require('../../lib/presentation');
 
 function lengthOf(value) { return Array.from(String(value || '')).length; }
@@ -23,13 +23,13 @@ Page({
       if (!goal) { this.setData({ goal: null, reviews: [], notFound: true, error: '' }); return; }
       const reviews = store.listReviews(goal.id).map(review => ({ ...review, editing: review.id === this.data.editingReviewId }));
       const editingStillExists = reviews.some(review => review.editing);
-      const decoratedGoal = { ...goal, countdown: countdownLabel(goal, today), statusLabel: statusLabel(goal.status), endedLabel: endedLabel(goal), overdue: goal.status === 'active' && goal.deadline < today, active: goal.status === 'active' };
+      const decoratedGoal = { ...goal, countdown: countdownLabel(goal, today), statusLabel: statusLabel(goal.status), endedLabel: endedLabel(goal), createdLabel: formatEndedTime(goal.createdAt), overdue: goal.status === 'active' && goal.deadline < today, active: goal.status === 'active' };
       this.setData({
         today,
         notFound: false,
         goal: decoratedGoal,
         reviews,
-        reviewTotal: reviews.length + (decoratedGoal.endedLabel ? 1 : 0),
+        reviewTotal: reviews.length + 1 + (decoratedGoal.endedLabel ? 1 : 0),
         editingReviewId: editingStillExists ? this.data.editingReviewId : '',
         error: ''
       });

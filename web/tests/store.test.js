@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { canCreateDate, dateTitle, DiaryError, chars, monthGrid, normalize, words } from '../src/domain';
+import { canCreateDate, dateTitle, DiaryError, chars, monthGrid, normalize, relativeDayLabel, ringVariant, seasonOfMonth, words } from '../src/domain';
 import { IndexedRepository } from '../src/repository';
 import { DiaryStore, entriesOf, pendingOf, SyncEngine } from '../src/store';
 
@@ -237,6 +237,16 @@ describe('跨端的纯文字与日期规则', () => {
     expect(monthGrid('2026-12').slice(0, 3)).toEqual([null, '2026-12-01', '2026-12-02']);
     expect(monthGrid('2024-02').filter(Boolean)).toHaveLength(29);
     expect(dateTitle('2026-12-24')).toBe('12月24日 星期四');
+    expect(relativeDayLabel('2026-12-28', '2026-12-28')).toBe('今天');
+    expect(relativeDayLabel('2027-02-13', '2026-12-28')).toBe('距离今天还有 47 天');
+    expect(relativeDayLabel('2026-12-21', '2026-12-28')).toBe('距离今天已过去 7 天');
+    expect(relativeDayLabel('2028-02-28', '2028-03-01')).toBe('距离今天已过去 2 天');
+    expect(ringVariant('2026-12-28', 8)).toBe(ringVariant('2026-12-28', 8));
+    expect(new Set(Array.from({ length: 31 }, (_, index) => ringVariant(`2026-12-${String(index + 1).padStart(2, '0')}`, 8))).size).toBe(8);
+    expect([3, 4, 5].map(seasonOfMonth)).toEqual(['spring', 'spring', 'spring']);
+    expect([6, 7, 8].map(seasonOfMonth)).toEqual(['summer', 'summer', 'summer']);
+    expect([9, 10, 11].map(seasonOfMonth)).toEqual(['autumn', 'autumn', 'autumn']);
+    expect([12, 1, 2].map(seasonOfMonth)).toEqual(['winter', 'winter', 'winter']);
   });
 });
 
