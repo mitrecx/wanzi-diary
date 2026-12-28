@@ -53,8 +53,8 @@ export function GoalList({ state, onOpen, onCreate }: { state: Account; onOpen: 
   </section>;
 }
 
-export function GoalDetail({ state, goalStore, goalId, onEdit, onBack, confirm, notify, changed }: {
-  state: Account; goalStore: GoalStore; goalId: string; onEdit: () => void; onBack: () => void; confirm: Confirm; notify: (message: string) => void; changed: () => void;
+export function GoalDetail({ state, goalStore, goalId, onEdit, onBack, confirm, changed }: {
+  state: Account; goalStore: GoalStore; goalId: string; onEdit: () => void; onBack: () => void; confirm: Confirm; changed: () => void;
 }) {
   const item = state.goalItems[goalId];
   const goal = item && item.kind === 'goal' && item.current ? item.current as Goal : null;
@@ -71,7 +71,7 @@ export function GoalDetail({ state, goalStore, goalId, onEdit, onBack, confirm, 
   async function run(action: () => Promise<void>) {
     if (working) return;
     setWorking(true); setError('');
-    try { await action(); if (alive.current) notify('已保存，正在同步。'); changed(); }
+    try { await action(); changed(); }
     catch (failure) { if (alive.current) setError(messageOf(failure)); }
     finally { if (alive.current) setWorking(false); }
   }
@@ -94,7 +94,7 @@ export function GoalDetail({ state, goalStore, goalId, onEdit, onBack, confirm, 
   function removeReview(review: GoalReview) {
     const reviewItem = state.goalItems[review.id];
     if (!reviewItem) return;
-    confirm({ title: '删除这条复盘？', text: '删除会同步到其他设备，且不能恢复。', confirmLabel: '删除', action: async () => { await goalStore.removeReview(review.id, reviewItem.version); notify('复盘已删除，正在同步。'); changed(); } });
+    confirm({ title: '删除这条复盘？', text: '删除会同步到其他设备，且不能恢复。', confirmLabel: '删除', action: async () => { await goalStore.removeReview(review.id, reviewItem.version); changed(); } });
   }
   function changeStatus(status: GoalStatus) {
     if (!item) return;
@@ -102,7 +102,7 @@ export function GoalDetail({ state, goalStore, goalId, onEdit, onBack, confirm, 
   }
   function removeGoal() {
     if (!item) return;
-    confirm({ title: '删除这个目标？', text: '目标和它下面的全部复盘记录都会被删除，并同步到其他设备，不能恢复。', confirmLabel: '删除', action: async () => { await goalStore.removeGoal(goal!.id, item.version); notify('目标已删除，正在同步。'); changed(); onBack(); } });
+    confirm({ title: '删除这个目标？', text: '目标和它下面的全部复盘记录都会被删除，并同步到其他设备，不能恢复。', confirmLabel: '删除', action: async () => { await goalStore.removeGoal(goal!.id, item.version); changed(); onBack(); } });
   }
   return <section className="goals-content" aria-labelledby="goal-title">
     <header className="goal-detail-header"><button type="button" className="text-button" onClick={onBack}>← 目标列表</button></header>
@@ -141,8 +141,8 @@ export function GoalDetail({ state, goalStore, goalId, onEdit, onBack, confirm, 
   </section>;
 }
 
-export function GoalEditor({ state, goalStore, goalId, onDone, notify, changed, draftChanged }: {
-  state: Account; goalStore: GoalStore; goalId: string | null; onDone: () => void; notify: (message: string) => void; changed: () => void; draftChanged: (dirty: boolean) => void;
+export function GoalEditor({ state, goalStore, goalId, onDone, changed, draftChanged }: {
+  state: Account; goalStore: GoalStore; goalId: string | null; onDone: () => void; changed: () => void; draftChanged: (dirty: boolean) => void;
 }) {
   const current = today();
   const maxDate = shiftDate(current, goalDayCountLimit);
@@ -196,7 +196,6 @@ export function GoalEditor({ state, goalStore, goalId, onDone, notify, changed, 
       if (goalId && goal && item) await goalStore.updateGoal(goalId, { title: clean, deadline }, item.version);
       else await goalStore.createGoal({ title: clean, deadline });
       draftChanged(false);
-      notify('目标已保存，正在同步。');
       changed();
       onDone();
     } catch (failure) { setError(messageOf(failure)); setWorking(false); }
