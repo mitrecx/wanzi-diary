@@ -53,8 +53,8 @@
 .selected .day-festival { color: #FFFDF7; }
 .outside-month { color: #C1C4B9; }
 .calendar-day.today { font-weight: 700; }
-.calendar-day.weekend { background: var(--weekend-tint); }
-.calendar-day.selected { background: #214F43; color: #FFFDF7; }
+.calendar-day.weekend { background: var(--weekend-tint); border-radius: 0; }
+.calendar-day.selected { background: #214F43; color: #FFFDF7; border-radius: 10px; }
 .day-number { position: relative; height: 22px; display: flex; align-items: center; justify-content: center; }
 .record-ring { position: absolute; left: 50%; top: 50%; border: 2px solid #C79A4D; pointer-events: none; box-sizing: border-box; }
 .record-ring.v0 { width: 32px; height: 25px; margin-left: -16px; margin-top: -12.5px; border-width: 2px 1.6px 2.2px 1.8px; border-radius: 52% 48% 55% 45% / 48% 55% 45% 52%; transform: rotate(-5deg); }
