@@ -4,17 +4,12 @@
     <view class="form-field"><text class="form-label">目标标题</text><input class="form-input" value="{{title}}" placeholder="例如：读完三本书" placeholder-class="form-placeholder" maxlength="40" bindinput="onTitleInput" disabled="{{saving}}" aria-label="目标标题" /><text class="form-hint">{{titleLength}} / 40</text></view>
     <view class="form-field">
       <text class="form-label">截止日期</text>
-      <view class="mode-switch" role="group" aria-label="截止日期输入方式">
-        <button class="mode-chip {{mode === 'date' ? 'active' : ''}}" data-mode="date" bindtap="onMode" disabled="{{saving}}" aria-pressed="{{mode === 'date'}}">按日期</button>
-        <button class="mode-chip {{mode === 'days' ? 'active' : ''}}" data-mode="days" bindtap="onMode" disabled="{{saving}}" aria-pressed="{{mode === 'days'}}">按天数</button>
-      </view>
-      <block wx:if="{{mode === 'date'}}">
-        <picker mode="date" value="{{dateValue}}" start="{{today}}" bindchange="onDeadlineChange" disabled="{{saving}}"><view class="date-picker-row"><text>{{dateValue}}</text><text class="date-arrow">选择日期 ›</text></view></picker>
-      </block>
-      <block wx:else>
-        <view class="days-row"><input class="days-input" type="number" value="{{days}}" placeholder="例如：10" placeholder-class="form-placeholder" maxlength="4" bindinput="onDaysInput" disabled="{{saving}}" aria-label="完成天数" /><text class="days-unit">天</text></view>
-        <text class="days-preview">{{daysPreview}}</text>
-      </block>
+      <picker mode="date" value="{{dateValue}}" start="{{today}}" end="{{maxDate}}" bindchange="onDeadlineChange" disabled="{{saving}}"><view class="date-picker-row"><text>{{dateValue}}</text><text class="date-arrow">选择日期 ›</text></view></picker>
+    </view>
+    <view class="form-field">
+      <text class="form-label">剩余天数</text>
+      <view class="days-row"><input class="days-input" type="number" value="{{days}}" placeholder="例如：30" placeholder-class="form-placeholder" maxlength="4" bindinput="onDaysInput" disabled="{{saving}}" aria-label="剩余天数" /><text class="days-unit">天</text></view>
+      <text wx:if="{{daysHint}}" class="days-hint {{daysInvalid ? 'days-error' : ''}}">{{daysHint}}</text>
     </view>
   </view>
   <view class="form-actions"><button class="secondary-button" bindtap="onCancel" disabled="{{saving}}">取消</button><button class="primary-button" bindtap="onSave" disabled="{{!canSave || saving}}" loading="{{saving}}">{{editing ? '保存' : '创建目标'}}</button></view>

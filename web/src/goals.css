@@ -67,13 +67,10 @@
 .goal-field input { width: 100%; font-size: 16px; background: transparent; }
 .goal-field input[type="date"] { max-width: 220px; }
 .goal-field small { display: block; text-align: right; color: var(--muted); font-size: 11px; margin-top: 6px; min-height: 14px; }
-.goal-mode-toggle { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; background: var(--page); }
-.goal-mode-toggle button { min-height: 30px; padding: 4px 12px; font-size: 12px; border-radius: 6px; color: var(--muted); }
-.goal-mode-toggle button.active { background: var(--paper); color: var(--green); font-weight: 600; }
 .goal-days-row { display: flex; align-items: center; gap: 8px; }
 .goal-days-row input { width: 120px; font-size: 16px; background: transparent; }
 .goal-days-row span { color: var(--muted); font-size: 14px; }
-.goal-field small.goal-days-preview { text-align: left; font-size: 12px; }
+.goal-field small.goal-field-note { text-align: left; font-size: 12px; }
 .goal-field small.goal-days-error { color: var(--danger); }
 .goal-form-actions { margin-top: 20px; justify-content: flex-end; }
 @media (max-width: 767px) {
