@@ -18,6 +18,8 @@ Page({
       const goals = this.readGoals();
       const allEvents = goalCalendarEvents(goals).map(event => presentGoalEvent(event, today));
       const goalDates = Array.from(new Set(allEvents.map(event => event.date)));
+      const eventsByDate = {};
+      allEvents.forEach(event => { (eventsByDate[event.date] = eventsByDate[event.date] || []).push(event); });
       const month = this.data.month || today.slice(0, 7);
       const summaries = store.listMonth(month);
       const selectedDate = this.data.selectedDate || today;
@@ -34,11 +36,20 @@ Page({
       const grid = createMonthGrid(month, today, summaries, goalDates).map(cell => {
         const festivals = festivalsOnDate(cell.date);
         const festivalNames = festivals.map(item => item.name).join('·');
+        const dayEvents = eventsByDate[cell.date] || [];
+        const goalKinds = dayEvents.map(event => event.kind);
+        const goalCreated = goalKinds.includes('created');
+        const goalDeadline = goalKinds.includes('deadline');
+        const goalEnded = goalKinds.includes('ended');
         return {
           ...cell,
+          hasGoal: goalCreated || goalDeadline || goalEnded,
+          goalCreated,
+          goalDeadline,
+          goalEnded,
           festivalLabel: festivals.length ? festivals[0].name : '',
           festivalKind: festivals.length ? festivals[0].kind : '',
-          ariaLabel: `${cell.date}${festivalNames ? `，${festivalNames}` : ''}${cell.hasGoal ? '，有目标' : ''}`
+          ariaLabel: `${cell.date}${festivalNames ? `，${festivalNames}` : ''}${dayEvents.length ? `，目标${dayEvents.map(event => event.tag).join('、')}` : ''}`
         };
       });
       this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid, recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), relativeLabel: relativeDayLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments: presented, goals: selectedGoals, festivals: festivalsOnDate(selectedDate), goalDates, error: '' }, () => this.measureOverflow());
