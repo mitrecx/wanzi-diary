@@ -6,6 +6,7 @@ const REVIEW_PREFIX = 'wanzi:v1:goal-review:';
 const GOAL_ID = /^goal-[a-zA-Z0-9_-]{1,90}$/;
 const REVIEW_ID = /^review-[a-zA-Z0-9_-]{1,90}$/;
 const TITLE_LIMIT = 40;
+const DAY_COUNT_LIMIT = 3650;
 const REVIEW_LIMIT = 1000;
 const STATUSES = ['active', 'completed', 'abandoned'];
 
@@ -78,6 +79,17 @@ function statusLabel(status) {
   if (status === 'completed') return '已完成';
   if (status === 'abandoned') return '已放弃';
   return '进行中';
+}
+
+function parseDayCount(value) {
+  const text = typeof value === 'number' ? String(value) : value;
+  if (typeof text !== 'string' || !/^\d+$/.test(text)) return null;
+  const days = Number(text);
+  return Number.isSafeInteger(days) && days >= 1 && days <= DAY_COUNT_LIMIT ? days : null;
+}
+
+function deadlineFromDays(days, today = formatDate(new Date())) {
+  return shiftDate(today, days);
 }
 
 function pad2(value) { return String(value).padStart(2, '0'); }
@@ -353,4 +365,4 @@ function createGoalStore(storage, options = {}) {
   return { getGoal, getReview, listGoals, listReviews, createGoal, updateGoal, setGoalStatus, deleteGoal, createReview, updateReview, deleteReview, discardReview, applyRemote, exportBackup, validateBackup, validateBackupObject, importData, removeRecords, subscribe };
 }
 
-module.exports = { createGoalStore, DiaryError, validateGoal, validateReview, remainingDays, countdownLabel, statusLabel, formatEndedTime, endedLabel, GOAL_ID, REVIEW_ID, TITLE_LIMIT, REVIEW_LIMIT };
+module.exports = { createGoalStore, DiaryError, validateGoal, validateReview, remainingDays, countdownLabel, statusLabel, formatEndedTime, endedLabel, parseDayCount, deadlineFromDays, GOAL_ID, REVIEW_ID, TITLE_LIMIT, REVIEW_LIMIT, DAY_COUNT_LIMIT };

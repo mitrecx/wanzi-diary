@@ -1,4 +1,4 @@
-import { chars, DiaryError, validDate } from './domain';
+import { chars, DiaryError, shiftDate, today, validDate } from './domain';
 
 export type GoalStatus = 'active' | 'completed' | 'abandoned';
 export interface Goal {
@@ -45,9 +45,19 @@ export interface GoalPullPage { changes: GoalRemote[]; cursor: number; hasMore: 
 export const goalIdPattern = /^goal-[a-zA-Z0-9_-]{1,90}$/;
 export const reviewIdPattern = /^review-[a-zA-Z0-9_-]{1,90}$/;
 export const goalTitleLimit = 40;
+export const goalDayCountLimit = 3650;
 export const reviewLimit = 1000;
 export const goalStatuses: GoalStatus[] = ['active', 'completed', 'abandoned'];
 
+export function parseDayCount(value: unknown): number | null {
+  const text = typeof value === 'number' ? String(value) : value;
+  if (typeof text !== 'string' || !/^\d+$/.test(text)) return null;
+  const days = Number(text);
+  return Number.isSafeInteger(days) && days >= 1 && days <= goalDayCountLimit ? days : null;
+}
+export function deadlineFromDays(days: number, current = today()): string {
+  return shiftDate(current, days);
+}
 export const newGoalId = () => `goal-${crypto.randomUUID()}`;
 export const newReviewId = () => `review-${crypto.randomUUID()}`;
 export const goalKindOf = (id: string): 'goal' | 'review' => id.startsWith('goal-') ? 'goal' : 'review';
