@@ -45,6 +45,14 @@ export function dateLabel(value: string, current = today()): string {
   return `${month}月${day}日`;
 }
 export const canCreateDate = (value: string, current = today()) => value === current || value === shiftDate(current, -1);
+export function relativeDayLabel(value: string, current = today()): string {
+  const [year, month, day] = value.split('-').map(Number);
+  const [currentYear, currentMonth, currentDay] = current.split('-').map(Number);
+  const days = Math.round((Date.UTC(year, month - 1, day) - Date.UTC(currentYear, currentMonth - 1, currentDay)) / 86400000);
+  if (days === 0) return '今天';
+  if (days > 0) return `距离今天还有 ${days} 天`;
+  return `距离今天已过去 ${Math.abs(days)} 天`;
+}
 export function dateParts(value: string): { year: number; month: number; day: number; dayText: string; weekday: string } {
   const [year, month, day] = value.split('-').map(Number);
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];

@@ -222,6 +222,7 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .day-markers > small { font-size: 8px; color: var(--muted); }
 .calendar-legend { display: flex; gap: 14px; align-items: center; justify-content: center; flex-wrap: wrap; font-size: 10px; color: var(--muted); margin-top: 14px; }
 .calendar-legend > span { display: inline-flex; gap: 6px; align-items: center; }
+.calendar-relative { margin: 14px 0 0; padding: 10px 7px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; text-align: center; }
 .calendar-day-detail { min-width: 0; margin-top: 0; padding: 0 0 0 24px; border-top: 0; border-left: 1px solid var(--line); }
 .calendar-detail-heading { margin: 0 0 12px; justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
 .calendar-detail-festivals { display: inline-flex; flex-wrap: wrap; gap: 6px; }

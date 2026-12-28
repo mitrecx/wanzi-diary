@@ -26,6 +26,7 @@
 .calendar-legend view { display: flex; align-items: center; gap: 5px; }
 .calendar-legend .moment-mark { margin-left: 8px; }
 .calendar-legend .goal-mark { margin-left: 8px; }
+.calendar-relative { padding: 8px 7px 0; color: #7D847B; font-size: 12px; text-align: center; }
 .selected-date-caption { display: flex; justify-content: space-between; color: #7D847B; font-size: 12px; margin: 26px 1px 13px; }
 .selected-festivals { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 1px 6px; }
 .festival-tag { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; }

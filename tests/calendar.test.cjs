@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel, canCreateDate } = require('../miniprogram/lib/calendar');
+const { createMonthGrid, shiftMonth, countWords, formatDate, dateLabel, canCreateDate, relativeDayLabel } = require('../miniprogram/lib/calendar');
 const { createDiaryStore } = require('../miniprogram/lib/diary-store');
 const { createMemoryStorage } = require('./helpers/storage.cjs');
 const { loadPage } = require('./helpers/page.cjs');
@@ -29,6 +29,15 @@ test('月历日期格标记目标事件日期', () => {
   assert.equal(grid.find(cell => cell.date === '2026-12-23').hasGoal, true);
   assert.equal(grid.find(cell => cell.date === '2026-12-24').hasGoal, false);
   assert.equal(grid.find(cell => cell.date === '2027-01-02').hasGoal, true);
+});
+
+test('选中日期显示距离今天的天数', () => {
+  assert.equal(relativeDayLabel('2026-12-28', '2026-12-28'), '今天');
+  assert.equal(relativeDayLabel('2027-02-13', '2026-12-28'), '距离今天还有 47 天');
+  assert.equal(relativeDayLabel('2026-12-21', '2026-12-28'), '距离今天已过去 7 天');
+  assert.equal(relativeDayLabel('2027-01-01', '2026-12-31'), '距离今天还有 1 天');
+  assert.equal(relativeDayLabel('2026-12-31', '2027-01-01'), '距离今天已过去 1 天');
+  assert.equal(relativeDayLabel('2028-02-28', '2028-03-01'), '距离今天已过去 2 天');
 });
 
 test('按用户本地日期格式化，字数不计空白且不会把 emoji 拆成两个字', () => {
@@ -94,10 +103,12 @@ test('日历页展示目标创建、截止与结束事件，支持未来日期�
   }
   assert.deepEqual(page.data.goals.map(item => item.tag), ['创建', '创建', '已完成']);
   assert.equal(page.data.goals.find(item => item.tag === '已完成').meta, time);
+  assert.equal(page.data.relativeLabel, '今天');
   const plainFuture = shiftDate(today, 1) === futureDeadline ? shiftDate(today, 2) : shiftDate(today, 1);
   page.onSelectDay({ currentTarget: { dataset: { date: plainFuture } } });
   assert.equal(page.data.selectedDate, plainFuture);
   assert.equal(page.data.canCreate, false);
+  assert.equal(page.data.relativeLabel, relativeDayLabel(plainFuture, today));
   assert.deepEqual(page.data.goals, []);
   page.onSelectDay({ currentTarget: { dataset: { date: futureDeadline } } });
   assert.equal(page.data.selectedDate, futureDeadline);
@@ -149,9 +160,11 @@ test('首页和日历页只在今天和昨天显示新增入口', () => {
   calendar.onSelectDay({ currentTarget: { dataset: { date: earlier } } });
   assert.equal(calendar.data.selectedDate, earlier);
   assert.equal(calendar.data.canCreate, false);
+  assert.equal(calendar.data.relativeLabel, '距离今天已过去 2 天');
   const future = shiftDate(today, 1);
   calendar.onSelectDay({ currentTarget: { dataset: { date: future } } });
   assert.equal(calendar.data.selectedDate, future);
   assert.equal(calendar.data.isToday, false);
   assert.equal(calendar.data.canCreate, false);
+  assert.equal(calendar.data.relativeLabel, '距离今天还有 1 天');
 });

@@ -57,6 +57,15 @@ function canCreateDate(value, today = formatDate(new Date())) {
   return value === today || value === shiftDate(today, -1);
 }
 
+function relativeDayLabel(value, today = formatDate(new Date())) {
+  const [year, month, day] = value.split('-').map(Number);
+  const [currentYear, currentMonth, currentDay] = today.split('-').map(Number);
+  const days = Math.round((Date.UTC(year, month - 1, day) - Date.UTC(currentYear, currentMonth - 1, currentDay)) / 86400000);
+  if (days === 0) return '今天';
+  if (days > 0) return `距离今天还有 ${days} 天`;
+  return `距离今天已过去 ${Math.abs(days)} 天`;
+}
+
 function createMonthGrid(month, today = formatDate(new Date()), summaries = [], goalDates = []) {
   const first = utcDate(`${month}-01`);
   const offset = (first.getUTCDay() + 6) % 7;
@@ -82,4 +91,4 @@ function createMonthGrid(month, today = formatDate(new Date()), summaries = [], 
   });
 }
 
-module.exports = { formatDate, isValidDate, shiftDate, shiftMonth, countWords, dateLabel, dateParts, canCreateDate, createMonthGrid };
+module.exports = { formatDate, isValidDate, shiftDate, shiftMonth, countWords, dateLabel, dateParts, canCreateDate, relativeDayLabel, createMonthGrid };

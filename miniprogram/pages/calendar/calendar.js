@@ -1,10 +1,10 @@
-const { formatDate, dateParts, dateLabel, createMonthGrid, shiftMonth, canCreateDate } = require('../../lib/calendar');
+const { formatDate, dateParts, dateLabel, createMonthGrid, shiftMonth, canCreateDate, relativeDayLabel } = require('../../lib/calendar');
 const { goalCalendarEvents, presentGoalEvent } = require('../../lib/goal-store');
 const { festivalsOnDate } = require('../../lib/festivals');
 const { presentEntry, openEditor, protectPage } = require('../../lib/presentation');
 
 Page({
-  data: { month: '', monthLabel: '', today: '', selectedDate: '', selectedLabel: '', isToday: true, canCreate: true, grid: [], weekdays: ['一', '二', '三', '四', '五', '六', '日'], diary: null, moments: [], goals: [], goalDates: [], festivals: [], collapsed: {}, overflowing: {}, recordedDays: 0, error: '' },
+  data: { month: '', monthLabel: '', today: '', selectedDate: '', selectedLabel: '', relativeLabel: '', isToday: true, canCreate: true, grid: [], weekdays: ['一', '二', '三', '四', '五', '六', '日'], diary: null, moments: [], goals: [], goalDates: [], festivals: [], collapsed: {}, overflowing: {}, recordedDays: 0, error: '' },
   onLoad() { const today = formatDate(new Date()); this.setData({ month: today.slice(0, 7), selectedDate: today, today }); },
   onShow() { protectPage(); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
   readGoals() {
@@ -41,7 +41,7 @@ Page({
           ariaLabel: `${cell.date}${festivalNames ? `，${festivalNames}` : ''}${cell.hasGoal ? '，有目标' : ''}`
         };
       });
-      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid, recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments: presented, goals: selectedGoals, festivals: festivalsOnDate(selectedDate), goalDates, error: '' }, () => this.measureOverflow());
+      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid, recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), relativeLabel: relativeDayLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments: presented, goals: selectedGoals, festivals: festivalsOnDate(selectedDate), goalDates, error: '' }, () => this.measureOverflow());
       this.loadPhotos([diary, ...presented]);
     } catch (error) { this.setData({ error: error.message }); }
   },
