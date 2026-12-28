@@ -800,7 +800,6 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
   const events = goalCalendarEvents(goals);
   const eventsByDate = new Map<string, typeof events>();
   events.forEach(event => { const list = eventsByDate.get(event.date) || []; list.push(event); eventsByDate.set(event.date, list); });
-  const maxMonth = goals.filter(goal => goal.status === 'active').map(goal => goal.deadline.slice(0, 7)).reduce((latest, value) => value > latest ? value : latest, current.slice(0, 7));
   const dayEvents = eventsByDate.get(selected) || [];
   const selectedFestivals = festivalsOnDate(selected);
   const dayEntries = entries.filter(entry => entry.date === selected);
@@ -808,7 +807,7 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
   const moments = dayEntries.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
   return <section className="calendar-content">
     <div className="calendar-panel">
-      <div className="calendar-heading"><button className="icon-button" aria-label="上个月" disabled={month <= '1000-01'} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button><h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2><button className="icon-button" aria-label="下个月" disabled={month >= maxMonth} onClick={() => setMonth(shiftMonth(month, 1))}>›</button><button className="text-button" onClick={() => { setMonth(current.slice(0, 7)); setSelected(current); }}>今天</button></div>
+      <div className="calendar-heading"><button className="icon-button" aria-label="上个月" disabled={month <= '1000-01'} onClick={() => setMonth(shiftMonth(month, -1))}>‹</button><h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2><button className="icon-button" aria-label="下个月" disabled={month >= '9999-12'} onClick={() => setMonth(shiftMonth(month, 1))}>›</button><button className="text-button" onClick={() => { setMonth(current.slice(0, 7)); setSelected(current); }}>今天</button></div>
       <div className="calendar-week">{'一二三四五六日'.split('').map(value => <span key={value}>{value}</span>)}</div>
       <div className="calendar-grid">{monthGrid(month).map((date, index) => {
         const hasDiary = entries.some(entry => entry.date === date && entry.type === 'diary');
@@ -820,7 +819,7 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
         const festivalNames = festivals.map(item => item.name).join('·');
         const festivalText = festivals.length ? festivals[0].name : '';
         const festivalKind = festivals.length ? festivals[0].kind : '';
-        return date ? <button key={date} className={`calendar-day ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={`${date}，${hasDiary ? '有日记，' : ''}${count} 个 Moments${goalText}${festivalNames ? `，${festivalNames}` : ''}`} aria-pressed={date === selected} disabled={date > current && !hasGoal} onClick={() => setSelected(date)}><span>{Number(date.slice(8))}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{hasDiary && <i className="diary-dot" />}{count > 0 && <i className="moment-dot" />}{hasGoal && <i className="goal-dot" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
+        return date ? <button key={date} className={`calendar-day ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={`${date}，${hasDiary ? '有日记，' : ''}${count} 个 Moments${goalText}${festivalNames ? `，${festivalNames}` : ''}`} aria-pressed={date === selected} onClick={() => setSelected(date)}><span>{Number(date.slice(8))}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{hasDiary && <i className="diary-dot" />}{count > 0 && <i className="moment-dot" />}{hasGoal && <i className="goal-dot" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
       })}</div>
       <p className="calendar-legend"><span><i className="diary-dot" /> 日记</span><span><i className="moment-dot" /> Moments</span><span><i className="goal-dot" /> 目标</span><span>点选日期，查看当天记录</span></p>
     </div>

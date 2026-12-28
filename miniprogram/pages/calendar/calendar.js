@@ -3,14 +3,9 @@ const { goalCalendarEvents, presentGoalEvent } = require('../../lib/goal-store')
 const { festivalsOnDate } = require('../../lib/festivals');
 const { presentEntry, openEditor, protectPage } = require('../../lib/presentation');
 
-function maxGoalMonth(goals, today) {
-  const months = goals.filter(goal => goal.status === 'active').map(goal => goal.deadline.slice(0, 7));
-  return months.reduce((latest, value) => value > latest ? value : latest, today.slice(0, 7));
-}
-
 Page({
-  data: { month: '', monthLabel: '', today: '', selectedDate: '', selectedLabel: '', isToday: true, canCreate: true, grid: [], weekdays: ['一', '二', '三', '四', '五', '六', '日'], diary: null, moments: [], goals: [], goalDates: [], festivals: [], maxMonth: '', collapsed: {}, overflowing: {}, recordedDays: 0, canNext: false, error: '' },
-  onLoad() { const today = formatDate(new Date()); this.setData({ month: today.slice(0, 7), selectedDate: today, today, maxMonth: today.slice(0, 7) }); },
+  data: { month: '', monthLabel: '', today: '', selectedDate: '', selectedLabel: '', isToday: true, canCreate: true, grid: [], weekdays: ['一', '二', '三', '四', '五', '六', '日'], diary: null, moments: [], goals: [], goalDates: [], festivals: [], collapsed: {}, overflowing: {}, recordedDays: 0, error: '' },
+  onLoad() { const today = formatDate(new Date()); this.setData({ month: today.slice(0, 7), selectedDate: today, today }); },
   onShow() { protectPage(); this.refresh(); if (getApp().requestSync) getApp().requestSync(); },
   readGoals() {
     const goalStore = getApp().getGoalStore ? getApp().getGoalStore() : null;
@@ -23,7 +18,6 @@ Page({
       const goals = this.readGoals();
       const allEvents = goalCalendarEvents(goals).map(event => presentGoalEvent(event, today));
       const goalDates = Array.from(new Set(allEvents.map(event => event.date)));
-      const maxMonth = maxGoalMonth(goals, today);
       const month = this.data.month || today.slice(0, 7);
       const summaries = store.listMonth(month);
       const selectedDate = this.data.selectedDate || today;
@@ -47,7 +41,7 @@ Page({
           ariaLabel: `${cell.date}${festivalNames ? `，${festivalNames}` : ''}${cell.hasGoal ? '，有目标' : ''}`
         };
       });
-      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid, recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments: presented, goals: selectedGoals, festivals: festivalsOnDate(selectedDate), goalDates, maxMonth, canNext: month < maxMonth, error: '' }, () => this.measureOverflow());
+      this.setData({ today, month, monthLabel: `${year}年 ${monthNumber}月`, grid, recordedDays: summaries.length, selectedLabel: dateLabel(selectedDate, today), selectedLongLabel: dateParts(selectedDate).label, isToday: selectedDate === today, canCreate: canCreateDate(selectedDate, today), diary, moments: presented, goals: selectedGoals, festivals: festivalsOnDate(selectedDate), goalDates, error: '' }, () => this.measureOverflow());
       this.loadPhotos([diary, ...presented]);
     } catch (error) { this.setData({ error: error.message }); }
   },
@@ -93,8 +87,6 @@ Page({
   changeMonth(month) {
     const today = formatDate(new Date());
     const goals = this.readGoals();
-    const maxMonth = maxGoalMonth(goals, today);
-    if (month > maxMonth) return;
     let selectedDate = month === today.slice(0, 7) ? today : `${month}-01`;
     if (month > today.slice(0, 7)) {
       const first = goalCalendarEvents(goals).find(event => event.date.startsWith(month));
@@ -104,11 +96,10 @@ Page({
     this.refresh();
   },
   onPreviousMonth() { this.changeMonth(shiftMonth(this.data.month, -1)); },
-  onNextMonth() { if (this.data.canNext) this.changeMonth(shiftMonth(this.data.month, 1)); },
-  onMonthPick(event) { const month = event.detail.value.slice(0, 7); if (month <= (this.data.maxMonth || this.data.today.slice(0, 7))) this.changeMonth(month); },
+  onNextMonth() { this.changeMonth(shiftMonth(this.data.month, 1)); },
+  onMonthPick(event) { const month = event.detail.value.slice(0, 7); if (/^\d{4}-\d{2}$/.test(month)) this.changeMonth(month); },
   onSelectDay(event) {
     const date = event.currentTarget.dataset.date;
-    if (date > this.data.today && !(this.data.goalDates || []).includes(date)) return;
     this.setData({ selectedDate: date, month: date.slice(0, 7) });
     this.refresh();
   },

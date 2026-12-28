@@ -61,7 +61,7 @@ test('日历页的此刻片段按时间逆序展示，与首页一致', () => {
   assert.deepEqual(page.data.moments.map(entry => entry.content), ['晚上第三条', '上午第二条', '早上第一条']);
 });
 
-test('日历页展示目标创建、截止与结束事件，支持未来截止月份并跳转目标', () => {
+test('日历页展示目标创建、截止与结束事件，支持未来日期与月份并跳转目标', () => {
   const { formatDate, shiftMonth, shiftDate } = require('../miniprogram/lib/calendar');
   const { createGoalStore, remainingDays } = require('../miniprogram/lib/goal-store');
   const { festivalsOnDate } = require('../miniprogram/lib/festivals');
@@ -94,28 +94,31 @@ test('日历页展示目标创建、截止与结束事件，支持未来截止�
   }
   assert.deepEqual(page.data.goals.map(item => item.tag), ['创建', '创建', '已完成']);
   assert.equal(page.data.goals.find(item => item.tag === '已完成').meta, time);
-  assert.equal(page.data.canNext, true);
   const plainFuture = shiftDate(today, 1) === futureDeadline ? shiftDate(today, 2) : shiftDate(today, 1);
   page.onSelectDay({ currentTarget: { dataset: { date: plainFuture } } });
-  assert.equal(page.data.selectedDate, today);
+  assert.equal(page.data.selectedDate, plainFuture);
+  assert.equal(page.data.canCreate, false);
+  assert.deepEqual(page.data.goals, []);
   page.onSelectDay({ currentTarget: { dataset: { date: futureDeadline } } });
   assert.equal(page.data.selectedDate, futureDeadline);
   assert.equal(page.data.month, nextMonth);
   assert.deepEqual(page.data.goals.map(item => item.tag), ['截止']);
   assert.equal(page.data.goals[0].meta, `剩余 ${remainingDays(futureDeadline, today)} 天`);
-  assert.equal(page.data.canNext, false);
-  page.onNextMonth();
-  assert.equal(page.data.month, nextMonth);
   page.onOpenGoal({ currentTarget: { dataset: { id: active.id } } });
   assert.equal(opened, `/pages/goal-detail/goal-detail?id=${encodeURIComponent(active.id)}`);
+  const monthAfter = shiftMonth(nextMonth, 1);
+  page.onNextMonth();
+  assert.equal(page.data.month, monthAfter);
+  assert.equal(page.data.selectedDate, `${monthAfter}-01`);
+  page.onMonthPick({ detail: { value: `${shiftMonth(monthAfter, 1)}-01` } });
+  assert.equal(page.data.month, shiftMonth(monthAfter, 1));
+  page.onPreviousMonth();
+  assert.equal(page.data.month, monthAfter);
+  page.onPreviousMonth();
+  assert.equal(page.data.month, nextMonth);
   page.onPreviousMonth();
   assert.equal(page.data.month, today.slice(0, 7));
   assert.equal(page.data.selectedDate, today);
-  assert.equal(page.data.canNext, true);
-  page.onNextMonth();
-  assert.equal(page.data.month, nextMonth);
-  assert.equal(page.data.selectedDate, futureDeadline);
-  assert.equal(page.data.canNext, false);
 });
 
 test('首页和日历页只在今天和昨天显示新增入口', () => {
@@ -145,5 +148,10 @@ test('首页和日历页只在今天和昨天显示新增入口', () => {
   assert.equal(calendar.data.canCreate, true);
   calendar.onSelectDay({ currentTarget: { dataset: { date: earlier } } });
   assert.equal(calendar.data.selectedDate, earlier);
+  assert.equal(calendar.data.canCreate, false);
+  const future = shiftDate(today, 1);
+  calendar.onSelectDay({ currentTarget: { dataset: { date: future } } });
+  assert.equal(calendar.data.selectedDate, future);
+  assert.equal(calendar.data.isToday, false);
   assert.equal(calendar.data.canCreate, false);
 });
