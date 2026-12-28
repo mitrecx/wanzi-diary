@@ -64,6 +64,7 @@ test('日历页的此刻片段按时间逆序展示，与首页一致', () => {
 test('日历页展示目标创建、截止与结束事件，支持未来截止月份并跳转目标', () => {
   const { formatDate, shiftMonth, shiftDate } = require('../miniprogram/lib/calendar');
   const { createGoalStore, remainingDays } = require('../miniprogram/lib/goal-store');
+  const { festivalsOnDate } = require('../miniprogram/lib/festivals');
   const now = new Date();
   const today = formatDate(now);
   const nextMonth = shiftMonth(today.slice(0, 7), 1);
@@ -80,6 +81,17 @@ test('日历页展示目标创建、截止与结束事件，支持未来截止�
   page.onLoad();
   page.onShow();
   assert.equal(page.data.grid.find(cell => cell.date === today).hasGoal, true);
+  const todayFestivals = festivalsOnDate(today);
+  const todayCell = page.data.grid.find(cell => cell.date === today);
+  assert.equal(todayCell.festivalLabel, todayFestivals.length ? todayFestivals[0].name : '');
+  assert.deepEqual(page.data.festivals.map(item => item.name), todayFestivals.map(item => item.name));
+  assert.equal(page.data.grid.some(cell => cell.festivalLabel), true);
+  const festivalCell = page.data.grid.find(cell => cell.inMonth && cell.date <= today && cell.festivalLabel);
+  if (festivalCell) {
+    page.onSelectDay({ currentTarget: { dataset: { date: festivalCell.date } } });
+    assert.deepEqual(page.data.festivals.map(item => item.name), festivalsOnDate(festivalCell.date).map(item => item.name));
+    page.onSelectDay({ currentTarget: { dataset: { date: today } } });
+  }
   assert.deepEqual(page.data.goals.map(item => item.tag), ['创建', '创建', '已完成']);
   assert.equal(page.data.goals.find(item => item.tag === '已完成').meta, time);
   assert.equal(page.data.canNext, true);

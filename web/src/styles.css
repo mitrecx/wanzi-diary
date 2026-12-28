@@ -1,4 +1,4 @@
-:root { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; color: #233e35; background: #f6f1e7; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; color-scheme: light dark; --page: #f6f1e7; --paper: #fffcf6; --ink: #233e35; --muted: #6d776c; --green: #214f43; --gold: #c79a4d; --goal: #7c6b9b; --line: #e3e2d7; --soft: #e9eee5; --danger: #984b3c; --warning: #f4ead3; --shadow: 0 24px 80px #17332924; }
+:root { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; color: #233e35; background: #f6f1e7; font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; color-scheme: light dark; --page: #f6f1e7; --paper: #fffcf6; --ink: #233e35; --muted: #6d776c; --green: #214f43; --gold: #c79a4d; --goal: #7c6b9b; --term: #6b7b5e; --line: #e3e2d7; --soft: #e9eee5; --danger: #984b3c; --warning: #f4ead3; --shadow: 0 24px 80px #17332924; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
 button, input, select, textarea { font: inherit; }
@@ -211,6 +211,9 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .calendar-day, .calendar-blank { height: 56px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .calendar-day { display: flex; align-items: center; justify-content: center; gap: 3px; flex-direction: column; }
 .calendar-day > span { font-family: inherit; font-size: 15px; }
+.calendar-festival { max-width: 100%; padding: 0 2px; color: var(--danger); font-size: 10px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calendar-festival.term { color: var(--term); }
+.calendar-festival.international { color: var(--goal); }
 .calendar-day.today { background: var(--soft); }
 .calendar-day.selected { background: var(--paper); box-shadow: inset 0 0 0 2px var(--gold); }
 .calendar-day.today > span { font-weight: 700; }
@@ -220,7 +223,12 @@ h1, h2 { font-family: "Songti SC", STSong, SimSun, serif; font-weight: 500; }
 .calendar-legend { display: flex; gap: 14px; align-items: center; justify-content: center; flex-wrap: wrap; font-size: 10px; color: var(--muted); margin-top: 14px; }
 .calendar-legend > span { display: inline-flex; gap: 6px; align-items: center; }
 .calendar-day-detail { min-width: 0; margin-top: 0; padding: 0 0 0 24px; border-top: 0; border-left: 1px solid var(--line); }
-.calendar-detail-heading { margin: 0 0 12px; }
+.calendar-detail-heading { margin: 0 0 12px; justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+.calendar-detail-festivals { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.festival-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; white-space: nowrap; }
+.festival-tag.traditional, .festival-tag.solar { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.festival-tag.term { color: var(--term); background: color-mix(in srgb, var(--term) 15%, transparent); }
+.festival-tag.international { color: var(--goal); background: color-mix(in srgb, var(--goal) 14%, transparent); }
 .calendar-moments-heading { margin: 24px 0 12px; }
 .calendar-detail-card { cursor: default; }
 .calendar-day-detail .entry-body { display: block; overflow: visible; -webkit-line-clamp: unset; }
@@ -352,5 +360,5 @@ mark { color: var(--ink); background: color-mix(in srgb, var(--gold) 35%, var(--
 }
 @media (max-width: 359px) { .sidebar { padding-left: 10px; padding-right: 10px; gap: 5px; } .sidebar .moment-add { padding: 5px 9px; } .sidebar .nav-item { padding-left: 10px; padding-right: 10px; } .workspace-header h1 { font-size: 22px; } .workspace-header, .editor, .calendar-content, .search-content, .settings-content, .day-body { padding-left: 16px; padding-right: 16px; } .journal-tabs { padding-left: 16px; padding-right: 16px; } .editor-footer > div:first-child { width: 100%; } .save-actions { width: 100%; justify-content: flex-end; } .calendar-heading h2 { font-size: 18px; } .calendar-heading { gap: 2px; } .qr-frame { width: 232px; height: 232px; } .modal .login-panel { padding: 20px 12px; } .modal .qr-frame { width: 220px; height: 220px; } }
 @media (max-height: 600px) and (min-width: 768px) { .workspace-header { padding-top: 18px; padding-bottom: 12px; } .sidebar { padding-top: 20px; gap: 20px; } .sidebar-bottom > p { display: none; } .day-panel { min-height: 320px; } .editor { padding-top: 18px; } .writing-area { min-height: 180px; } }
-@media (prefers-color-scheme: dark) { :root { color: #dae3d8; background: #18271f; --page: #18271f; --paper: #203127; --ink: #dae3d8; --muted: #a1afa1; --green: #a5cdb7; --gold: #c7a465; --goal: #b8a8d8; --line: #3b4a3e; --soft: #2e4436; --danger: #efa693; --warning: #493e28; --shadow: 0 24px 80px #0006; } .primary, .toast { background: #35644f; } .qr-frame { border-color: #fff; } .badge { color: #233e35; } }
+@media (prefers-color-scheme: dark) { :root { color: #dae3d8; background: #18271f; --page: #18271f; --paper: #203127; --ink: #dae3d8; --muted: #a1afa1; --green: #a5cdb7; --gold: #c7a465; --goal: #b8a8d8; --term: #a8b79e; --line: #3b4a3e; --soft: #2e4436; --danger: #efa693; --warning: #493e28; --shadow: 0 24px 80px #0006; } .primary, .toast { background: #35644f; } .qr-frame { border-color: #fff; } .badge { color: #233e35; } }
 @media (prefers-reduced-motion: no-preference) { .pulsing { animation: breathe 1.5s ease-in-out infinite; } @keyframes breathe { 50% { opacity: .35; } } }

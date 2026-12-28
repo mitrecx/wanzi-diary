@@ -13,6 +13,7 @@ import { DiaryStore, entriesOf, pendingOf, SyncEngine } from './store';
 import { GoalStore, goalPendingOf, goalsOf } from './goal-store';
 import { goalCalendarEvents, presentGoalEvent } from './goal-domain';
 import type { Goal } from './goal-domain';
+import { festivalsOnDate } from './festivals';
 import { GoalList, GoalDetail, GoalEditor } from './Goals';
 import { canonicalPath, editorPath, goalPath, parseRoute, routePath } from './routes';
 import type { EditorReturn, EditorTarget, GoalRoute, SettingsTab, View } from './routes';
@@ -801,6 +802,7 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
   events.forEach(event => { const list = eventsByDate.get(event.date) || []; list.push(event); eventsByDate.set(event.date, list); });
   const maxMonth = goals.filter(goal => goal.status === 'active').map(goal => goal.deadline.slice(0, 7)).reduce((latest, value) => value > latest ? value : latest, current.slice(0, 7));
   const dayEvents = eventsByDate.get(selected) || [];
+  const selectedFestivals = festivalsOnDate(selected);
   const dayEntries = entries.filter(entry => entry.date === selected);
   const diary = dayEntries.find(entry => entry.type === 'diary');
   const moments = dayEntries.filter(entry => entry.type === 'moment').sort((first, second) => second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id));
@@ -814,12 +816,16 @@ function Calendar({ entries, goals, media, onPreview, initialDate, onEditDiary, 
         const goalEvents = date ? eventsByDate.get(date) || [] : [];
         const hasGoal = goalEvents.length > 0;
         const goalText = hasGoal ? `，目标${goalEvents.map(event => presentGoalEvent(event, current).tag).join('、')}` : '';
-        return date ? <button key={date} className={`calendar-day ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={`${date}，${hasDiary ? '有日记，' : ''}${count} 个 Moments${goalText}`} aria-pressed={date === selected} disabled={date > current && !hasGoal} onClick={() => setSelected(date)}><span>{Number(date.slice(8))}</span><div className="day-markers">{hasDiary && <i className="diary-dot" />}{count > 0 && <i className="moment-dot" />}{hasGoal && <i className="goal-dot" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
+        const festivals = date ? festivalsOnDate(date) : [];
+        const festivalNames = festivals.map(item => item.name).join('·');
+        const festivalText = festivals.length ? festivals[0].name : '';
+        const festivalKind = festivals.length ? festivals[0].kind : '';
+        return date ? <button key={date} className={`calendar-day ${date === current ? 'today' : ''} ${date === selected ? 'selected' : ''}`} aria-label={`${date}，${hasDiary ? '有日记，' : ''}${count} 个 Moments${goalText}${festivalNames ? `，${festivalNames}` : ''}`} aria-pressed={date === selected} disabled={date > current && !hasGoal} onClick={() => setSelected(date)}><span>{Number(date.slice(8))}</span>{festivalText && <small className={`calendar-festival ${festivalKind}`}>{festivalText}</small>}<div className="day-markers">{hasDiary && <i className="diary-dot" />}{count > 0 && <i className="moment-dot" />}{hasGoal && <i className="goal-dot" />}</div></button> : <span className="calendar-blank" key={`blank-${index}`} />;
       })}</div>
       <p className="calendar-legend"><span><i className="diary-dot" /> 日记</span><span><i className="moment-dot" /> Moments</span><span><i className="goal-dot" /> 目标</span><span>点选日期，查看当天记录</span></p>
     </div>
     <section className="calendar-day-detail" aria-live="polite" aria-label={`${selected} 的记录`}>
-      <div className="section-heading calendar-detail-heading"><h2 className="section-title">{dateTitle(selected)}</h2></div>
+      <div className="section-heading calendar-detail-heading"><h2 className="section-title">{dateTitle(selected)}</h2>{selectedFestivals.length > 0 && <span className="calendar-detail-festivals">{selectedFestivals.map(item => <span key={item.name} className={`festival-tag ${item.kind}`}>{item.name}</span>)}</span>}</div>
       {dayEvents.length > 0 && <section className="calendar-goals" aria-label="当天的目标">
         <div className="section-heading calendar-goals-heading"><h2 className="section-title">目标 <span className="section-meta">{dayEvents.length}</span></h2></div>
         <div className="calendar-goal-list">{dayEvents.map(event => { const view = presentGoalEvent(event, current); return <button key={event.key} type="button" className="calendar-goal-item" onClick={() => onOpenGoal(event.goalId)} aria-label={`${view.tag}，${view.title}${view.meta ? `，${view.meta}` : ''}`}>

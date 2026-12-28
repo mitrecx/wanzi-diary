@@ -7,7 +7,11 @@
 .calendar-week { display: flex; color: #94988E; font-size: 11px; padding-bottom: 8px; }
 .calendar-week text { width: 14.285714%; text-align: center; }
 .calendar-grid { display: flex; flex-wrap: wrap; }
-.calendar-day { width: 14.285714%; border-radius: 10px; padding: 5px 0 0; height: 48px; background: transparent; color: #233E35; font-size: 15px; font-weight: 400; line-height: 23px; }
+.calendar-day { width: 14.285714%; border-radius: 10px; padding: 4px 0 0; height: 48px; background: transparent; color: #233E35; font-size: 15px; font-weight: 400; line-height: 22px; }
+.day-festival { display: block; padding: 0 2px; color: #9A4637; font-size: 9px; line-height: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-festival.term { color: #6B7B5E; }
+.day-festival.international { color: #7C6B9B; }
+.selected .day-festival { color: #FFFDF7; }
 .outside-month { color: #C1C4B9; }
 .calendar-day.today { font-weight: 700; }
 .calendar-day.selected { background: #214F43; color: #FFFDF7; }
@@ -23,6 +27,11 @@
 .calendar-legend .moment-mark { margin-left: 8px; }
 .calendar-legend .goal-mark { margin-left: 8px; }
 .selected-date-caption { display: flex; justify-content: space-between; color: #7D847B; font-size: 12px; margin: 26px 1px 13px; }
+.selected-festivals { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 1px 6px; }
+.festival-tag { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; }
+.festival-tag.traditional, .festival-tag.solar { color: #9A4637; background: #FAEDE6; }
+.festival-tag.term { color: #5F7257; background: #E9F0E4; }
+.festival-tag.international { color: #6B5A8E; background: #EFEAF7; }
 .calendar-goals { margin-top: 8px; }
 .calendar-goals .section-heading { margin-top: 0; }
 .calendar-goal-list { display: flex; flex-direction: column; gap: 8px; }
