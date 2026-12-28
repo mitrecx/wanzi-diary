@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { chars, shiftDate, today } from './domain';
 import { activeGoalsOf, allReviewsOf, endedGoalsOf, reviewsOf } from './goal-store';
 import type { GoalStore } from './goal-store';
-import { countdownLabel, endedLabel, goalTitleLimit, reviewLimit, statusLabel } from './goal-domain';
+import { countdownLabel, deadlineFromDays, endedLabel, goalDayCountLimit, goalTitleLimit, parseDayCount, remainingDays, reviewLimit, statusLabel } from './goal-domain';
 import type { Goal, GoalStatus, GoalReview } from './goal-domain';
 import type { Account } from './repository';
 import './goals.css';
@@ -142,23 +142,38 @@ export function GoalEditor({ state, goalStore, goalId, onDone, notify, changed, 
   const current = today();
   const item = goalId ? state.goalItems[goalId] : undefined;
   const goal = item && item.kind === 'goal' && item.current ? item.current as Goal : null;
+  const defaultDeadline = goal ? goal.deadline : shiftDate(current, 30);
+  const dayCountFor = (deadline: string) => {
+    const difference = remainingDays(deadline, current);
+    return String(difference >= 1 && difference <= goalDayCountLimit ? difference : 1);
+  };
   const [title, setTitle] = useState(goal ? goal.title : '');
-  const [deadline, setDeadline] = useState(goal ? goal.deadline : shiftDate(current, 30));
+  const [mode, setMode] = useState<'date' | 'days'>(goal ? 'date' : 'days');
+  const [dateValue, setDateValue] = useState(defaultDeadline);
+  const [daysValue, setDaysValue] = useState(goal ? dayCountFor(defaultDeadline) : '30');
   const [error, setError] = useState('');
   const [working, setWorking] = useState(false);
-  const initial = useRef({ title: goal ? goal.title : '', deadline: goal ? goal.deadline : shiftDate(current, 30) });
+  const initial = useRef({ title: goal ? goal.title : '', deadline: defaultDeadline });
+  const parsedDays = parseDayCount(daysValue);
+  const deadline = mode === 'days' ? (parsedDays !== null ? deadlineFromDays(parsedDays, current) : '') : dateValue;
+  const deadlineOk = mode === 'date' ? Boolean(dateValue) && (dateValue >= current || (goal ? dateValue === goal.deadline : false)) : parsedDays !== null;
   const dirty = title !== initial.current.title || deadline !== initial.current.deadline;
   useEffect(() => { draftChanged(dirty); }, [dirty]);
   useEffect(() => () => draftChanged(false), []);
   const clean = title.trim();
-  const deadlineOk = deadline >= current || (goal ? deadline === goal.deadline : false);
-  const canSave = clean.length > 0 && chars(clean) <= goalTitleLimit && Boolean(deadline) && deadlineOk;
+  const canSave = clean.length > 0 && chars(clean) <= goalTitleLimit && deadlineOk;
   if (goalId && (!goal || !item)) return <section className="goals-content" aria-labelledby="goal-missing">
     <div className="paper-card empty-goal"><h2 id="goal-missing">这个目标已不存在</h2><p className="muted">它可能已被删除。</p><button type="button" className="secondary" onClick={onDone}>返回目标列表</button></div>
   </section>;
   if (goal && goal.status !== 'active') return <section className="goals-content" aria-labelledby="goal-ended">
     <div className="paper-card empty-goal"><h2 id="goal-ended">已结束的目标不能修改</h2><p className="muted">不能再调整标题或截止日期。</p><button type="button" className="secondary" onClick={onDone}>返回</button></div>
   </section>;
+  function switchMode(next: 'date' | 'days') {
+    if (next === mode) return;
+    if (next === 'days') setDaysValue(dayCountFor(dateValue || shiftDate(current, 30)));
+    else if (parsedDays !== null) setDateValue(deadlineFromDays(parsedDays, current));
+    setMode(next); setError('');
+  }
   async function save(event: FormEvent) {
     event.preventDefault();
     if (working || !canSave) return;
@@ -173,12 +188,21 @@ export function GoalEditor({ state, goalStore, goalId, onDone, notify, changed, 
     } catch (failure) { setError(messageOf(failure)); setWorking(false); }
   }
   function cancel() { draftChanged(false); onDone(); }
+  const daysPreview = parsedDays !== null ? `截止 ${deadlineFromDays(parsedDays, current)}（剩余 ${parsedDays} 天）` : `请输入 1 至 ${goalDayCountLimit} 的整数天数。`;
   return <section className="goals-content" aria-labelledby="goal-edit-title">
     <header className="goal-detail-header"><button type="button" className="text-button" onClick={cancel}>← 返回</button><h1 id="goal-edit-title" className="serif">{goalId ? '编辑目标' : '新建目标'}</h1></header>
     {error && <p className="error" role="alert">{error}</p>}
     <form className="paper-card goal-form" onSubmit={event => void save(event)}>
       <label className="goal-field"><span>目标标题</span><input value={title} maxLength={goalTitleLimit} placeholder="例如：读完三本书" autoFocus onChange={event => { setTitle(event.target.value); setError(''); }} disabled={working} /><small>{chars(clean)} / {goalTitleLimit}</small></label>
-      <label className="goal-field"><span>截止日期</span><input type="date" value={deadline} min={current} onChange={event => { setDeadline(event.target.value); setError(''); }} disabled={working} /><small>{deadlineOk ? '' : '截止日期不能早于今天'}</small></label>
+      <div className="goal-field"><span>截止日期</span>
+        <div className="goal-mode-toggle" role="group" aria-label="截止日期输入方式">
+          <button type="button" className={mode === 'date' ? 'active' : ''} aria-pressed={mode === 'date'} onClick={() => switchMode('date')} disabled={working}>按日期</button>
+          <button type="button" className={mode === 'days' ? 'active' : ''} aria-pressed={mode === 'days'} onClick={() => switchMode('days')} disabled={working}>按天数</button>
+        </div>
+        {mode === 'date'
+          ? <><input type="date" value={dateValue} min={current} aria-label="截止日期" onChange={event => { setDateValue(event.target.value); setError(''); }} disabled={working} /><small>{deadlineOk ? '' : '截止日期不能早于今天'}</small></>
+          : <><div className="goal-days-row"><input type="number" inputMode="numeric" min={1} max={goalDayCountLimit} step={1} value={daysValue} placeholder="例如：10" aria-label="完成天数" onChange={event => { setDaysValue(event.target.value); setError(''); }} disabled={working} /><span>天</span></div><small className={`goal-days-preview ${parsedDays === null ? 'goal-days-error' : ''}`}>{daysPreview}</small></>}
+      </div>
       <div className="button-row goal-form-actions"><button type="button" className="secondary" onClick={cancel} disabled={working}>取消</button><button type="submit" className="primary" disabled={working || !canSave}>{working ? '保存中…' : goalId ? '保存' : '创建目标'}</button></div>
     </form>
   </section>;
