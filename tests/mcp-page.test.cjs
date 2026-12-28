@@ -9,6 +9,7 @@ function setup(mode = 'cloud') {
   let modal;
   const clipboard = [];
   const calls = [];
+  const toasts = [];
   let connections = [];
   const api = {
     async listMcpConnections() { return { configured: true, url: 'https://example.com/mcp/', connections }; },
@@ -22,9 +23,10 @@ function setup(mode = 'cloud') {
   };
   const page = loadPage('pages/mcp/mcp.js', { getServerApi: () => api, getSync: () => ({ status: () => ({ mode }) }) }, {
     showModal(options) { modal = options; },
+    showToast(options) { toasts.push(options); },
     setClipboardData(options) { clipboard.push(options.data); if (options.success) options.success(); }
   });
-  return { page, api, calls, clipboard, modal: () => modal };
+  return { page, api, calls, clipboard, toasts, modal: () => modal };
 }
 
 test('MCP 页面显示服务地址与云端范围，进入页面不会创建密钥', async () => {
@@ -39,7 +41,7 @@ test('MCP 页面显示服务地址与云端范围，进入页面不会创建密�
 });
 
 test('MCP 密钥仅在内存中提供复制，离开页面后不再能复制旧密钥', async () => {
-  const { page, calls, clipboard, modal } = setup();
+  const { page, calls, clipboard, toasts, modal } = setup();
   await page.onShow();
   page.onNameInput({ detail: { value: '我的智能体' } });
   page.onCreate();
@@ -48,6 +50,7 @@ test('MCP 密钥仅在内存中提供复制，离开页面后不再能复制旧�
   assert.equal(page.data.connections[0].name, '我的智能体');
   assert.equal(JSON.stringify(page.data).includes(secret), false);
   page.onCopyConfig();
+  assert.equal(toasts.length, 0);
   const configuration = JSON.parse(clipboard[0]);
   assert.equal(configuration.mcpServers['wanzi-diary'].url, 'https://example.com/mcp/');
   assert.equal(configuration.mcpServers['wanzi-diary'].headers.Authorization, 'Bearer ' + secret);

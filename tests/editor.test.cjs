@@ -275,3 +275,27 @@ test('选择图片前先确认隐私授权，取消不会调用相机或相册',
   assert.equal(picked, 1);
   editor.onUnload();
 });
+
+test('保存和删除成功后不弹出提示', () => {
+  const store = createDiaryStore(createMemoryStorage());
+  const toasts = [];
+  const wx = {
+    showToast(options) { toasts.push(options); },
+    showModal(options) { options.success({ confirm: true, cancel: false }); }
+  };
+  const date = formatDate(new Date());
+  const editor = loadPage('pages/editor/editor.js', { getStore: () => store, globalData: {} }, wx);
+  editor.onLoad({ type: 'diary', date });
+  editor.onContentInput({ detail: { value: '静默保存的日记' } });
+  editor.onSave();
+  assert.equal(toasts.length, 0);
+  assert.equal(store.listDay(date).diary.content, '静默保存的日记');
+  editor.onUnload();
+
+  const removing = loadPage('pages/editor/editor.js', { getStore: () => store, globalData: {} }, wx);
+  removing.onLoad({ type: 'diary', date });
+  removing.onDelete();
+  assert.equal(toasts.length, 0);
+  assert.equal(store.listDay(date).diary, null);
+  removing.onUnload();
+});
