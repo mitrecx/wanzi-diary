@@ -34,4 +34,4 @@ const compiledWxml = compiler.wxmlToJs(miniRoot);
 assert.ok(compiledWxml.length > 0);
 const compiledWxss = compiler.wxssToJs(miniRoot);
 assert.ok(compiledWxss.length > 0);
-console.log(`原生 WXML / WXSS 编译通过，已检查 ${app.pages.length} 个页面、全部脚本与配置、7 张图片。`);
+console.log(`原生 WXML / WXSS 编译通过，已检查 ${app.pages.length} 个页面、全部脚本与配置、9 张图片。`);
