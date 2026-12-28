@@ -8,8 +8,39 @@ function bytesOf(value) {
   throw new DiaryError('INVALID_BACKUP', '备份文件无法读取。');
 }
 
-async function exportArchive(store, media) {
-  const text = store.exportBackup();
+function combinedSummary(entrySummary, goalSummary) {
+  return {
+    imported: entrySummary.imported + goalSummary.importedGoals + goalSummary.importedReviews,
+    skipped: entrySummary.skipped + goalSummary.skippedGoals + goalSummary.skippedReviews,
+  };
+}
+
+function emptyGoalSummary() { return { importedGoals: 0, importedReviews: 0, skippedGoals: 0, skippedReviews: 0 }; }
+
+function importGoalData(goalStore, goalData) {
+  if (!goalStore) return emptyGoalSummary();
+  return goalStore.importData(goalData);
+}
+
+function addedGoalIds(summary) { return [...(summary.addedGoalIds || []), ...(summary.addedReviewIds || [])]; }
+
+function importText(text, store, goalStore) {
+  store.validateBackup(text);
+  const goalData = goalStore ? goalStore.validateBackup(text) : { goals: [], reviews: [] };
+  const goalSummary = importGoalData(goalStore, goalData);
+  try {
+    const entrySummary = store.importBackup(text);
+    return combinedSummary(entrySummary, goalSummary);
+  } catch (error) {
+    if (goalStore) goalStore.removeRecords(addedGoalIds(goalSummary));
+    throw error;
+  }
+}
+
+async function exportArchive(store, media, goalStore = null) {
+  const parsed = JSON.parse(store.exportBackup());
+  if (goalStore) Object.assign(parsed, goalStore.exportBackup());
+  const text = JSON.stringify(parsed, null, 2);
   const entries = store.listEntries();
   const files = { 'backup.json': utf8Encode(text) };
   for (const entry of entries) {
@@ -24,15 +55,15 @@ async function exportArchive(store, media) {
   return zip(files);
 }
 
-function importArchive(input, store, media) {
-  if (typeof input === 'string') return store.importBackup(input);
+function importArchive(input, store, media, goalStore = null) {
+  if (typeof input === 'string') return importText(input, store, goalStore);
   const bytes = bytesOf(input);
   if (!bytes.length) throw new DiaryError('INVALID_BACKUP', '备份文件为空。现有记录没有变化。');
   if (!(bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b)) {
     if (bytes.length > 55 * 1024 * 1024) throw new DiaryError('INVALID_BACKUP', '备份文件过大，现有记录没有变化。');
     let text;
     try { text = utf8Decode(bytes); } catch (error) { throw new DiaryError('INVALID_BACKUP', '这不是有效的一万字日记备份文件，现有记录没有变化。'); }
-    return store.importBackup(text);
+    return importText(text, store, goalStore);
   }
   let files;
   try { files = unzip(bytes); }
@@ -42,6 +73,7 @@ function importArchive(input, store, media) {
   try { text = utf8Decode(files['backup.json']); }
   catch (error) { throw new DiaryError('INVALID_BACKUP', '备份文字无法读取，现有记录没有变化。'); }
   const entries = store.validateBackup(text);
+  const goalData = goalStore ? goalStore.validateBackup(text) : { goals: [], reviews: [] };
   const images = [];
   const seen = new Set();
   for (const entry of entries) {
@@ -54,7 +86,14 @@ function importArchive(input, store, media) {
     }
   }
   images.forEach(image => media.importLocal(image.attachment.id, image.data, image.attachment.width, image.attachment.height));
-  return store.importBackup(text);
+  const goalSummary = importGoalData(goalStore, goalData);
+  try {
+    const entrySummary = store.importBackup(text);
+    return combinedSummary(entrySummary, goalSummary);
+  } catch (error) {
+    if (goalStore) goalStore.removeRecords(addedGoalIds(goalSummary));
+    throw error;
+  }
 }
 
 module.exports = { exportArchive, importArchive };

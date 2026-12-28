@@ -63,3 +63,7 @@
   .ai-composer { padding: 10px 12px max(12px, env(safe-area-inset-bottom)); }
   .ai-composer-actions { align-items: flex-end; }
 }
+.ai-goal-reviews { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; overflow: auto; }
+.ai-goal-reviews section { border-top: 1px solid var(--line); padding-top: 12px; }
+.ai-goal-reviews small { color: var(--muted); font-size: 12px; letter-spacing: 1px; }
+.ai-goal-reviews p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.9; }

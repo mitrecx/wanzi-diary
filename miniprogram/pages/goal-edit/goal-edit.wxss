@@ -1,0 +1,12 @@
+.goal-form { padding: 6px 20px; margin-top: 6px; }
+.form-field { padding: 16px 0; border-bottom: 1px solid #ECE9DF; }
+.form-field:last-child { border-bottom: 0; }
+.form-label { display: block; color: #7D847B; font-size: 12px; margin-bottom: 8px; letter-spacing: 1px; }
+.form-input { width: 100%; font-size: 16px; color: #233E35; min-height: 32px; }
+.form-placeholder { color: #9A9E94; }
+.form-hint { display: block; text-align: right; color: #7D847B; font-size: 11px; margin-top: 6px; }
+.date-picker-row { display: flex; align-items: center; justify-content: space-between; min-height: 36px; font-size: 16px; color: #233E35; }
+.date-arrow { color: #7D847B; font-size: 13px; }
+.form-actions { display: flex; gap: 10px; margin-top: 22px; }
+.form-actions button { flex: 1; }
+.form-actions .primary-button { min-height: 48px; }

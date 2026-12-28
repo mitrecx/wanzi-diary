@@ -1,0 +1,40 @@
+.goal-summary { padding: 20px 22px; margin-bottom: 16px; }
+.goal-summary.overdue { border-color: #E4D3B6; }
+.goal-summary-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.goal-title { flex: 1; min-width: 0; font-size: 22px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.goal-countdown { flex-shrink: 0; color: #214F43; font-size: 14px; font-weight: 600; padding-top: 5px; white-space: nowrap; }
+.goal-countdown.overdue-text { color: #9A6A2F; }
+.goal-summary-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; color: #7D847B; font-size: 12px; }
+.goal-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.goal-actions button { flex: 1; min-width: 84px; min-height: 44px; padding: 10px 8px; font-size: 13px; white-space: nowrap; }
+.goal-delete-row { display: flex; justify-content: flex-end; margin-top: 6px; }
+.danger-text { color: #9A4637; }
+.review-composer { padding: 18px 20px; }
+.composer-label { font-size: 13px; color: #7D847B; margin-bottom: 8px; }
+.review-input { width: 100%; min-height: 100px; background: #F6F1E7; border-radius: 10px; padding: 12px; font-size: 15px; line-height: 1.8; color: #233E35; }
+.edit-input { margin-top: 10px; }
+.review-placeholder { color: #9A9E94; }
+.composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.composer-count { color: #7D847B; font-size: 12px; }
+.composer-count.over-limit { color: #9A4637; }
+.save-review { min-height: 42px; padding: 9px 18px; font-size: 14px; white-space: nowrap; }
+.edit-buttons { display: flex; gap: 8px; }
+.edit-buttons button { min-height: 42px; padding: 9px 16px; font-size: 14px; }
+.review-list { margin-left: 4px; }
+.review-entry { position: relative; padding: 0 0 23px 20px; border-left: 1px solid #D7DCD0; }
+.review-entry:last-child { padding-bottom: 8px; }
+.review-entry::before { content: ""; position: absolute; left: -4px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: #8A9F88; border: 1px solid #F6F1E7; }
+.review-entry.review-ended::before { background: #C79A4D; }
+.review-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.review-date { color: #7D847B; font-size: 12px; letter-spacing: 1px; }
+.review-actions { display: flex; gap: 4px; }
+.review-actions .text-button { min-height: 32px; padding: 4px 6px; font-size: 12px; }
+.review-content { display: block; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.95; font-size: 16px; color: #42544A; margin-top: 7px; }
+.review-ended-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.review-ended-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.85; font-size: 15px; color: #233E35; }
+.goal-ended-tag { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; }
+.goal-ended-tag.completed { color: #214F43; background: #E3ECE5; }
+.goal-ended-tag.abandoned { color: #9A4637; background: #FAEDE6; }
+.empty-goal { padding: 26px 24px; text-align: center; }
+.empty-goal-title { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+.empty-goal-copy { color: #7D847B; font-size: 13px; margin-bottom: 18px; }

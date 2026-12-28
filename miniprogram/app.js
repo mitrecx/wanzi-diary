@@ -1,4 +1,5 @@
 const { createDiaryStore } = require('./lib/diary-store');
+const { createGoalStore } = require('./lib/goal-store');
 const { createSyncService } = require('./lib/sync-service');
 const { createServerApi } = require('./lib/server-api');
 const { createMediaStore } = require('./lib/media-store');
@@ -19,11 +20,13 @@ App({
       info() { return wx.getStorageInfoSync(); }
     };
     this.store = createDiaryStore(storage);
+    this.goalStore = createGoalStore(storage);
     try { wx.getStorageInfoSync().keys.filter(key => key.startsWith('wanzi:v1:draft:')).forEach(key => wx.removeStorageSync(key)); } catch (error) {}
     this.serverApi = createServerApi({ platform: wx, storage, baseUrl: config.apiBaseUrl });
     this.mediaStore = createMediaStore({ platform: wx, storage, api: this.serverApi });
-    this.syncService = createSyncService({ storage, store: this.store, api: this.serverApi, media: this.mediaStore, isEditing: () => getCurrentPages().some(page => page.route === 'pages/editor/editor') });
+    this.syncService = createSyncService({ storage, store: this.store, goalStore: this.goalStore, api: this.serverApi, media: this.mediaStore, isEditing: () => getCurrentPages().some(page => ['pages/editor/editor', 'pages/goal-edit/goal-edit'].includes(page.route)) });
     this.store.subscribe(() => this.requestSync());
+    this.goalStore.subscribe(() => this.requestSync());
     this.syncService.subscribe(status => {
       if (!status.syncing) {
         const pages = getCurrentPages();
@@ -42,6 +45,7 @@ App({
     this._syncTimer = setTimeout(() => this.syncService.sync(), 1000);
   },
   getStore() { return this.store; },
+  getGoalStore() { return this.goalStore; },
   getServerApi() { return this.serverApi; },
   getMedia() { return this.mediaStore; },
   getSync() { return this.syncService; }

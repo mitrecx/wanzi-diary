@@ -76,6 +76,15 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
     return request('/sync/push', 'POST', { mutationId: operation.mutationId, entryId: operation.entryId, baseRevision: operation.baseRevision, deleted: operation.deleted, entry });
   }
 
+  function pushGoal(operation) {
+    const payload = { mutationId: operation.mutationId, entityKind: operation.entityKind, entityId: operation.entityId, baseRevision: operation.baseRevision, deleted: operation.deleted };
+    if (operation.goal) payload.goal = operation.goal;
+    if (operation.review) payload.review = operation.review;
+    return request('/goals/sync/push', 'POST', payload);
+  }
+
+  function pullGoals(cursor) { return request('/goals/sync/pull', 'GET', { after: cursor, limit: 50 }); }
+
   function uploadMedia(id, bytes, contentType = 'image/jpeg') {
     return authenticate().then(() => new Promise((resolve, reject) => {
       const identity = currentSession();
@@ -146,7 +155,7 @@ function createServerApi({ platform, storage, baseUrl = '' }) {
     return request(`/mcp/connections/${id}`, 'DELETE');
   }
 
-  return { isConfigured: () => Boolean(address), authenticate, push, uploadMedia, downloadMedia, scanWebLogin, decideWebLogin, getWeather, listMcpConnections, createMcpConnection, revokeMcpConnection, pull: cursor => request('/sync/pull', 'GET', { after: cursor, limit: 50 }) };
+  return { isConfigured: () => Boolean(address), authenticate, push, pushGoal, pull: cursor => request('/sync/pull', 'GET', { after: cursor, limit: 50 }), pullGoals, uploadMedia, downloadMedia, scanWebLogin, decideWebLogin, getWeather, listMcpConnections, createMcpConnection, revokeMcpConnection };
 }
 
 module.exports = { createServerApi };

@@ -31,7 +31,7 @@ polygon([(330, 66), (338, 88), (360, 96), (338, 104), (330, 126), (322, 104), (3
 drawing.ellipse(coordinates((350, 130, 359, 139)), fill="#C79A4D")
 canvas.resize((432, 432), Image.Resampling.LANCZOS).save(assets / "avatar.png", optimize=True)
 
-for name in ["today", "calendar", "profile"]:
+for name in ["today", "calendar", "goal", "profile"]:
     for active in [False, True]:
         icon = Image.new("RGBA", (96 * scale, 96 * scale))
         pen = ImageDraw.Draw(icon)
@@ -49,6 +49,10 @@ for name in ["today", "calendar", "profile"]:
                 pen.line([coordinates((horizontal, 14)), coordinates((horizontal, 29))], fill=color, width=5 * scale)
             for horizontal, vertical in [(33, 51), (48, 51), (63, 51), (33, 65), (48, 65)]:
                 pen.ellipse(coordinates((horizontal - 2, vertical - 2, horizontal + 2, vertical + 2)), fill=color)
+        elif name == "goal":
+            pen.ellipse(coordinates((17, 18, 79, 80)), outline=color, width=width)
+            pen.ellipse(coordinates((33, 34, 63, 64)), outline=color, width=width)
+            pen.ellipse(coordinates((44, 45, 52, 53)), fill=color)
         else:
             pen.ellipse(coordinates((34, 15, 62, 43)), outline=color, width=width)
             pen.arc(coordinates((18, 48, 78, 103)), start=180, end=360, fill=color, width=width)
@@ -56,4 +60,4 @@ for name in ["today", "calendar", "profile"]:
         suffix = "-active" if active else ""
         icon.resize((96, 96), Image.Resampling.LANCZOS).save(assets / f"tab-{name}{suffix}.png", optimize=True)
 
-print(f"Created 7 PNG assets in {assets}")
+print(f"Created 9 PNG assets in {assets}")

@@ -2,11 +2,14 @@
   "pages": [
     "pages/home/home",
     "pages/calendar/calendar",
+    "pages/goals/goals",
     "pages/profile/profile",
     "pages/editor/editor",
     "pages/storage/storage",
     "pages/mcp/mcp",
-    "pages/web-login/web-login"
+    "pages/web-login/web-login",
+    "pages/goal-detail/goal-detail",
+    "pages/goal-edit/goal-edit"
   ],
   "window": {
     "navigationBarTitleText": "一万字日记",
@@ -21,14 +24,37 @@
     "backgroundColor": "#FFFCF6",
     "borderStyle": "white",
     "list": [
-      { "pagePath": "pages/home/home", "text": "今天", "iconPath": "assets/tab-today.png", "selectedIconPath": "assets/tab-today-active.png" },
-      { "pagePath": "pages/calendar/calendar", "text": "日历", "iconPath": "assets/tab-calendar.png", "selectedIconPath": "assets/tab-calendar-active.png" },
-      { "pagePath": "pages/profile/profile", "text": "我的", "iconPath": "assets/tab-profile.png", "selectedIconPath": "assets/tab-profile-active.png" }
+      {
+        "pagePath": "pages/home/home",
+        "text": "今天",
+        "iconPath": "assets/tab-today.png",
+        "selectedIconPath": "assets/tab-today-active.png"
+      },
+      {
+        "pagePath": "pages/calendar/calendar",
+        "text": "日历",
+        "iconPath": "assets/tab-calendar.png",
+        "selectedIconPath": "assets/tab-calendar-active.png"
+      },
+      {
+        "pagePath": "pages/goals/goals",
+        "text": "目标",
+        "iconPath": "assets/tab-goal.png",
+        "selectedIconPath": "assets/tab-goal-active.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的",
+        "iconPath": "assets/tab-profile.png",
+        "selectedIconPath": "assets/tab-profile-active.png"
+      }
     ]
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
-  "requiredPrivateInfos": ["getLocation"],
+  "requiredPrivateInfos": [
+    "getLocation"
+  ],
   "permission": {
     "scope.userLocation": {
       "desc": "用于在写今天的日记时记录所在地点和天气"

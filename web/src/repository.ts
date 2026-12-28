@@ -1,9 +1,12 @@
 import type { Entry, EntryInput, Mutation, Remote } from './domain';
+import type { Goal, GoalMutation, GoalRemote, GoalReview } from './goal-domain';
 import { DiaryError } from './domain';
 
 export interface Item { current: Entry | null; base: Remote | null; version: number; mutation: (Mutation & { snapshot: Entry | null }) | null; conflict: Remote | null }
-export interface Account { scope: string; generation: string; closed: boolean; items: Record<string, Item>; cursor: number; complete: boolean; lastSyncedAt: string }
-export const emptyAccount = (scope: string): Account => ({ scope, generation: crypto.randomUUID(), closed: false, items: {}, cursor: 0, complete: false, lastSyncedAt: '' });
+export interface GoalItem { kind: 'goal' | 'review'; current: Goal | GoalReview | null; base: GoalRemote | null; version: number; mutation: (GoalMutation & { snapshot: Goal | GoalReview | null }) | null; conflict: GoalRemote | null }
+export interface Account { scope: string; generation: string; closed: boolean; items: Record<string, Item>; cursor: number; complete: boolean; lastSyncedAt: string; goalItems: Record<string, GoalItem>; goalCursor: number; goalComplete: boolean }
+export const blankGoalItem = (kind: 'goal' | 'review'): GoalItem => ({ kind, current: null, base: null, version: 0, mutation: null, conflict: null });
+export const emptyAccount = (scope: string): Account => ({ scope, generation: crypto.randomUUID(), closed: false, items: {}, cursor: 0, complete: false, lastSyncedAt: '', goalItems: {}, goalCursor: 0, goalComplete: false });
 function normalizeEntryInput<T extends EntryInput>(entry: T): T & { attachments: NonNullable<EntryInput['attachments']> } {
   const copy = { ...entry } as T & { mood?: unknown };
   delete copy.mood;
@@ -23,6 +26,9 @@ function normalizeRemote(remote: Remote | null): Remote | null {
 }
 
 function normalizeAccountState(state: Account): void {
+  if (!state.goalItems || typeof state.goalItems !== 'object') state.goalItems = {};
+  if (!Number.isSafeInteger(state.goalCursor) || state.goalCursor < 0) state.goalCursor = 0;
+  if (typeof state.goalComplete !== 'boolean') state.goalComplete = false;
   Object.values(state.items).forEach(item => {
     if (item.current) item.current = normalizeEntryInput(item.current) as Entry;
     item.base = normalizeRemote(item.base);

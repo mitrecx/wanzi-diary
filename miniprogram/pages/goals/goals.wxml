@@ -1,0 +1,24 @@
+<view class="page goals-page">
+  <view class="goals-head"><view><view class="page-title serif">目标</view><view class="page-intro">给阶段一个期限，定期记下进展。</view></view><button class="primary-button new-goal" bindtap="onCreate">新建目标</button></view>
+  <view wx:if="{{error}}" class="error-box">{{error}}</view>
+  <block wx:if="{{activeGoals.length}}">
+    <view class="section-heading"><text class="section-title">进行中 <text class="section-meta">{{activeGoals.length}}</text></text></view>
+    <view class="goal-list">
+      <button wx:for="{{activeGoals}}" wx:key="id" class="goal-card paper {{item.overdue ? 'overdue' : ''}}" data-id="{{item.id}}" bindtap="onOpen" aria-label="{{item.title}}，{{item.countdown}}">
+        <view class="goal-card-top"><text class="goal-title">{{item.title}}</text><text class="goal-countdown {{item.overdue ? 'overdue-text' : ''}}">{{item.countdown}}</text></view>
+        <view class="goal-card-meta"><text>截止 {{item.deadline}}</text><text>{{item.reviewLabel}}</text></view>
+      </button>
+    </view>
+  </block>
+  <view wx:elif="{{!endedGoals.length}}" class="empty-goal paper"><view class="empty-goal-title">还没有目标</view><view class="empty-goal-copy">定一个带截止日期的阶段目标，定期记下进展。</view><button class="primary-button" bindtap="onCreate">新建目标</button></view>
+  <block wx:if="{{endedGoals.length}}">
+    <view class="section-heading"><text class="section-title">已结束 <text class="section-meta">{{endedGoals.length}}</text></text></view>
+    <view class="goal-list">
+      <button wx:for="{{endedGoals}}" wx:key="id" class="goal-card paper ended" data-id="{{item.id}}" bindtap="onOpen" aria-label="{{item.title}}，{{item.statusLabel}}，{{item.endedLabel}}">
+        <view class="goal-card-top"><text class="goal-title">{{item.title}}</text><text class="goal-status">{{item.statusLabel}}</text></view>
+        <view class="goal-card-meta"><text>截止 {{item.deadline}}</text><text>{{item.reviewLabel}}</text></view>
+        <view wx:if="{{item.endedLabel}}" class="goal-card-ended">{{item.endedLabel}}</view>
+      </button>
+    </view>
+  </block>
+</view>

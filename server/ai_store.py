@@ -76,10 +76,27 @@ class AIStore:
     def sources(self, owner, sources):
         if not sources:
             return []
+        entry_sources = [source for source in sources if source.get("kind", "entry") == "entry"]
+        goal_sources = [source for source in sources if source.get("kind") == "goal"]
         with self.database.pool.connection() as connection:
-            rows = connection.execute("SELECT entry_id,revision,deleted FROM entries WHERE owner_id=%s AND entry_id=ANY(%s)", (owner, [source["id"] for source in sources])).fetchall()
-        current = {row["entry_id"]: row for row in rows}
-        return [{**source, "status": "deleted" if source["id"] not in current or current[source["id"]]["deleted"] else "current" if current[source["id"]]["revision"] == source["revision"] else "updated"} for source in sources]
+            entries = connection.execute("SELECT entry_id,revision,deleted FROM entries WHERE owner_id=%s AND entry_id=ANY(%s)", (owner, [source["id"] for source in entry_sources])).fetchall() if entry_sources else []
+            goals = connection.execute("SELECT g.goal_id,g.revision,g.deleted,(SELECT coalesce(sum(revision),0) FROM goal_reviews r WHERE r.owner_id=g.owner_id AND r.goal_id=g.goal_id AND NOT r.deleted) AS checksum FROM goals g WHERE g.owner_id=%s AND g.goal_id=ANY(%s)", (owner, [source["id"] for source in goal_sources])).fetchall() if goal_sources else []
+        current = {row["entry_id"]: row for row in entries}
+        goal_rows = {row["goal_id"]: row for row in goals}
+        result = []
+        for source in sources:
+            if source.get("kind") == "goal":
+                row = goal_rows.get(source["id"])
+                if not row or row["deleted"]:
+                    status = "deleted"
+                else:
+                    signature = "goal:" + str(row["revision"]) + ":" + str(int(row["checksum"]))
+                    status = "current" if signature == source.get("checksum") else "updated"
+            else:
+                row = current.get(source["id"])
+                status = "deleted" if not row or row["deleted"] else "current" if row["revision"] == source["revision"] else "updated"
+            result.append({**source, "status": status})
+        return result
 
     def history(self, owner, conversation, offset=0):
         with self.database.pool.connection() as connection:

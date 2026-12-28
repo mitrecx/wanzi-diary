@@ -12,12 +12,12 @@
     <view class="profile-actions paper location-settings"><view class="action-row location-row"><view><text class="action-title">自动记录位置与天气</text><text class="action-subtitle">开启后写今天的日记时自动记录地点和天气，默认关闭</text></view><switch checked="{{locationWeatherEnabled}}" disabled="{{locationWeatherWorking}}" color="#214F43" bindchange="onToggleLocationWeather" /></view></view>
     <view class="profile-actions storage-link paper"><button class="action-row storage-settings" bindtap="onStorage"><view><text class="action-title">存储与同步</text><text class="action-subtitle">{{syncLabel}}</text></view><text class="action-arrow">›</text></button></view>
     <view class="profile-actions paper">
-      <button class="action-row export-backup" bindtap="onExport" disabled="{{working}}"><view><text class="action-title">导出文件</text><text class="action-subtitle">把日记、片段和图片保存为 ZIP 压缩包</text></view><text class="action-arrow">↗</text></button>
-      <button class="action-row import-backup" bindtap="onImport" disabled="{{working}}"><view><text class="action-title">导入文件</text><text class="action-subtitle">只添加缺少的记录和图片，不覆盖已有内容</text></view><text class="action-arrow">↙</text></button>
+      <button class="action-row export-backup" bindtap="onExport" disabled="{{working}}"><view><text class="action-title">导出文件</text><text class="action-subtitle">把日记、片段、目标和图片保存为 ZIP 压缩包</text></view><text class="action-arrow">↗</text></button>
+      <button class="action-row import-backup" bindtap="onImport" disabled="{{working}}"><view><text class="action-title">导入文件</text><text class="action-subtitle">只添加缺少的记录、目标和图片，不覆盖已有内容</text></view><text class="action-arrow">↙</text></button>
     </view>
   </block>
   <block wx:elif="{{tab === 'mcp'}}">
-    <view class="tab-hint">创建专用只读连接后，可让外部智能体查询存入云端的日记和 Moments，不能修改或删除；可随时撤销。</view>
+    <view class="tab-hint">创建专用只读连接后，可让外部智能体查询存入云端的日记、Moments、目标和复盘，不能修改或删除；可随时撤销。</view>
     <view class="profile-actions paper"><button class="action-row mcp-settings" bindtap="onMcp"><view><text class="action-title">连接智能体 · MCP</text><text class="action-subtitle">用自己的智能体查阅云端记录</text></view><text class="action-arrow">›</text></button></view>
   </block>
   <block wx:else>

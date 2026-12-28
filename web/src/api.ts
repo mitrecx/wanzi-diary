@@ -1,6 +1,7 @@
 import { DiaryError } from './domain';
 import { mediaIdPattern } from './domain';
 import type { Attachment, Entry, Kind, LoginRequest, McpConnections, McpCreated, Mutation, PullPage, Remote, Session } from './domain';
+import type { GoalMutation, GoalPullPage, GoalRemote } from './goal-domain';
 
 export const apiBase = (import.meta.env.VITE_API_BASE || '/wanzi-api/v1').replace(/\/+$/, '');
 if (!apiBase.startsWith('/') || apiBase.startsWith('//') || apiBase.includes('..') || /[?#]/.test(apiBase)) throw new Error('API 必须使用同源路径。');
@@ -43,6 +44,8 @@ export class Api {
   }
   pull(cursor: number) { return this.request<PullPage>(`/sync/pull?after=${cursor}&limit=50`); }
   push(mutation: Mutation) { return this.request<{ current: Remote }>('/sync/push', 'POST', mutation); }
+  pullGoals(cursor: number) { return this.request<GoalPullPage>(`/goals/sync/pull?after=${cursor}&limit=50`); }
+  pushGoal(mutation: GoalMutation) { return this.request<{ current: GoalRemote }>('/goals/sync/push', 'POST', mutation); }
   search(query: string, type: Kind | 'all') { return this.request<{ entries: Entry[]; hasMore: boolean }>('/search', 'POST', { query, type }); }
   weather(lat: number, lon: number) { return this.request<{ place: string; weather: string }>(`/weather?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`); }
   listMcpConnections() { return this.request<McpConnections>('/mcp/connections'); }
