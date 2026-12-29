@@ -40,13 +40,14 @@ test('选中日期显示距离今天的天数', () => {
   assert.equal(relativeDayLabel('2028-02-28', '2028-03-01'), '距离今天已过去 2 天');
 });
 
-test('按 ISO 周计算日期所在年周数', () => {
+test('按日历年和周一开始计算日期所在年周数', () => {
+  assert.equal(weekLabel('2026-01-01'), '2026年第1周');
   assert.equal(weekLabel('2026-12-28'), '2026年第53周');
   assert.equal(weekLabel('2026-12-29'), '2026年第53周');
-  assert.equal(weekLabel('2027-01-01'), '2026年第53周');
-  assert.equal(weekLabel('2027-01-04'), '2027年第1周');
-  assert.equal(weekLabel('2024-12-30'), '2025年第1周');
-  assert.equal(weekLabel('2026-01-01'), '2026年第1周');
+  assert.equal(weekLabel('2027-01-01'), '2027年第1周');
+  assert.equal(weekLabel('2027-01-03'), '2027年第1周');
+  assert.equal(weekLabel('2027-01-04'), '2027年第2周');
+  assert.equal(weekLabel('2024-12-30'), '2024年第53周');
 });
 
 test('手写圈按日期稳定选择不同样式', () => {

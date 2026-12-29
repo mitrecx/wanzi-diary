@@ -69,12 +69,11 @@ function relativeDayLabel(value, today = formatDate(new Date())) {
 function weekLabel(value) {
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  const weekday = date.getUTCDay() || 7;
-  date.setUTCDate(date.getUTCDate() + 4 - weekday);
-  const weekYear = date.getUTCFullYear();
-  const yearStart = new Date(Date.UTC(weekYear, 0, 1));
-  const week = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
-  return `${weekYear}年第${week}周`;
+  const yearStart = new Date(Date.UTC(year, 0, 1));
+  const dayOfYear = Math.round((date - yearStart) / 86400000);
+  const firstWeekday = (yearStart.getUTCDay() + 6) % 7;
+  const week = Math.floor((dayOfYear + firstWeekday) / 7) + 1;
+  return `${year}年第${week}周`;
 }
 
 function ringVariant(date, count = 6) {
